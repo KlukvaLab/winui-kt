@@ -79,7 +79,7 @@ From the repository root:
     dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
     dotnet run --project wcl/Wcl.PreviewHost/Wcl.PreviewHost.csproj
 
-The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime; Avalonia controls are used as rendered leaves and intrinsic measurement providers.
+The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime. Button and TextBox have WCL-owned state for Content / Text / Padding; Avalonia adapters synchronize those properties, propagate Button Click through WCL routed events, and synchronize TextBox edits back into the runtime model. Native Avalonia controls provide leaf rendering and intrinsic measurement.
 A custom document and theme can be selected with:
 
     dotnet run --project wcl/Wcl.PreviewHost -- --xaml ./path/to/view.xaml --theme dark

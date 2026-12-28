@@ -48,12 +48,12 @@ public sealed class AvaloniaBuilderTests
         var text = Assert.IsType<TextBlock>(panel.Children[0]);
         Assert.Equal("Hello from XAML", text.Text);
 
-        var button = Assert.IsType<WclButton>(panel.Children[1]);
+        var button = Assert.IsType<Wcl.Controls.WclButton>(panel.Children[1]);
         Assert.Equal("Click me", button.Content);
         Assert.Equal(new Thickness(12, 6), button.Padding);
         Assert.Equal(typeof(Button), button.StyleKey);
 
-        var textBox = Assert.IsType<WclTextBox>(panel.Children[2]);
+        var textBox = Assert.IsType<Wcl.Controls.WclTextBox>(panel.Children[2]);
         Assert.Equal("Editable", textBox.Text);
         Assert.Equal(typeof(TextBox), textBox.StyleKey);
         Assert.Equal(240d, textBox.Width);
@@ -172,6 +172,42 @@ public sealed class AvaloniaBuilderTests
         Assert.False(button.IsMeasureValid);
         Assert.False(grid.IsMeasureValid);
         Assert.False(presenter.IsMeasureValid);
+    }
+
+    [Fact]
+    public void RuntimeButtonAndTextBoxSynchronizeWithAvaloniaAndRouteClick()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Initial" Padding="3" />
+                    <TextBox Text="Before" Padding="2" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var runtimeTextBox = Assert.IsAssignableFrom<Wcl.Runtime.WclTextBox>(presenter.RuntimeRoot.VisualChildren[1]);
+        var nativeButton = Assert.IsAssignableFrom<global::Avalonia.Controls.Button>(presenter.Children[0]);
+        var nativeTextBox = Assert.IsType<Wcl.Controls.WclTextBox>(presenter.Children[1]);
+
+        runtimeButton.Content = "Updated";
+        runtimeButton.Padding = new WclThickness(7);
+        Assert.Equal("Updated", nativeButton.Content);
+        Assert.Equal(new Thickness(7), nativeButton.Padding);
+
+        runtimeTextBox.Text = "Runtime update";
+        Assert.Equal("Runtime update", nativeTextBox.Text);
+        nativeTextBox.Text = "Platform update";
+        Assert.Equal("Platform update", runtimeTextBox.Text);
+
+        WclRoutedEventArgs? routedArgs = null;
+        presenter.RuntimeRoot.AddHandler(Wcl.Runtime.WclButton.ClickEvent, (_, args) => routedArgs = args);
+        nativeButton.RaiseEvent(new RoutedEventArgs(global::Avalonia.Controls.Button.ClickEvent));
+        Assert.NotNull(routedArgs);
+        Assert.Same(runtimeButton, routedArgs!.OriginalSource);
     }
 
     [Fact]

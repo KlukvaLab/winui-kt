@@ -93,11 +93,38 @@ public sealed class WclAvaloniaBuilder
         return window;
     }
 
-    private Control BuildRuntimeControl(WclElement element)
+    private object BuildRuntimeControl(WclElement element)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
+        if (descriptor.Kind == WclControlKind.Button)
+        {
+            var runtimeButton = new WclAvaloniaButtonProxy(new Wcl.Controls.WclButton());
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeButton.NativeControl.Name = element.Name;
+            ApplyRuntimeLeafProperties(runtimeButton, element);
+            WireRuntimeEvents(runtimeButton, element);
+            return runtimeButton;
+        }
+        if (descriptor.Kind == WclControlKind.TextBox)
+        {
+            var runtimeTextBox = new WclAvaloniaTextBoxProxy(new Wcl.Controls.WclTextBox());
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeTextBox.NativeControl.Name = element.Name;
+            ApplyRuntimeLeafProperties(runtimeTextBox, element);
+            return runtimeTextBox;
+        }
+        if (descriptor.Kind == WclControlKind.Border)
+        {
+            var border = new Border();
+            if (!string.IsNullOrWhiteSpace(element.Name)) border.Name = element.Name;
+            ApplyProperties(border, element);
+            if (element.Children.Count > 1)
+                throw new WclException("Border can contain only one child element.", element.Source);
+            if (element.Children.Count == 1)
+                border.Child = GetNativeControl(BuildRuntimeControl(element.Children[0]));
+            WireEvents(border, element, descriptor.Kind);
+            return border;
+        }
         if (descriptor.Kind is not (WclControlKind.Grid or WclControlKind.StackPanel))
-            return BuildControl(element, BuildRuntimeControl);
+            return BuildControl(element, BuildControl);
 
         var presenter = BuildRuntimePresenter(element, descriptor.Kind);
         if (!string.IsNullOrWhiteSpace(element.Name)) presenter.Name = element.Name;
@@ -118,26 +145,103 @@ public sealed class WclAvaloniaBuilder
         if (runtimeRoot is WclGrid grid)
             ApplyRuntimeGridDefinitions(grid, element);
 
-        var proxies = new List<WclAvaloniaElementProxy>();
+        var nativeControls = new List<Control>();
         foreach (var childElement in element.Children)
         {
             if (kind != WclControlKind.Grid)
                 RejectGridAttachedPropertiesOutsideGrid(childElement, element.TypeName);
 
-            var nativeControl = BuildRuntimeControl(childElement);
-            var proxy = new WclAvaloniaElementProxy(nativeControl);
+            var builtChild = BuildRuntimeControl(childElement);
+            FrameworkElement runtimeChild;
+            if (builtChild is IWclAvaloniaRuntimeControl runtimeControl)
+            {
+                runtimeChild = (FrameworkElement)builtChild;
+                nativeControls.Add(runtimeControl.NativeControl);
+            }
+            else
+            {
+                var nativeControl = GetNativeControl(builtChild);
+                var proxy = new WclAvaloniaElementProxy(nativeControl);
+                runtimeChild = proxy;
+                nativeControls.Add(nativeControl);
+            }
+
             if (runtimeRoot is WclGrid)
             {
-                proxy.SetValue(WclGridProperties.RowProperty, ReadGridIndex(childElement, "Grid.Row", 0));
-                proxy.SetValue(WclGridProperties.ColumnProperty, ReadGridIndex(childElement, "Grid.Column", 0));
-                proxy.SetValue(WclGridProperties.RowSpanProperty, ReadGridIndex(childElement, "Grid.RowSpan", 1));
-                proxy.SetValue(WclGridProperties.ColumnSpanProperty, ReadGridIndex(childElement, "Grid.ColumnSpan", 1));
+                runtimeChild.SetValue(WclGridProperties.RowProperty, ReadGridIndex(childElement, "Grid.Row", 0));
+                runtimeChild.SetValue(WclGridProperties.ColumnProperty, ReadGridIndex(childElement, "Grid.Column", 0));
+                runtimeChild.SetValue(WclGridProperties.RowSpanProperty, ReadGridIndex(childElement, "Grid.RowSpan", 1));
+                runtimeChild.SetValue(WclGridProperties.ColumnSpanProperty, ReadGridIndex(childElement, "Grid.ColumnSpan", 1));
             }
-            runtimeRoot.AddChild(proxy);
-            proxies.Add(proxy);
+            runtimeRoot.AddChild(runtimeChild);
         }
 
-        return new WclAvaloniaPresenter(runtimeRoot, proxies);
+        return new WclAvaloniaPresenter(runtimeRoot, nativeControls);
+    }
+
+    private static Control GetNativeControl(object builtControl) => builtControl switch
+    {
+        IWclAvaloniaRuntimeControl runtimeControl => runtimeControl.NativeControl,
+        Control control => control,
+        _ => throw new InvalidOperationException($"Unsupported runtime control object '{builtControl.GetType().FullName}'.")
+    };
+
+    private void ApplyRuntimeLeafProperties(FrameworkElement runtimeElement, WclElement element)
+    {
+        foreach (var property in element.Properties)
+        {
+            var value = property.Value.Trim();
+            try
+            {
+                switch (property.Name)
+                {
+                    case "Content" when runtimeElement is Wcl.Runtime.WclButton button:
+                        button.Content = property.Value;
+                        break;
+                    case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
+                        textBox.Text = property.Value;
+                        break;
+                    case "Padding" when runtimeElement is Wcl.Runtime.WclButton button:
+                        button.Padding = ParseRuntimeThickness(value, property.Source);
+                        break;
+                    case "Padding" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
+                        textBox.Padding = ParseRuntimeThickness(value, property.Source);
+                        break;
+                    case "Width": runtimeElement.Width = ParseSize(value); break;
+                    case "Height": runtimeElement.Height = ParseSize(value); break;
+                    case "Margin": runtimeElement.Margin = ParseRuntimeThickness(value, property.Source); break;
+                    case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
+                    case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
+                    case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan": break;
+                    default: throw new WclException($"The WCL Runtime control does not support property '{property.Name}' on '{element.TypeName}'.", property.Source);
+                }
+            }
+            catch (WclException) { throw; }
+            catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+            {
+                throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
+            }
+        }
+    }
+
+    private static WclThickness ParseRuntimeThickness(string value, WclSourceLocation source)
+    {
+        var thickness = ParseThickness(value, source);
+        return new WclThickness(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
+    }
+
+    private void WireRuntimeEvents(WclAvaloniaButtonProxy button, WclElement element)
+    {
+        foreach (var xamlEvent in element.Events)
+        {
+            if (xamlEvent.Name != "Click")
+                throw new WclException($"The WCL Runtime control does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
+            if (eventHandlerResolver is null)
+                throw new WclException($"Click handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
+            var handler = eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, element);
+            button.AddHandler(Wcl.Runtime.WclButton.ClickEvent,
+                (_, _) => handler(button.NativeControl, new RoutedEventArgs()));
+        }
     }
 
     private static void ApplyRuntimeGridDefinitions(WclGrid grid, WclElement element)
@@ -226,8 +330,8 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.StackPanel => new StackPanel(),
             WclControlKind.Border => new Border(),
             WclControlKind.TextBlock => new TextBlock(),
-            WclControlKind.Button => new WclButton(),
-            WclControlKind.TextBox => new WclTextBox(),
+            WclControlKind.Button => new Wcl.Controls.WclButton(),
+            WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
             WclControlKind.Window => throw new WclException(
                 "A Window cannot be nested inside another control.",
                 element.Source),
