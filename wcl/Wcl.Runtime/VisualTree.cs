@@ -115,9 +115,6 @@ public class UIElement : DependencyObject
     {
         ArgumentNullException.ThrowIfNull(routedEvent);
         ArgumentNullException.ThrowIfNull(handler);
-        if (!routedEvent.OwnerType.IsInstanceOfType(this))
-            throw new InvalidOperationException($"Event '{routedEvent.Name}' cannot be handled by '{GetType().Name}'.");
-
         if (!_eventHandlers.TryGetValue(routedEvent, out var handlers))
             _eventHandlers.Add(routedEvent, handlers = new List<InstanceHandlerRegistration>());
         handlers.Add(new InstanceHandlerRegistration(handler, handledEventsToo));

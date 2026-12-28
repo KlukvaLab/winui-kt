@@ -12,12 +12,12 @@ public sealed class WclAvaloniaPresenter : Panel
 {
     private readonly WclPanel _runtimeRoot;
 
-    internal WclAvaloniaPresenter(WclPanel runtimeRoot, IReadOnlyList<WclAvaloniaElementProxy> elements)
+    internal WclAvaloniaPresenter(WclPanel runtimeRoot, IReadOnlyList<Control> nativeControls)
     {
         _runtimeRoot = runtimeRoot ?? throw new ArgumentNullException(nameof(runtimeRoot));
         _runtimeRoot.LayoutInvalidated += OnRuntimeLayoutInvalidated;
-        foreach (var element in elements)
-            Children.Add(element.NativeControl);
+        foreach (var nativeControl in nativeControls)
+            Children.Add(nativeControl);
     }
 
     /// <summary>Gets the backend-neutral layout root rendered by this presenter.</summary>
@@ -57,5 +57,73 @@ internal sealed class WclAvaloniaElementProxy(Control nativeControl) : Framework
     protected override void ArrangeOverride(WclSize finalSize)
     {
         NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+}
+
+
+internal interface IWclAvaloniaRuntimeControl
+{
+    Control NativeControl { get; }
+}
+
+internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeControl
+{
+    public WclAvaloniaButtonProxy(Wcl.Controls.WclButton nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => SyncToNative();
+        NativeControl.Click += (_, _) => RaiseClick();
+        SyncToNative();
+    }
+
+    public Wcl.Controls.WclButton NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize) =>
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+
+    private void SyncToNative()
+    {
+        NativeControl.Content = Content;
+        NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
+    }
+}
+
+internal sealed class WclAvaloniaTextBoxProxy : WclTextBox, IWclAvaloniaRuntimeControl
+{
+    public WclAvaloniaTextBoxProxy(Wcl.Controls.WclTextBox nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => SyncToNative();
+        NativeControl.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == TextBox.TextProperty)
+                UpdateTextFromPlatform(NativeControl.Text);
+        };
+        SyncToNative();
+    }
+
+    public Wcl.Controls.WclTextBox NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize) =>
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+
+    private void SyncToNative()
+    {
+        if (NativeControl.Text != Text) NativeControl.Text = Text;
+        NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
     }
 }
