@@ -10,6 +10,13 @@ kotlin {
             freeCompilerArgs.add("-Xno-optimize")
         }
     }
+    mingwX64 {
+        binaries {
+            executable {
+                entryPoint = "io.github.klukvalab.winui.designer.main"
+            }
+        }
+    }
     sourceSets {
         getByName("winuiMain").dependencies {
             implementation(project(":designer-core"))
@@ -40,3 +47,4 @@ windows {
         type("Microsoft.UI.Xaml.Controls.XamlControlsResources")
     }
 }
+\n

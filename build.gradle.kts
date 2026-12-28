@@ -8,7 +8,8 @@ version = "0.1.0-SNAPSHOT"
 tasks.register("test") {
     group = "verification"
     description = "Runs tests for platform-independent modules."
-    dependsOn(":xaml-core:test")
-    dependsOn(":designer-core:test")
+    dependsOn(":xaml-core:jvmTest")
+    dependsOn(":designer-core:jvmTest")
 }
 tasks.named("check") { dependsOn("test") }
+\n

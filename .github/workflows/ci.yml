@@ -38,3 +38,10 @@ jobs:
       - name: Compile WinUI 3 designer (Windows)
         if: runner.os == 'Windows'
         run: gradle --no-daemon :designer-app:compileKotlinWinuiJvm
+      - name: Test Kotlin/Native XAML parser (Windows)
+        if: runner.os == 'Windows'
+        run: gradle --no-daemon :xaml-core:mingwX64Test
+      - name: Link native WinUI 3 designer (Kotlin/Native)
+        if: runner.os == 'Windows'
+        run: gradle --no-daemon :designer-app:linkDebugExecutableMingwX64
+\n

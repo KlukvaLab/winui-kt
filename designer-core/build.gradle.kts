@@ -1,14 +1,24 @@
 plugins {
-    kotlin("jvm")
-    `java-library`
+    kotlin("multiplatform")
 }
 
-dependencies {
-    api(project(":xaml-core"))
-    testImplementation(kotlin("test-junit5"))
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.12.2")
+kotlin {
+    jvmToolchain(25)
+    jvm()
+    mingwX64()
+
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":xaml-core"))
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test-junit5"))
+            runtimeOnly("org.junit.jupiter:junit-jupiter-engine:5.12.2")
+        }
+    }
 }
 
-tasks.test {
+tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
 }
+\n
