@@ -123,7 +123,7 @@ object XamlSerializer {
         .replace(">", "&gt;")
 
     private fun escapeAttribute(value: String): String = escapeText(value)
-        .replace('"', "&quot;")
+        .replace(34.toChar().toString(), "&quot;")
         .replace("\r", "&#xD;")
         .replace("\n", "&#xA;")
         .replace("\t", "&#x9;")
