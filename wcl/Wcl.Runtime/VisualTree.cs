@@ -18,11 +18,15 @@ public class UIElement : DependencyObject
     /// <summary>Gets the visual parent, or null when this element is detached.</summary>
     public UIElement? Parent { get; private set; }
 
+    /// <summary>Raised when this element or one of its descendants invalidates layout.</summary>
+    public event EventHandler<WclLayoutInvalidatedEventArgs>? LayoutInvalidated;
+
     /// <summary>Marks this element's measure and arrange results as stale.</summary>
     public void InvalidateMeasure()
     {
         if (this is FrameworkElement element)
             element.MarkMeasureInvalid();
+        LayoutInvalidated?.Invoke(this, new WclLayoutInvalidatedEventArgs(WclLayoutInvalidationKind.Measure));
         if (Parent is FrameworkElement parent)
             parent.InvalidateMeasure();
     }
@@ -32,6 +36,7 @@ public class UIElement : DependencyObject
     {
         if (this is FrameworkElement element)
             element.MarkArrangeInvalid();
+        LayoutInvalidated?.Invoke(this, new WclLayoutInvalidatedEventArgs(WclLayoutInvalidationKind.Arrange));
         if (Parent is FrameworkElement parent)
             parent.InvalidateArrange();
     }
