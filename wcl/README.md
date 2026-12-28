@@ -22,14 +22,16 @@ WCL is a compatibility implementation, not a Microsoft WinUI distribution. It cu
                            |
                            v
                     Wcl.Avalonia
-                           |
-                           v
-                    Avalonia Controls
+                     /       \
+                    v         v
+              Wcl.Runtime   Avalonia Controls
+                    |         ^
+                    +---> WclAvaloniaPresenter
 
 - **Wcl.IR** — Avalonia-independent document, element, property, event and source-location records.
 - **Wcl.Parser** — secure XML parsing into the IR. DTDs and external entity resolution are prohibited.
 - **Wcl.Compat** — explicit element/property/event allow-list and WinUI-shaped type mapping.
-- **Wcl.Avalonia** — converts the IR to real Avalonia controls.
+- **Wcl.Avalonia** — adapts IR to WCL Runtime layout trees and renders them through Avalonia; it also retains a direct Avalonia builder path.
 - **Wcl.Controls** — WCL Button and TextBox customization points backed by Avalonia controls.
 - **Wcl.Theme** — light/dark theme selection, WCL resource tokens and baseline control sizing.
 - **Wcl.PreviewHost** — standalone desktop preview executable.
@@ -51,11 +53,12 @@ XAML language namespace:
 Elements: Window, Grid, StackPanel, Border, TextBlock, Button, TextBox.
 
 Common properties where appropriate: Width, Height, Margin, Padding, Background,
-Foreground, HorizontalAlignment, VerticalAlignment, Text, Content; Window.Title
-and StackPanel.Orientation are also supported. Grid supports RowDefinitions,
-ColumnDefinitions, RowDefinition.Height, ColumnDefinition.Width, and attached
+Foreground, HorizontalAlignment, VerticalAlignment, Text, Content; Window.Title,
+StackPanel.Orientation and StackPanel.Spacing are also supported. Grid supports
+RowDefinitions, ColumnDefinitions, RowDefinition.Height / MinHeight / MaxHeight,
+ColumnDefinition.Width / MinWidth / MaxWidth, RowSpacing, ColumnSpacing, and attached
 Grid.Row, Grid.Column, Grid.RowSpan, and Grid.ColumnSpan on direct children.
-Grid lengths support Auto, fixed pixel values, and star sizing. x:Name and the
+Grid lengths support Auto, fixed pixel values, and weighted Star sizing. x:Name and the
 unqualified Name alias are retained as the element name.
 
 Button.Click is represented in the IR. Executing code-behind is deliberately
@@ -76,7 +79,7 @@ From the repository root:
     dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
     dotnet run --project wcl/Wcl.PreviewHost/Wcl.PreviewHost.csproj
 
-The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme.
+The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime; Avalonia controls are used as rendered leaves and intrinsic measurement providers.
 A custom document and theme can be selected with:
 
     dotnet run --project wcl/Wcl.PreviewHost -- --xaml ./path/to/view.xaml --theme dark
