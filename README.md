@@ -56,6 +56,10 @@ gradle :designer-app:linkDebugExecutableMingwX64
 
 The Windows-specific app uses Windows SDK 10.0.26100.0 and Windows App SDK 2.5.1. Building and packaging the actual WinUI app still requires a Windows host and the toolkit's Windows build tools.
 
+## Releases
+
+Version tags matching `v*` run the Windows build and publish a GitHub pre-release with a `winui-kt-windows-x64.zip` test package and SHA-256 checksum. The archive is a raw Kotlin/Native debug build, not an installer or a self-contained MSIX package. It has not been runtime-tested on a clean Windows installation; see `RELEASE-INFO.txt` inside the archive.
+
 ## Next milestones
 
 - XAML file open/save and diagnostics.

@@ -11,6 +11,7 @@ These notes explain the reasoning behind the code; they do not override the impl
 | [01 — Module boundaries](01-module-boundaries.md) | Responsibilities and allowed dependencies |
 | [02 — XAML document model](02-xaml-document-model.md) | Parsing, preservation, editing, serialization, and security |
 | [03 — Platform and build topology](03-platform-and-build.md) | JVM, mingwX64, Kotlin/WinRT, and verification |
+| [04 — Release process](04-release-process.md) | Tag-triggered Windows pre-releases and binary package limits |
 
 ## Adding a note
 
