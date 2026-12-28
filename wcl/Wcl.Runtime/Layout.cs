@@ -22,6 +22,20 @@ public partial class FrameworkElement
     /// <summary>Gets the content rectangle after margin and alignment have been applied.</summary>
     public WclRect ArrangedRect { get; private set; }
 
+    /// <summary>Whether the most recent Measure result is current.</summary>
+    public bool IsMeasureValid { get; private set; }
+
+    /// <summary>Whether the most recent Arrange result is current.</summary>
+    public bool IsArrangeValid { get; private set; }
+
+    internal void MarkMeasureInvalid()
+    {
+        IsMeasureValid = false;
+        IsArrangeValid = false;
+    }
+
+    internal void MarkArrangeInvalid() => IsArrangeValid = false;
+
     /// <summary>Measures this element against an available size.</summary>
     public void Measure(WclSize availableSize)
     {
@@ -29,6 +43,8 @@ public partial class FrameworkElement
         if (Visibility == WclVisibility.Collapsed)
         {
             DesiredSize = WclSize.Zero;
+            IsMeasureValid = true;
+            IsArrangeValid = false;
             return;
         }
 
@@ -44,6 +60,8 @@ public partial class FrameworkElement
         var desiredWidth = Math.Min(Math.Max(desired.Width, double.IsNaN(Width) ? 0 : Width), widthConstraint) + margin.Left + margin.Right;
         var desiredHeight = Math.Min(Math.Max(desired.Height, double.IsNaN(Height) ? 0 : Height), heightConstraint) + margin.Top + margin.Bottom;
         DesiredSize = new WclSize(desiredWidth, desiredHeight);
+        IsMeasureValid = true;
+        IsArrangeValid = false;
     }
 
     /// <summary>Arranges this element inside the supplied layout slot.</summary>
@@ -54,11 +72,15 @@ public partial class FrameworkElement
             finalRect.Width < 0 || finalRect.Height < 0)
             throw new ArgumentOutOfRangeException(nameof(finalRect), "Layout slot coordinates and dimensions must be finite; dimensions cannot be negative.");
 
+        if (!IsMeasureValid)
+            Measure(new WclSize(finalRect.Width, finalRect.Height));
+
         LayoutSlot = finalRect;
         if (Visibility == WclVisibility.Collapsed)
         {
             ArrangedRect = new WclRect(finalRect.X, finalRect.Y, 0, 0);
             ArrangeOverride(WclSize.Zero);
+            IsArrangeValid = true;
             return;
         }
 
@@ -73,6 +95,7 @@ public partial class FrameworkElement
         var y = finalRect.Y + margin.Top + AlignmentOffset(availableHeight - height, VerticalAlignment);
         ArrangedRect = new WclRect(x, y, width, height);
         ArrangeOverride(new WclSize(width, height));
+        IsArrangeValid = true;
     }
 
     /// <summary>Calculates the desired size for the supplied constraint.</summary>

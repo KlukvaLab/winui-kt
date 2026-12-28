@@ -59,7 +59,26 @@ public abstract class WclGridDefinition
     protected WclGridDefinition(WclGridLength length) => Length = length;
 
     /// <summary>Gets or sets the declared track length.</summary>
-    public WclGridLength Length { get; set; }
+    private WclGridLength _length;
+    internal object? Owner { get; set; }
+    /// <summary>Gets the size assigned by the most recent successful Grid Arrange.</summary>
+    public double ActualSize { get; private set; }
+    internal void SetActualSize(double value) => ActualSize = value;
+
+    /// <summary>Gets or sets the declared track length and invalidates its owning Grid on change.</summary>
+    public WclGridLength Length
+    {
+        get => _length;
+        set
+        {
+            if (!Enum.IsDefined(value.UnitType) || !double.IsFinite(value.Value) || value.Value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            if (_length == value) return;
+            _length = value;
+            if (Owner is WclGridDefinitionCollection<WclRowDefinition> rows) rows.NotifyChanged();
+            else if (Owner is WclGridDefinitionCollection<WclColumnDefinition> columns) columns.NotifyChanged();
+        }
+    }
 }
 
 /// <summary>Defines one row in a WCL Grid.</summary>
@@ -73,6 +92,8 @@ public sealed class WclRowDefinition : WclGridDefinition
 
     /// <summary>Gets or sets the row height.</summary>
     public WclGridLength Height { get => Length; set => Length = value; }
+    /// <summary>Gets the calculated row height after Arrange.</summary>
+    public double ActualHeight => ActualSize;
 }
 
 /// <summary>Defines one column in a WCL Grid.</summary>
@@ -86,6 +107,8 @@ public sealed class WclColumnDefinition : WclGridDefinition
 
     /// <summary>Gets or sets the column width.</summary>
     public WclGridLength Width { get => Length; set => Length = value; }
+    /// <summary>Gets the calculated column width after Arrange.</summary>
+    public double ActualWidth => ActualSize;
 }
 
 /// <summary>Attached placement properties interpreted by a parent Grid.</summary>
@@ -101,11 +124,16 @@ public sealed class WclGridProperties : DependencyObject
     /// <summary>Identifies the positive column span attached property.</summary>
     public static readonly DependencyProperty<int> ColumnSpanProperty = RegisterSpan("ColumnSpan", 1);
 
+    private static void OnPlacementChanged(DependencyObject target, int oldValue, int newValue)
+    {
+        if (target is UIElement element) element.InvalidateMeasure();
+    }
+
     private static DependencyProperty<int> RegisterIndex(string name, int defaultValue) =>
         DependencyProperty<int>.RegisterAttached<WclGridProperties>(
-            name, new PropertyMetadata<int>(defaultValue, value => value >= 0));
+            name, new PropertyMetadata<int>(defaultValue, value => value >= 0, OnPlacementChanged));
 
     private static DependencyProperty<int> RegisterSpan(string name, int defaultValue) =>
         DependencyProperty<int>.RegisterAttached<WclGridProperties>(
-            name, new PropertyMetadata<int>(defaultValue, value => value > 0));
+            name, new PropertyMetadata<int>(defaultValue, value => value > 0, OnPlacementChanged));
 }

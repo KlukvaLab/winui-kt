@@ -18,6 +18,24 @@ public class UIElement : DependencyObject
     /// <summary>Gets the visual parent, or null when this element is detached.</summary>
     public UIElement? Parent { get; private set; }
 
+    /// <summary>Marks this element's measure and arrange results as stale.</summary>
+    public void InvalidateMeasure()
+    {
+        if (this is FrameworkElement element)
+            element.MarkMeasureInvalid();
+        if (Parent is FrameworkElement parent)
+            parent.InvalidateMeasure();
+    }
+
+    /// <summary>Marks this element's arrange result as stale.</summary>
+    public void InvalidateArrange()
+    {
+        if (this is FrameworkElement element)
+            element.MarkArrangeInvalid();
+        if (Parent is FrameworkElement parent)
+            parent.InvalidateArrange();
+    }
+
     /// <summary>Gets the read-only list of visual children owned by this element.</summary>
     public IReadOnlyList<UIElement> VisualChildren => _readOnlyVisualChildren;
 
@@ -164,7 +182,10 @@ public class UIElement : DependencyObject
     }
 
     /// <summary>Called after this element's visual-child collection changes.</summary>
-    protected virtual void OnVisualChildrenChanged() { }
+    protected virtual void OnVisualChildrenChanged()
+    {
+        InvalidateMeasure();
+    }
 
     private sealed record InstanceHandlerRegistration(
         EventHandler<WclRoutedEventArgs> Handler,
@@ -177,32 +198,32 @@ public partial class FrameworkElement : UIElement
     /// <summary>Identifies the Width dependency property.</summary>
     public static readonly DependencyProperty<double> WidthProperty =
         DependencyProperty<double>.Register<FrameworkElement>(
-            "Width", new PropertyMetadata<double>(double.NaN, IsValidDimension));
+            "Width", new PropertyMetadata<double>(double.NaN, IsValidDimension, OnMeasurePropertyChanged));
 
     /// <summary>Identifies the Height dependency property.</summary>
     public static readonly DependencyProperty<double> HeightProperty =
         DependencyProperty<double>.Register<FrameworkElement>(
-            "Height", new PropertyMetadata<double>(double.NaN, IsValidDimension));
+            "Height", new PropertyMetadata<double>(double.NaN, IsValidDimension, OnMeasurePropertyChanged));
 
     /// <summary>Identifies the Margin dependency property.</summary>
     public static readonly DependencyProperty<WclThickness> MarginProperty =
         DependencyProperty<WclThickness>.Register<FrameworkElement>(
-            "Margin", new PropertyMetadata<WclThickness>(default, IsValidThickness));
+            "Margin", new PropertyMetadata<WclThickness>(default, IsValidThickness, OnMeasurePropertyChanged));
 
     /// <summary>Identifies the horizontal alignment dependency property.</summary>
     public static readonly DependencyProperty<WclHorizontalAlignment> HorizontalAlignmentProperty =
         DependencyProperty<WclHorizontalAlignment>.Register<FrameworkElement>(
-            "HorizontalAlignment", new PropertyMetadata<WclHorizontalAlignment>(WclHorizontalAlignment.Stretch, Enum.IsDefined));
+            "HorizontalAlignment", new PropertyMetadata<WclHorizontalAlignment>(WclHorizontalAlignment.Stretch, Enum.IsDefined, OnArrangePropertyChanged));
 
     /// <summary>Identifies the vertical alignment dependency property.</summary>
     public static readonly DependencyProperty<WclVerticalAlignment> VerticalAlignmentProperty =
         DependencyProperty<WclVerticalAlignment>.Register<FrameworkElement>(
-            "VerticalAlignment", new PropertyMetadata<WclVerticalAlignment>(WclVerticalAlignment.Stretch, Enum.IsDefined));
+            "VerticalAlignment", new PropertyMetadata<WclVerticalAlignment>(WclVerticalAlignment.Stretch, Enum.IsDefined, OnArrangePropertyChanged));
 
     /// <summary>Identifies the visibility dependency property.</summary>
     public static readonly DependencyProperty<WclVisibility> VisibilityProperty =
         DependencyProperty<WclVisibility>.Register<FrameworkElement>(
-            "Visibility", new PropertyMetadata<WclVisibility>(WclVisibility.Visible, Enum.IsDefined));
+            "Visibility", new PropertyMetadata<WclVisibility>(WclVisibility.Visible, Enum.IsDefined, OnMeasurePropertyChanged));
 
     /// <summary>Identifies the enabled-state dependency property.</summary>
     public static readonly DependencyProperty<bool> IsEnabledProperty =
@@ -230,6 +251,12 @@ public partial class FrameworkElement : UIElement
     public bool IsEnabled { get => GetValue(IsEnabledProperty); set => SetValue(IsEnabledProperty, value); }
     /// <summary>Gets or sets opacity in the inclusive range from zero to one.</summary>
     public double Opacity { get => GetValue(OpacityProperty); set => SetValue(OpacityProperty, value); }
+
+    private static void OnMeasurePropertyChanged<T>(DependencyObject target, T oldValue, T newValue) =>
+        ((FrameworkElement)target).InvalidateMeasure();
+
+    private static void OnArrangePropertyChanged<T>(DependencyObject target, T oldValue, T newValue) =>
+        ((FrameworkElement)target).InvalidateArrange();
 
     private static bool IsValidDimension(double value) =>
         double.IsNaN(value) || (double.IsFinite(value) && value >= 0);
