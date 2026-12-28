@@ -44,4 +44,3 @@ jobs:
       - name: Link native WinUI 3 designer (Kotlin/Native)
         if: runner.os == 'Windows'
         run: gradle --no-daemon :designer-app:linkDebugExecutableMingwX64
-\n
