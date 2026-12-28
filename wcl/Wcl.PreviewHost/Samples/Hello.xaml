@@ -9,7 +9,7 @@
     <Border Padding="24" Background="#FFF3F3F3">
         <StackPanel Margin="8">
             <TextBlock Text="Hello from WinUI XAML" Foreground="#FF202020" />
-            <Button Content="Click me" Margin="0,12,0,12" />
+            <Button Content="Click me" Margin="0,12,0,12" Click="OnDemoButtonClick" />
             <TextBox Text="Example text" Width="280" />
         </StackPanel>
     </Border>

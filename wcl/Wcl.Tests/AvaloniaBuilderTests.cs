@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Interactivity;
 using Wcl.Avalonia;
 using Wcl.Controls;
 using Wcl.IR;
@@ -49,9 +50,11 @@ public sealed class AvaloniaBuilderTests
         var button = Assert.IsType<WclButton>(panel.Children[1]);
         Assert.Equal("Click me", button.Content);
         Assert.Equal(new Thickness(12, 6), button.Padding);
+        Assert.Equal(typeof(Button), button.StyleKey);
 
         var textBox = Assert.IsType<WclTextBox>(panel.Children[2]);
         Assert.Equal("Editable", textBox.Text);
+        Assert.Equal(typeof(TextBox), textBox.StyleKey);
         Assert.Equal(240d, textBox.Width);
     }
 
@@ -89,6 +92,36 @@ public sealed class AvaloniaBuilderTests
             new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
 
         Assert.Contains("Opacity", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WiresClickHandlerThroughResolver()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Run" Click="OnRun" />
+            </Window>
+            """;
+        var resolver = new RecordingClickResolver();
+        var window = new WclAvaloniaBuilder(resolver).BuildWindow(WclXamlParser.Parse(xaml));
+        var button = Assert.IsAssignableFrom<Button>(window.Content);
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.True(resolver.WasInvoked);
+        Assert.Equal("OnRun", resolver.HandlerName);
+    }
+
+    private sealed class RecordingClickResolver : IWclEventHandlerResolver
+    {
+        public bool WasInvoked { get; private set; }
+        public string? HandlerName { get; private set; }
+
+        public EventHandler<RoutedEventArgs> ResolveClick(string handlerName, WclElement source)
+        {
+            HandlerName = handlerName;
+            return (_, _) => WasInvoked = true;
+        }
     }
 
     [Fact]

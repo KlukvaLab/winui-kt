@@ -22,7 +22,8 @@ internal sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new WclAvaloniaBuilder().BuildWindow(Document);
+            desktop.MainWindow = new WclAvaloniaBuilder(new PreviewEventHandlerResolver())
+                .BuildWindow(Document);
         }
 
         base.OnFrameworkInitializationCompleted();

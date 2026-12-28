@@ -71,7 +71,7 @@ public sealed class WclAvaloniaBuilder
     private Control BuildControl(WclElement element)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
-        var control = descriptor.Kind switch
+        Control control = descriptor.Kind switch
         {
             WclControlKind.Grid => new Grid(),
             WclControlKind.StackPanel => new StackPanel(),
