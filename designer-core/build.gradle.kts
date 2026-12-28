@@ -21,4 +21,3 @@ kotlin {
 tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
 }
-\n

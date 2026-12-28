@@ -335,4 +335,3 @@ private class NativeXmlReader(source: String) {
 
     private data class RawAttribute(val name: String, val value: String)
 }
-\n

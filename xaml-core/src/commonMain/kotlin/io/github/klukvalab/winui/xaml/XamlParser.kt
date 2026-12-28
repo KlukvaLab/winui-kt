@@ -4,4 +4,3 @@ package io.github.klukvalab.winui.xaml
 expect object XamlParser {
     fun parse(source: String): XamlDocument
 }
-\n

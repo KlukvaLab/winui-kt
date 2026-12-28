@@ -51,4 +51,3 @@ class XamlParserTest {
         assertNull(document.xmlDeclaration)
     }
 }
-\n

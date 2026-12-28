@@ -108,4 +108,3 @@ actual object XamlParser {
         )
     }
 }
-\n

@@ -133,4 +133,3 @@ object XamlSerializer {
         .replace("\n", "&#xA;")
         .replace("\t", "&#x9;")
 }
-\n

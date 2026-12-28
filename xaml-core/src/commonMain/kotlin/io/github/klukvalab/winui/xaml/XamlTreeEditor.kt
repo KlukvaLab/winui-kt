@@ -125,4 +125,3 @@ object XamlTreeEditor {
         parent.children.filterIsInstance<XamlElement>().getOrNull(index)
             ?: throw IllegalArgumentException("No element child at index $index")
 }
-\n

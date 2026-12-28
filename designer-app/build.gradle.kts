@@ -47,4 +47,3 @@ windows {
         type("Microsoft.UI.Xaml.Controls.XamlControlsResources")
     }
 }
-\n

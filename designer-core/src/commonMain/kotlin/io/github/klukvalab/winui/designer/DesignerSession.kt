@@ -236,4 +236,3 @@ class DesignerSession {
         """
     }
 }
-\n

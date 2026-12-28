@@ -12,4 +12,3 @@ tasks.register("test") {
     dependsOn(":designer-core:jvmTest")
 }
 tasks.named("check") { dependsOn("test") }
-\n

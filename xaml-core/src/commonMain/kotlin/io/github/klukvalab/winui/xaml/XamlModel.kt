@@ -49,4 +49,3 @@ data class XamlDocument(
 
 class XamlParseException(message: String, cause: Throwable? = null) :
     IllegalArgumentException(message, cause)
-\n
