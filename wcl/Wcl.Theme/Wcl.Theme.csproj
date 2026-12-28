@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Wcl.Theme</AssemblyName>
+    <RootNamespace>Wcl.Theme</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <ProjectReference Include="../Wcl.Controls/Wcl.Controls.csproj" />
+  </ItemGroup>
+</Project>

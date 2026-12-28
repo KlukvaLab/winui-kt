@@ -1,0 +1,34 @@
+# Wcl.Runtime
+
+`Wcl.Runtime` is the platform-independent home for WCL framework semantics. It must not reference Avalonia, WinUI, or Windows App SDK assemblies.
+
+## Current DependencyProperty subset
+
+- Typed descriptors are registered against an owner type and property name.
+- Non-attached properties can be read/written only on instances of the registered owner type (including derived types).
+- Attached properties can be stored on any `DependencyObject`.
+- A metadata default is returned when no local value exists.
+- `SetValue` validates before storing and invokes the metadata callback only when the effective value changes.
+- `ClearValue` removes the local value and restores the metadata default, invoking the callback if that changes the effective value.
+- A descriptor instance is the identity key for the value stored on an object.
+
+## Explicitly deferred
+
+This is not yet full WinUI `DependencyProperty` compatibility. Value-source precedence, inherited values, metadata overrides, coercion, read-only keys, property change reentrancy rules, animation and binding expressions are deferred. The current API supports one local value source plus a metadata default only.
+
+## Initial visual-tree and layout primitives
+
+`UIElement` maintains one visual parent and an ordered read-only child list. `WclPanel` and `WclContentControl` provide collection/content ownership helpers; adding an existing child to a second parent or creating a cycle is rejected. `WclNameScope` provides explicit, ordinal name registration and duplicate detection. `WclRoutedEvent` supports direct, tunnel, and bubble routes, class handlers, instance handlers, and the `Handled` / `handledEventsToo` behavior.
+
+`FrameworkElement` exposes platform-neutral dependency properties for dimensions, margin, alignments, visibility, enabled state, and opacity. `Measure` / `Arrange` use `WclSize` and `WclRect`; the initial contract now accounts for margins, collapsed visibility, and alignment, and exposes both the parent-assigned `LayoutSlot` and the resulting `ArrangedRect`. `WclStackPanel` implements vertical and horizontal stack measurement/arrangement, spacing, and collapsed-child exclusion. `UIElement.InvalidateMeasure` and `InvalidateArrange` now invalidate the element and propagate to ancestors; framework layout properties and child-tree mutations trigger invalidation. `WclGrid` now provides a first runtime-owned Grid slice with mutable single-owner row/column definition collections, Pixel/Auto/Star tracks, weighted Star allocation, implicit-cell behavior, placement and span clamping, child margin/alignment delegation, and read-only `ActualWidth` / `ActualHeight`. Definition and placement changes invalidate layout.
+
+The current `WclGrid` algorithm is an initial vertical slice, not full WinUI parity: it does not yet implement WinUI's four cell groups and cyclic Auto/Star measurement ordering, complete span distribution, Min/Max constraints, spacing, layout rounding, or a scheduler that automatically reruns invalidated layout. The host must currently call Measure/Arrange again after invalidation. The runtime model is still not the source of truth for the existing Avalonia builder; semantic integration remains a separate next stage. Routed-event dispatch is currently synchronous and follows the WCL visual-parent chain; dispatcher/thread-affinity and WinUI-specific input event semantics are not implemented yet.
+
+The runtime model is not yet the source of truth for the existing Avalonia builder. The builder still maps the current IR directly to Avalonia controls; semantic integration will be incremental.
+
+## Verification
+
+```bash
+dotnet build Wcl.Runtime/Wcl.Runtime.csproj
+dotnet test Wcl.Tests/Wcl.Tests.csproj
+```

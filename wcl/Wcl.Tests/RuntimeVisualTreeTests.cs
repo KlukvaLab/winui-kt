@@ -1,0 +1,197 @@
+using Wcl.Runtime;
+using Xunit;
+
+namespace Wcl.Tests;
+
+public sealed class RuntimeVisualTreeTests
+{
+    [Fact]
+    public void PanelMaintainsSingleParentAndCanDetachChild()
+    {
+        var panel = new TestPanel();
+        var child = new FrameworkElement();
+
+        panel.AddChild(child);
+
+        Assert.Same(panel, child.Parent);
+        Assert.Same(child, Assert.Single(panel.Children));
+        Assert.Throws<InvalidOperationException>(() => new TestPanel().AddChild(child));
+
+        Assert.True(panel.RemoveChild(child));
+        Assert.Null(child.Parent);
+        Assert.Empty(panel.Children);
+    }
+
+    [Fact]
+    public void VisualTreeRejectsCyclesAndSelfParenting()
+    {
+        var parent = new TestPanel();
+        var child = new TestPanel();
+        parent.AddChild(child);
+
+        Assert.Throws<InvalidOperationException>(() => child.AddChild(parent));
+        Assert.Throws<InvalidOperationException>(() => parent.AddChild(parent));
+    }
+
+    [Fact]
+    public void ContentControlReplacesAndDetachesContent()
+    {
+        var contentControl = new WclContentControl();
+        var first = new FrameworkElement();
+        var second = new FrameworkElement();
+
+        contentControl.Content = first;
+        contentControl.Content = second;
+
+        Assert.Null(first.Parent);
+        Assert.Same(contentControl, second.Parent);
+        Assert.Same(second, Assert.Single(contentControl.VisualChildren));
+        contentControl.Content = null;
+        Assert.Null(second.Parent);
+        Assert.Empty(contentControl.VisualChildren);
+    }
+
+    [Fact]
+    public void NameScopeResolvesAndRejectsDuplicateNames()
+    {
+        var scope = new WclNameScope();
+        var element = new FrameworkElement();
+
+        scope.Register("Root", element);
+
+        Assert.Same(element, scope.FindName("Root"));
+        Assert.Null(scope.FindName("Missing"));
+        Assert.Throws<InvalidOperationException>(() => scope.Register("Root", new FrameworkElement()));
+        Assert.True(scope.Unregister("Root", element));
+        Assert.Null(scope.FindName("Root"));
+    }
+
+    [Fact]
+    public void FrameworkPropertiesUseDependencyPropertyStorageAndValidation()
+    {
+        var element = new FrameworkElement();
+
+        Assert.True(double.IsNaN(element.Width));
+        Assert.Equal(WclVisibility.Visible, element.Visibility);
+        Assert.True(element.IsEnabled);
+        Assert.Equal(1d, element.Opacity);
+
+        element.Width = 240;
+        element.Margin = new WclThickness(4, 8);
+        element.Opacity = 0.5;
+        element.Visibility = WclVisibility.Collapsed;
+
+        Assert.Equal(240, element.GetValue(FrameworkElement.WidthProperty));
+        Assert.Equal(new WclThickness(4, 8, 4, 8), element.Margin);
+        Assert.Throws<ArgumentException>(() => element.Width = -1);
+        Assert.Throws<ArgumentException>(() => element.Opacity = 1.5);
+        Assert.Throws<ArgumentException>(() => element.Margin = new WclThickness(-1));
+        Assert.Throws<ArgumentException>(() => element.Margin = new WclThickness(double.NaN));
+    }
+
+    [Fact]
+    public void MeasureAndArrangeUseFrameworkIndependentGeometry()
+    {
+        var element = new MeasuringElement { Width = 80 };
+
+        element.Measure(new WclSize(100, 60));
+        element.Arrange(new WclRect(10, 20, 100, 60));
+
+        Assert.Equal(new WclSize(80, 30), element.DesiredSize);
+        Assert.Equal(new WclRect(10, 20, 100, 60), element.LayoutSlot);
+        Assert.Equal(new WclSize(80, 60), element.LastArrangeSize);
+    }
+
+    private sealed class TestPanel : WclPanel { }
+
+
+    [Fact]
+    public void StackPanelMeasuresAndArrangesVerticalChildrenWithSpacing()
+    {
+        var panel = new WclStackPanel { Spacing = 5 };
+        var first = new FixedElement(20, 10);
+        var second = new FixedElement(30, 15);
+        panel.AddChild(first);
+        panel.AddChild(second);
+
+        panel.Measure(new WclSize(100, 100));
+        panel.Arrange(new WclRect(2, 3, 100, 100));
+
+        Assert.Equal(new WclSize(30, 30), panel.DesiredSize);
+        Assert.Equal(new WclRect(2, 3, 100, 10), first.LayoutSlot);
+        Assert.Equal(new WclRect(2, 18, 100, 15), second.LayoutSlot);
+        Assert.Equal(new WclSize(100, 10), first.LastArrangeSize);
+    }
+
+    [Fact]
+    public void StackPanelIgnoresCollapsedChildrenAndSupportsHorizontalOrientation()
+    {
+        var panel = new WclStackPanel { Orientation = WclOrientation.Horizontal, Spacing = 4 };
+        var first = new FixedElement(10, 8);
+        var collapsed = new FixedElement(100, 100) { Visibility = WclVisibility.Collapsed };
+        var second = new FixedElement(20, 12);
+        panel.AddChild(first);
+        panel.AddChild(collapsed);
+        panel.AddChild(second);
+
+        panel.Measure(new WclSize(200, 50));
+        panel.Arrange(new WclRect(0, 0, 200, 50));
+
+        Assert.Equal(new WclSize(34, 12), panel.DesiredSize);
+        Assert.Equal(new WclRect(0, 0, 10, 50), first.LayoutSlot);
+        Assert.Equal(new WclRect(14, 0, 20, 50), second.LayoutSlot);
+        Assert.Equal(WclSize.Zero, collapsed.DesiredSize);
+    }
+
+    [Fact]
+    public void FrameworkElementConsumesMarginAndAppliesAlignment()
+    {
+        var element = new FixedElement(20, 10)
+        {
+            Margin = new WclThickness(5, 2),
+            HorizontalAlignment = WclHorizontalAlignment.Center,
+            VerticalAlignment = WclVerticalAlignment.Bottom
+        };
+
+        element.Measure(new WclSize(100, 50));
+        element.Arrange(new WclRect(0, 0, 100, 50));
+
+        Assert.Equal(new WclSize(30, 14), element.DesiredSize);
+        Assert.Equal(new WclRect(40, 38, 20, 10), element.ArrangedRect);
+    }
+
+
+    [Fact]
+    public void StackPanelArrangesChildrenInsideItsAlignedContentRectangle()
+    {
+        var panel = new WclStackPanel
+        {
+            Margin = new WclThickness(5),
+            HorizontalAlignment = WclHorizontalAlignment.Center,
+            VerticalAlignment = WclVerticalAlignment.Center
+        };
+        var child = new FixedElement(10, 10);
+        panel.AddChild(child);
+
+        panel.Measure(new WclSize(100, 100));
+        panel.Arrange(new WclRect(0, 0, 100, 100));
+
+        Assert.Equal(new WclRect(45, 45, 10, 10), panel.ArrangedRect);
+        Assert.Equal(new WclRect(45, 45, 10, 10), child.LayoutSlot);
+    }
+
+    private sealed class FixedElement(double width, double height) : FrameworkElement
+    {
+        public WclSize LastArrangeSize { get; private set; }
+        protected override WclSize MeasureOverride(WclSize availableSize) => new(width, height);
+        protected override void ArrangeOverride(WclSize finalSize) => LastArrangeSize = finalSize;
+    }
+
+    private sealed class MeasuringElement : FrameworkElement
+    {
+        public WclSize LastArrangeSize { get; private set; }
+
+        protected override WclSize MeasureOverride(WclSize availableSize) => new(90, 30);
+        protected override void ArrangeOverride(WclSize finalSize) => LastArrangeSize = finalSize;
+    }
+}

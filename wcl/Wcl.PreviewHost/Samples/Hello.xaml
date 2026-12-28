@@ -1,0 +1,21 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL Grid preview"
+        Width="720"
+        Height="420">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Hello from WinUI XAML"
+                   Grid.Row="0"
+                   Margin="0,0,0,16" />
+
+        <Button Content="Click me"
+                Grid.Row="1"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Padding="16,8" />
+    </Grid>
+</Window>

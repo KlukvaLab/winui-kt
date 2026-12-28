@@ -81,4 +81,4 @@ Version tags matching `v*` run the Windows build and publish a GitHub pre-releas
 
 ## License
 
-Not selected yet.
+The license for original `winui-kt` code has not been selected yet. This is separate from third-party licenses. WCL's current Avalonia and WinUI compatibility-reference notices are documented in [wcl/THIRD-PARTY-NOTICES.md](wcl/THIRD-PARTY-NOTICES.md).
