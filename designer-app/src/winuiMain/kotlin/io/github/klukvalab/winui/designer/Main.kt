@@ -17,7 +17,7 @@ fun main() {
 class DesignerApplication : Application() {
     private var mainWindow: Window? = null
 
-    override fun onLaunched(args: LaunchActivatedEventArgs?) {
+    override fun onLaunched(args: LaunchActivatedEventArgs) {
         val resources = checkNotNull(this.resources)
         val mergedDictionaries = checkNotNull(resources.mergedDictionaries)
         mergedDictionaries.add(XamlControlsResources())
