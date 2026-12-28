@@ -63,6 +63,11 @@ The Windows-specific app uses Windows SDK 10.0.26100.0 and Windows App SDK 2.5.1
 - Design canvas with selection, layout adorners and drag/drop.
 - Live preview that loads the edited XAML into a separate WinUI visual tree.
 
+## Contributor and agent notes
+
+- Repository-wide agent instructions: [AGENTS.md](AGENTS.md).
+- Architecture and implementation notes: [ai/logics/](ai/logics/README.md).
+
 ## Development principles
 
 - Keep document and editor state independent from WinUI.
