@@ -1,0 +1,98 @@
+using Wcl.IR;
+using Wcl.Parser;
+using Xunit;
+
+namespace Wcl.Tests;
+
+public sealed class ParserTests
+{
+    private const string Sample = """
+        <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                x:Name="Root">
+            <StackPanel>
+                <TextBlock Text="Hello" />
+                <Button Content="Run" Click="OnRun" />
+            </StackPanel>
+        </Window>
+        """;
+
+    [Fact]
+    public void BuildsIndependentIrForNestedControls()
+    {
+        var document = WclXamlParser.Parse(Sample, "sample.xaml");
+
+        Assert.Equal("sample.xaml", document.SourcePath);
+        Assert.Equal("Window", document.Root.TypeName);
+        Assert.Equal("Root", document.Root.Name);
+        Assert.Single(document.Root.Children);
+
+        var panel = document.Root.Children[0];
+        Assert.Equal("StackPanel", panel.TypeName);
+        Assert.Equal(2, panel.Children.Count);
+        Assert.Equal("Hello", panel.Children[0].FindProperty("Text")?.Value);
+        Assert.Equal("Run", panel.Children[1].FindProperty("Content")?.Value);
+
+        var click = Assert.Single(panel.Children[1].Events);
+        Assert.Equal("Click", click.Name);
+        Assert.Equal("OnRun", click.HandlerName);
+    }
+
+    [Fact]
+    public void AcceptsInlineTextForTextBlockAndButton()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <TextBlock>Hello</TextBlock>
+                    <Button>Launch</Button>
+                </StackPanel>
+            </Window>
+            """;
+
+        var document = WclXamlParser.Parse(xaml);
+        var children = document.Root.Children[0].Children;
+
+        Assert.Equal("Hello", children[0].FindProperty("Text")?.Value);
+        Assert.Equal("Launch", children[1].FindProperty("Content")?.Value);
+    }
+
+    [Fact]
+    public void RejectsExternalEntitiesAndDoctype()
+    {
+        const string xaml = """
+            <!DOCTYPE Window [<!ENTITY local SYSTEM "file:///etc/passwd">]>
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Text="&local;" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("XML", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ReportsMalformedXmlLocation()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+
+        Assert.True(exception.Location.Line > 0);
+        Assert.True(exception.Location.Column > 0);
+    }
+
+    [Fact]
+    public void RejectsElementsOutsidePresentationNamespace()
+    {
+        const string xaml = "<Window xmlns=\"urn:not-winui\" />";
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+
+        Assert.Contains("namespace", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+}
