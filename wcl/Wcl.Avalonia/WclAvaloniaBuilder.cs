@@ -37,18 +37,31 @@ public sealed class WclAvaloniaBuilder
         var root = document.Root;
         var descriptor = WclCompatibilityRegistry.Resolve(root);
         if (descriptor.Kind != WclControlKind.Window)
-            throw new WclException($"The document root must be Window, not '{root.TypeName}'.", root.Source);
+        {
+            throw new WclException(
+                $"The document root must be Window, not '{root.TypeName}'.",
+                root.Source);
+        }
 
         var window = new Window();
         if (!string.IsNullOrWhiteSpace(root.Name))
             window.Name = root.Name;
 
         ApplyProperties(window, root);
+
         var contentProperty = root.FindProperty("Content");
         if (root.Children.Count > 1)
+        {
             throw new WclException("Window can contain only one root visual element.", root.Source);
+        }
+
         if (root.Children.Count == 1 && contentProperty is not null)
-            throw new WclException("Window Content cannot be set both as an attribute and as a child element.", contentProperty.Source);
+        {
+            throw new WclException(
+                "Window Content cannot be set both as an attribute and as a child element.",
+                contentProperty.Source);
+        }
+
         if (root.Children.Count == 1)
             window.Content = BuildControl(root.Children[0]);
 
@@ -58,7 +71,7 @@ public sealed class WclAvaloniaBuilder
     private Control BuildControl(WclElement element)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
-        Control control = descriptor.Kind switch
+        var control = descriptor.Kind switch
         {
             WclControlKind.Grid => new Grid(),
             WclControlKind.StackPanel => new StackPanel(),
@@ -66,12 +79,17 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.TextBlock => new TextBlock(),
             WclControlKind.Button => new WclButton(),
             WclControlKind.TextBox => new WclTextBox(),
-            WclControlKind.Window => throw new WclException("A Window cannot be nested inside another control.", element.Source),
-            _ => throw new WclException($"No Avalonia backend exists for '{element.TypeName}'.", element.Source)
+            WclControlKind.Window => throw new WclException(
+                "A Window cannot be nested inside another control.",
+                element.Source),
+            _ => throw new WclException(
+                $"No Avalonia backend exists for '{element.TypeName}'.",
+                element.Source)
         };
 
         if (!string.IsNullOrWhiteSpace(element.Name))
             control.Name = element.Name;
+
         ApplyProperties(control, element);
         ApplyChildren(control, element, descriptor.Kind);
         WireEvents(control, element, descriptor.Kind);
@@ -88,26 +106,33 @@ public sealed class WclAvaloniaBuilder
                 foreach (var child in element.Children)
                     panel.Children.Add(BuildControl(child));
                 break;
+
             case WclControlKind.Border:
                 if (element.Children.Count > 1)
                     throw new WclException("Border can contain at most one child element.", element.Source);
                 if (element.Children.Count == 1)
                     ((Border)control).Child = BuildControl(element.Children[0]);
                 break;
+
             case WclControlKind.Button:
                 if (element.Children.Count > 1)
                     throw new WclException("Button can contain at most one child element.", element.Source);
                 if (element.Children.Count == 1)
                 {
                     if (element.FindProperty("Content") is not null)
-                        throw new WclException("Button Content cannot be set both as an attribute and as a child element.", element.Source);
+                        throw new WclException(
+                            "Button Content cannot be set both as an attribute and as a child element.",
+                            element.Source);
                     ((Button)control).Content = BuildControl(element.Children[0]);
                 }
                 break;
+
             case WclControlKind.TextBlock:
             case WclControlKind.TextBox:
                 if (element.Children.Count > 0)
-                    throw new WclException($"{element.TypeName} cannot contain child controls in the current WCL subset.", element.Source);
+                    throw new WclException(
+                        $"{element.TypeName} cannot contain child controls in the current WCL subset.",
+                        element.Source);
                 break;
         }
     }
@@ -117,29 +142,66 @@ public sealed class WclAvaloniaBuilder
         foreach (var property in element.Properties)
         {
             var value = property.Value.Trim();
+
             try
             {
                 switch (property.Name)
                 {
-                    case "Title" when control is Window window: window.Title = property.Value; break;
-                    case "Content": SetContent(control, property.Value, property.Source); break;
-                    case "Width": control.Width = ParseSize(value); break;
-                    case "Height": control.Height = ParseSize(value); break;
-                    case "Margin": control.Margin = ParseThickness(value, property.Source); break;
-                    case "Padding": SetPadding(control, ParseThickness(value, property.Source), property.Source); break;
-                    case "Background": SetBackground(control, ParseBrush(value, property.Source), property.Source); break;
-                    case "Foreground": SetForeground(control, ParseBrush(value, property.Source), property.Source); break;
-                    case "HorizontalAlignment": control.HorizontalAlignment = Enum.Parse<HorizontalAlignment>(value, true); break;
-                    case "VerticalAlignment": control.VerticalAlignment = Enum.Parse<VerticalAlignment>(value, true); break;
-                    case "Text": SetText(control, property.Value, property.Source); break;
-                    case "Orientation" when control is StackPanel stackPanel: stackPanel.Orientation = Enum.Parse<Orientation>(value, true); break;
-                    default: throw new WclException($"The Avalonia backend cannot apply property '{property.Name}' to '{element.TypeName}'.", property.Source);
+                    case "Title" when control is Window window:
+                        window.Title = property.Value;
+                        break;
+                    case "Content":
+                        SetContent(control, property.Value, property.Source);
+                        break;
+                    case "Width":
+                        control.Width = ParseSize(value);
+                        break;
+                    case "Height":
+                        control.Height = ParseSize(value);
+                        break;
+                    case "Margin":
+                        control.Margin = ParseThickness(value, property.Source);
+                        break;
+                    case "Padding":
+                        SetPadding(control, ParseThickness(value, property.Source), property.Source);
+                        break;
+                    case "Background":
+                        SetBackground(control, ParseBrush(value, property.Source), property.Source);
+                        break;
+                    case "Foreground":
+                        SetForeground(control, ParseBrush(value, property.Source), property.Source);
+                        break;
+                    case "HorizontalAlignment":
+                        control.HorizontalAlignment =
+                            Enum.Parse<HorizontalAlignment>(value, ignoreCase: true);
+                        break;
+                    case "VerticalAlignment":
+                        control.VerticalAlignment =
+                            Enum.Parse<VerticalAlignment>(value, ignoreCase: true);
+                        break;
+                    case "Text":
+                        SetText(control, property.Value, property.Source);
+                        break;
+                    case "Orientation" when control is StackPanel stackPanel:
+                        stackPanel.Orientation = Enum.Parse<Orientation>(value, ignoreCase: true);
+                        break;
+                    default:
+                        throw new WclException(
+                            $"The Avalonia backend cannot apply property '{property.Name}' to '{element.TypeName}'.",
+                            property.Source);
                 }
             }
-            catch (WclException) { throw; }
-            catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+            catch (WclException)
             {
-                throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
+                throw;
+            }
+            catch (Exception exception) when (
+                exception is FormatException or ArgumentException or OverflowException)
+            {
+                throw new WclException(
+                    $"Invalid value '{property.Value}' for property '{property.Name}'.",
+                    property.Source,
+                    exception);
             }
         }
     }
@@ -151,11 +213,21 @@ public sealed class WclAvaloniaBuilder
             if (xamlEvent.Name == "Click" && kind == WclControlKind.Button)
             {
                 if (eventHandlerResolver is null)
-                    throw new WclException($"Click handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
-                ((Button)control).Click += eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, element);
+                {
+                    throw new WclException(
+                        $"Click handler '{xamlEvent.HandlerName}' is retained in the IR, " +
+                        "but no code-behind event resolver was supplied.",
+                        xamlEvent.Source);
+                }
+
+                ((Button)control).Click +=
+                    eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, element);
                 continue;
             }
-            throw new WclException($"The Avalonia backend does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
+
+            throw new WclException(
+                $"The Avalonia backend does not implement event '{xamlEvent.Name}'.",
+                xamlEvent.Source);
         }
     }
 
@@ -163,10 +235,19 @@ public sealed class WclAvaloniaBuilder
     {
         switch (control)
         {
-            case Window window: window.Content = value; break;
-            case Button button: button.Content = value; break;
-            case TextBlock textBlock: textBlock.Text = value; break;
-            default: throw new WclException($"Content is not valid for '{control.GetType().Name}'.", source);
+            case Window window:
+                window.Content = value;
+                break;
+            case Button button:
+                button.Content = value;
+                break;
+            case TextBlock textBlock:
+                textBlock.Text = value;
+                break;
+            default:
+                throw new WclException(
+                    $"Content is not valid for '{control.GetType().Name}'.",
+                    source);
         }
     }
 
@@ -174,9 +255,16 @@ public sealed class WclAvaloniaBuilder
     {
         switch (control)
         {
-            case TextBlock textBlock: textBlock.Text = value; break;
-            case TextBox textBox: textBox.Text = value; break;
-            default: throw new WclException($"Text is not valid for '{control.GetType().Name}'.", source);
+            case TextBlock textBlock:
+                textBlock.Text = value;
+                break;
+            case TextBox textBox:
+                textBox.Text = value;
+                break;
+            default:
+                throw new WclException(
+                    $"Text is not valid for '{control.GetType().Name}'.",
+                    source);
         }
     }
 
@@ -184,11 +272,22 @@ public sealed class WclAvaloniaBuilder
     {
         switch (control)
         {
-            case Window window: window.Background = brush; break;
-            case Panel panel: panel.Background = brush; break;
-            case Border border: border.Background = brush; break;
-            case TemplatedControl templatedControl: templatedControl.Background = brush; break;
-            default: throw new WclException($"Background is not implemented for '{control.GetType().Name}'.", source);
+            case Window window:
+                window.Background = brush;
+                break;
+            case Panel panel:
+                panel.Background = brush;
+                break;
+            case Border border:
+                border.Background = brush;
+                break;
+            case TemplatedControl templatedControl:
+                templatedControl.Background = brush;
+                break;
+            default:
+                throw new WclException(
+                    $"Background is not implemented for '{control.GetType().Name}'.",
+                    source);
         }
     }
 
@@ -196,9 +295,16 @@ public sealed class WclAvaloniaBuilder
     {
         switch (control)
         {
-            case TextBlock textBlock: textBlock.Foreground = brush; break;
-            case TemplatedControl templatedControl: templatedControl.Foreground = brush; break;
-            default: throw new WclException($"Foreground is not implemented for '{control.GetType().Name}'.", source);
+            case TextBlock textBlock:
+                textBlock.Foreground = brush;
+                break;
+            case TemplatedControl templatedControl:
+                templatedControl.Foreground = brush;
+                break;
+            default:
+                throw new WclException(
+                    $"Foreground is not implemented for '{control.GetType().Name}'.",
+                    source);
         }
     }
 
@@ -206,16 +312,27 @@ public sealed class WclAvaloniaBuilder
     {
         switch (control)
         {
-            case Border border: border.Padding = padding; break;
-            case TemplatedControl templatedControl: templatedControl.Padding = padding; break;
-            default: throw new WclException($"Padding is not implemented for '{control.GetType().Name}'.", source);
+            case Border border:
+                border.Padding = padding;
+                break;
+            case TemplatedControl templatedControl:
+                templatedControl.Padding = padding;
+                break;
+            default:
+                throw new WclException(
+                    $"Padding is not implemented for '{control.GetType().Name}'.",
+                    source);
         }
     }
 
     private static IBrush ParseBrush(string value, WclSourceLocation source)
     {
-        try { return Brush.Parse(value); }
-        catch (Exception exception) when (exception is FormatException or ArgumentException)
+        try
+        {
+            return Brush.Parse(value);
+        }
+        catch (Exception exception) when (
+            exception is FormatException or ArgumentException)
         {
             throw new WclException($"Invalid color or brush '{value}'.", source, exception);
         }
@@ -225,6 +342,7 @@ public sealed class WclAvaloniaBuilder
     {
         if (string.Equals(value, "Auto", StringComparison.OrdinalIgnoreCase))
             return double.NaN;
+
         var size = double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
         if (size < 0)
             throw new FormatException("Size cannot be negative.");
@@ -233,14 +351,22 @@ public sealed class WclAvaloniaBuilder
 
     private static Thickness ParseThickness(string value, WclSourceLocation source)
     {
-        var pieces = value.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var numbers = pieces.Select(piece => double.Parse(piece, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
+        var pieces = value.Split(
+            new[] { ',', ' ' },
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var numbers = pieces
+            .Select(piece => double.Parse(piece, NumberStyles.Float, CultureInfo.InvariantCulture))
+            .ToArray();
+
         return numbers.Length switch
         {
             1 => new Thickness(numbers[0]),
             2 => new Thickness(numbers[0], numbers[1]),
             4 => new Thickness(numbers[0], numbers[1], numbers[2], numbers[3]),
-            _ => throw new WclException($"Thickness '{value}' must contain 1, 2, or 4 numbers.", source)
+            _ => throw new WclException(
+                $"Thickness '{value}' must contain 1, 2, or 4 numbers.",
+                source)
         };
     }
 }

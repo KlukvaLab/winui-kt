@@ -1,4 +1,3 @@
-using Xunit;
 using Avalonia;
 using Avalonia.Headless;
 
