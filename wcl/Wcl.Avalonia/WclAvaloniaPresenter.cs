@@ -63,8 +63,9 @@ internal sealed class WclAvaloniaElementProxy(Control nativeControl) : Framework
 }
 
 
-internal interface IWclAvaloniaRuntimeControl
+public interface IWclAvaloniaRuntimeControl
 {
+    /// <summary>Gets the native Avalonia control hosted by this runtime proxy.</summary>
     Control NativeControl { get; }
 }
 
@@ -156,6 +157,45 @@ internal sealed class WclAvaloniaTextBlockProxy : WclTextBlock, IWclAvaloniaRunt
     private void SyncToNative()
     {
         NativeControl.Text = Text;
+        WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
+}
+
+
+internal sealed class WclAvaloniaBorderProxy : WclBorder, IWclAvaloniaRuntimeControl
+{
+    public WclAvaloniaBorderProxy(Border nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => SyncToNative();
+        LayoutInvalidated += (_, args) =>
+        {
+            if (args.Kind == WclLayoutInvalidationKind.Measure)
+                NativeControl.InvalidateMeasure();
+            else
+                NativeControl.InvalidateArrange();
+        };
+        SyncToNative();
+    }
+
+    public Border NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        return base.MeasureOverride(availableSize);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        base.ArrangeOverride(finalSize);
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+
+    private void SyncToNative()
+    {
+        NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }
 }

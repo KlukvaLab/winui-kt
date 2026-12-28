@@ -89,7 +89,7 @@ public sealed class WclAvaloniaBuilder
         if (root.Children.Count == 1 && root.FindProperty("Content") is not null)
             throw new WclException("Window Content cannot be set both as an attribute and as a child element.", root.FindProperty("Content")!.Source);
         if (root.Children.Count == 1)
-            window.Content = BuildRuntimeControl(root.Children[0]);
+            window.Content = GetNativeControl(BuildRuntimeControl(root.Children[0]));
         return window;
     }
 
@@ -120,15 +120,56 @@ public sealed class WclAvaloniaBuilder
         }
         if (descriptor.Kind == WclControlKind.Border)
         {
-            var border = new Border();
-            if (!string.IsNullOrWhiteSpace(element.Name)) border.Name = element.Name;
-            ApplyProperties(border, element);
+            var nativeBorder = new Border();
+            var runtimeBorder = new WclAvaloniaBorderProxy(nativeBorder);
+            if (!string.IsNullOrWhiteSpace(element.Name)) nativeBorder.Name = element.Name;
             if (element.Children.Count > 1)
                 throw new WclException("Border can contain only one child element.", element.Source);
+
+            foreach (var property in element.Properties)
+            {
+                var value = property.Value.Trim();
+                try
+                {
+                    switch (property.Name)
+                    {
+                        case "Padding":
+                            runtimeBorder.Padding = ParseRuntimeThickness(value, property.Source);
+                            break;
+                        case "Background":
+                            nativeBorder.Background = ParseBrush(value, property.Source);
+                            break;
+                        case "Width": runtimeBorder.Width = ParseSize(value); break;
+                        case "Height": runtimeBorder.Height = ParseSize(value); break;
+                        case "Margin": runtimeBorder.Margin = ParseRuntimeThickness(value, property.Source); break;
+                        case "HorizontalAlignment": runtimeBorder.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
+                        case "VerticalAlignment": runtimeBorder.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
+                        case "IsEnabled": runtimeBorder.IsEnabled = bool.Parse(value); break;
+                        case "Opacity": runtimeBorder.Opacity = double.Parse(value, CultureInfo.InvariantCulture); break;
+                        case "Visibility": runtimeBorder.Visibility = Enum.Parse<WclVisibility>(value, true); break;
+                        default: throw new WclException($"The WCL Runtime Border does not support property '{property.Name}'.", property.Source);
+                    }
+                }
+                catch (WclException) { throw; }
+                catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+                {
+                    throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
+                }
+            }
+
             if (element.Children.Count == 1)
-                border.Child = GetNativeControl(BuildRuntimeControl(element.Children[0]));
-            WireEvents(border, element, descriptor.Kind);
-            return border;
+            {
+                var builtChild = BuildRuntimeControl(element.Children[0]);
+                var runtimeChild = builtChild switch
+                {
+                    WclAvaloniaPresenter nestedPresenter => nestedPresenter.RuntimeRoot,
+                    FrameworkElement frameworkElement => frameworkElement,
+                    _ => new WclAvaloniaElementProxy(GetNativeControl(builtChild))
+                };
+                runtimeBorder.Content = runtimeChild;
+                nativeBorder.Child = GetNativeControl(builtChild);
+            }
+            return runtimeBorder;
         }
         if (descriptor.Kind is not (WclControlKind.Grid or WclControlKind.StackPanel))
             return BuildControl(element, BuildControl);

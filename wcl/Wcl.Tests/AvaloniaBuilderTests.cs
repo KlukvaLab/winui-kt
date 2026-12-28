@@ -266,12 +266,54 @@ public sealed class AvaloniaBuilderTests
             """;
 
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
-        var border = Assert.IsType<Border>(window.Content);
-        var presenter = Assert.IsType<WclAvaloniaPresenter>(border.Child);
+        var nativeBorder = Assert.IsType<Border>(window.Content);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(nativeBorder.Child);
         var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
         Assert.Equal(2, grid.RowDefinitions.Count);
+        Assert.IsAssignableFrom<WclBorder>(grid.Parent);
         Assert.IsType<TextBlock>(presenter.Children[0]);
         Assert.IsAssignableFrom<Button>(presenter.Children[1]);
+    }
+
+    [Fact]
+    public void RuntimeBorderOwnsContentAndSynchronizesPaddingAndFrameworkState()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Border Padding="6,4" IsEnabled="False" Opacity="0.75">
+                        <TextBlock Text="Inside" />
+                    </Border>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var border = Assert.IsAssignableFrom<WclBorder>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeBorder = Assert.IsType<Border>(Assert.Single(presenter.Children));
+        var child = Assert.IsAssignableFrom<WclTextBlock>(border.Content);
+        var nativeText = Assert.IsType<TextBlock>(nativeBorder.Child);
+
+        Assert.Same(border, child.Parent);
+        Assert.Equal(new WclThickness(6, 4), border.Padding);
+        Assert.Equal(new Thickness(6, 4), nativeBorder.Padding);
+        Assert.False(nativeBorder.IsEnabled);
+        Assert.Equal(0.75, nativeBorder.Opacity);
+        Assert.Equal("Inside", child.Text);
+
+        presenter.Measure(new Size(240, 120));
+        presenter.Arrange(new Rect(0, 0, 240, 120));
+        Assert.True(border.IsMeasureValid);
+        Assert.True(child.IsArrangeValid);
+
+        border.Padding = new WclThickness(9);
+        border.IsEnabled = true;
+        child.Text = "Updated";
+
+        Assert.Equal(new Thickness(9), nativeBorder.Padding);
+        Assert.True(nativeBorder.IsEnabled);
+        Assert.Equal("Updated", nativeText.Text);
     }
 
     [Fact]
