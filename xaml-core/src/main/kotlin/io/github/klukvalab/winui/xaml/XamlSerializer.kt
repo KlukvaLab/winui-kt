@@ -43,7 +43,12 @@ object XamlSerializer {
         append(options.indent.repeat(depth))
         append('<')
         append(element.name.qualifiedName)
-        element.attributes.forEach { attribute ->
+        val sortedAttributes = element.attributes.sortedWith(
+            compareBy<XamlAttribute> {
+                if (it.name.qualifiedName == "xmlns" || it.name.prefix == "xmlns") 0 else 1
+            }.thenBy { it.name.qualifiedName },
+        )
+        sortedAttributes.forEach { attribute ->
             append(' ')
             append(attribute.name.qualifiedName)
             append("=\"")
