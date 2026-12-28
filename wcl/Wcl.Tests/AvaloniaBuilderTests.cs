@@ -367,6 +367,24 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void SupportsContentPresenterInDirectAvaloniaBuilder()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ContentPresenter>
+                    <TextBlock Text="Direct path" />
+                </ContentPresenter>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml));
+        var contentPresenter = Assert.IsType<ContentControl>(window.Content);
+        var child = Assert.IsType<TextBlock>(contentPresenter.Content);
+
+        Assert.Equal("Direct path", child.Text);
+    }
+
+    [Fact]
     public void RejectsGridAttachedPropertiesOutsideGrid()
     {
         const string xaml = """

@@ -444,6 +444,7 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.Grid => new Grid(),
             WclControlKind.StackPanel => new StackPanel(),
             WclControlKind.Border => new Border(),
+            WclControlKind.ContentPresenter => new ContentControl(),
             WclControlKind.TextBlock => new TextBlock(),
             WclControlKind.Button => new Wcl.Controls.WclButton(),
             WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
@@ -500,6 +501,13 @@ public sealed class WclAvaloniaBuilder
                     throw new WclException("Border can contain at most one child element.", element.Source);
                 if (element.Children.Count == 1)
                     ((Border)control).Child = buildChild(element.Children[0]);
+                break;
+
+            case WclControlKind.ContentPresenter:
+                if (element.Children.Count > 1)
+                    throw new WclException("ContentPresenter can contain only one child element.", element.Source);
+                if (element.Children.Count == 1)
+                    ((ContentControl)control).Content = buildChild(element.Children[0]);
                 break;
 
             case WclControlKind.Button:
