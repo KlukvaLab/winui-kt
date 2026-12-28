@@ -14,9 +14,18 @@ class DesignerShell(
     private val setWindowContent: (UIElement) -> Unit,
 ) {
     private val session = DesignerSession()
+    private var sourceDraft: String? = null
+    private var sourceFeedback: String = ""
 
     fun createContent(): UIElement = buildShell()
-    private fun rebuild() = setWindowContent(buildShell())
+
+    private fun rebuild(clearSourceDraft: Boolean = false) {
+        if (clearSourceDraft) {
+            sourceDraft = null
+            sourceFeedback = ""
+        }
+        setWindowContent(buildShell())
+    }
 
     private fun buildShell(): UIElement {
         val root = StackPanel().apply {
@@ -47,13 +56,32 @@ class DesignerShell(
             text = "Generated XAML"
             fontSize = 18.0
         })
-        root.children.add(TextBox().apply {
-            text = session.toXaml()
-            isReadOnly = true
+        val sourceEditor = TextBox().apply {
+            text = sourceDraft ?: session.toXaml()
+            isReadOnly = false
             acceptsReturn = true
             width = 780.0
-            height = 220.0
+            height = 240.0
+        }
+        root.children.add(sourceEditor)
+        root.children.add(Button().apply {
+            content = "Apply XAML"
+            click.add(RoutedEventHandler { _, _ ->
+                val submitted = sourceEditor.text.orEmpty()
+                try {
+                    session.loadXaml(submitted)
+                    sourceDraft = null
+                    sourceFeedback = "XAML parsed and applied"
+                } catch (error: IllegalArgumentException) {
+                    sourceDraft = submitted
+                    sourceFeedback = error.message ?: "Invalid XAML"
+                }
+                rebuild()
+            })
         })
+        if (sourceFeedback.isNotEmpty()) {
+            root.children.add(TextBlock().apply { text = sourceFeedback })
+        }
         return root
     }
 
@@ -64,7 +92,7 @@ class DesignerShell(
                 click.add(RoutedEventHandler { _, _ ->
                     if (component == "Window") session.createNewWindow()
                     else session.addElement(component)
-                    rebuild()
+                    rebuild(clearSourceDraft = true)
                 })
             })
         }
@@ -106,7 +134,7 @@ class DesignerShell(
                 content = "Apply properties"
                 click.add(RoutedEventHandler { _, _ ->
                     session.applyProperties(nameInput.text.orEmpty(), valueInput.text.orEmpty())
-                    rebuild()
+                    rebuild(clearSourceDraft = true)
                 })
             })
             children.add(Button().apply {
@@ -114,7 +142,7 @@ class DesignerShell(
                 isEnabled = session.selectedPath.indices.isNotEmpty()
                 click.add(RoutedEventHandler { _, _ ->
                     session.deleteSelected()
-                    rebuild()
+                    rebuild(clearSourceDraft = true)
                 })
             })
         }
