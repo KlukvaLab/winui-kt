@@ -243,6 +243,31 @@ public sealed class WclGridTests
     }
 
     [Fact]
+    public void StarMeasuredWithInfiniteConstraintRetainsContentMinimumForArrange()
+    {
+        var grid = new WclGrid();
+        var column = new WclColumnDefinition(WclGridLength.Star());
+        grid.ColumnDefinitions.Add(column);
+        grid.AddChild(new ProbeElement(80, 10));
+
+        grid.Measure(new WclSize(double.PositiveInfinity, 50));
+        grid.Arrange(new WclRect(0, 0, 50, 50));
+
+        Assert.Equal(80, column.ActualWidth);
+    }
+
+    [Fact]
+    public void DefinitionMinMaxRejectInvalidValues()
+    {
+        var row = new WclRowDefinition();
+        var column = new WclColumnDefinition();
+        Assert.Throws<ArgumentOutOfRangeException>(() => row.MinHeight = double.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => row.MaxHeight = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => column.MinWidth = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => column.MaxWidth = double.NegativeInfinity);
+    }
+
+    [Fact]
     public void DefinitionMinMaxChangesInvalidateMeasure()
     {
         var grid = new WclGrid();
