@@ -16,12 +16,20 @@ A Kotlin-based visual designer for WinUI 3 XAML.
 
 | Module | Responsibility | Status |
 | --- | --- | --- |
-| `:xaml-core` | XAML document model, secure parser and serializer | Initial implementation |
+| `:xaml-core` | XAML model, secure parser, canonical serializer and immutable tree editor | Implemented foundation |
 | `:designer-app` | WinUI 3 designer shell | Planned |
 | `:designer-ui` | Visual Tree, property inspector and canvas | Planned |
 | `:preview-engine` | WinUI preview and XAML diagnostics | Planned |
 
 The core is intentionally kept independent of WinUI so it can be built and tested on Linux as well as Windows.
+
+The first core slice includes:
+- A namespace-aware XAML/XML model that retains element names, prefixes, attributes, text, comments and processing instructions.
+- A secure parser that rejects DOCTYPE declarations and disables external entity access.
+- A deterministic serializer with stable attribute ordering and mixed-content whitespace handling.
+- Immutable tree operations for reading elements, setting/removing properties, and inserting/removing visual children. Paths count element children only and are positional (not yet persistent node IDs).
+
+The current test suite covers parser behavior, serialization, XML security and tree editing.
 
 ## Build
 
