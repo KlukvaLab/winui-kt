@@ -102,6 +102,69 @@ public sealed class RuntimeVisualTreeTests
 
     private sealed class TestPanel : WclPanel { }
 
+
+    [Fact]
+    public void StackPanelMeasuresAndArrangesVerticalChildrenWithSpacing()
+    {
+        var panel = new WclStackPanel { Spacing = 5 };
+        var first = new FixedElement(20, 10);
+        var second = new FixedElement(30, 15);
+        panel.AddChild(first);
+        panel.AddChild(second);
+
+        panel.Measure(new WclSize(100, 100));
+        panel.Arrange(new WclRect(2, 3, 100, 100));
+
+        Assert.Equal(new WclSize(30, 30), panel.DesiredSize);
+        Assert.Equal(new WclRect(2, 3, 100, 10), first.LayoutSlot);
+        Assert.Equal(new WclRect(2, 18, 100, 15), second.LayoutSlot);
+        Assert.Equal(new WclSize(100, 10), first.LastArrangeSize);
+    }
+
+    [Fact]
+    public void StackPanelIgnoresCollapsedChildrenAndSupportsHorizontalOrientation()
+    {
+        var panel = new WclStackPanel { Orientation = WclOrientation.Horizontal, Spacing = 4 };
+        var first = new FixedElement(10, 8);
+        var collapsed = new FixedElement(100, 100) { Visibility = WclVisibility.Collapsed };
+        var second = new FixedElement(20, 12);
+        panel.AddChild(first);
+        panel.AddChild(collapsed);
+        panel.AddChild(second);
+
+        panel.Measure(new WclSize(200, 50));
+        panel.Arrange(new WclRect(0, 0, 200, 50));
+
+        Assert.Equal(new WclSize(34, 12), panel.DesiredSize);
+        Assert.Equal(new WclRect(0, 0, 10, 50), first.LayoutSlot);
+        Assert.Equal(new WclRect(14, 0, 20, 50), second.LayoutSlot);
+        Assert.Equal(WclSize.Zero, collapsed.DesiredSize);
+    }
+
+    [Fact]
+    public void FrameworkElementConsumesMarginAndAppliesAlignment()
+    {
+        var element = new FixedElement(20, 10)
+        {
+            Margin = new WclThickness(5, 2),
+            HorizontalAlignment = WclHorizontalAlignment.Center,
+            VerticalAlignment = WclVerticalAlignment.Bottom
+        };
+
+        element.Measure(new WclSize(100, 50));
+        element.Arrange(new WclRect(0, 0, 100, 50));
+
+        Assert.Equal(new WclSize(30, 14), element.DesiredSize);
+        Assert.Equal(new WclRect(40, 38, 20, 10), element.ArrangedRect);
+    }
+
+    private sealed class FixedElement(double width, double height) : FrameworkElement
+    {
+        public WclSize LastArrangeSize { get; private set; }
+        protected override WclSize MeasureOverride(WclSize availableSize) => new(width, height);
+        protected override void ArrangeOverride(WclSize finalSize) => LastArrangeSize = finalSize;
+    }
+
     private sealed class MeasuringElement : FrameworkElement
     {
         public WclSize LastArrangeSize { get; private set; }

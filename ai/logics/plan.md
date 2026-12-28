@@ -1,6 +1,6 @@
 # WCL implementation plan
 
-- **Status:** active roadmap; Phase 3 in progress (Phase 2 implementation complete, visual smoke test pending)
+- **Status:** active roadmap; Phase 3 in progress (Phase 2 implementation and visual smoke test complete)
 - **Last reviewed:** 2026-12-29
 - **Scope:** WCL sidecar under `wcl/`; Kotlin Designer modules remain independent unless a later integration milestone explicitly changes that boundary.
 
@@ -39,15 +39,16 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Map Grid definitions and attached placement to Avalonia Grid only in the backend.
 - [x] Add parser, layout translation, and headless tests for multiple rows/columns, attached properties, and invalid definitions.
 
-**Implementation criteria:** parser/backend tests cover the documented two-row layout and no attached property is silently ignored. **Remaining manual check:** launch the updated Preview Host on a Linux desktop and visually confirm the header occupies the Auto row and the button is in the star row.
+**Implementation criteria:** parser/backend tests cover the documented two-row layout and no attached property is silently ignored. **Manual check completed:** user confirmed the header and button appear in the intended two rows and the button receives clicks.
 
 ### Phase 3 — Framework element and visual tree
 
 - [x] Define initial WCL `UIElement`, `FrameworkElement`, panel/content abstractions, parent ownership, cycle prevention, and namescope independent of Avalonia.
 - [x] Add an initial backend-neutral `Measure` / `Arrange` contract and geometry types.
 - [x] Define direct/tunnel/bubble routed-event dispatch, class-handler ordering, handled state, and handled-events-too semantics independent of Avalonia.
-- [ ] Implement panel-specific measure/arrange algorithms and backend translation for supported controls.
-- [ ] Define focus, enabled/visibility, alignment, margin, padding, clipping, and transforms behavior.
+- [x] Implement initial vertical/horizontal StackPanel measure/arrange algorithms, spacing, collapsed-child exclusion, margin consumption, and alignment geometry.
+- [ ] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
+- [ ] Define focus, enabled-state inheritance, padding, clipping, and transforms behavior.
 
 **Implementation criteria:** parent/child ownership, namescope, route order, and event-handling behavior are unit-tested without Avalonia. **Remaining work:** panel layout algorithms, dispatcher semantics, and backend translation.
 
@@ -100,8 +101,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Run the updated Preview Host sample in a Linux desktop session and verify the two-row Grid visually.
-2. Add panel-specific measure/arrange algorithms and backend translation; keep Avalonia out of `Wcl.Runtime`.
+1. Implement WCL Grid track sizing and placement in `Wcl.Runtime`, then test Auto/pixel/star, spans, and nested grids.
+2. Add a narrow Avalonia adapter that consumes WCL layout results without introducing Avalonia dependencies into `Wcl.Runtime`.
 3. Define dispatcher/thread-affinity, focus, and enabled-state propagation contracts.
 
 ## Verification commands

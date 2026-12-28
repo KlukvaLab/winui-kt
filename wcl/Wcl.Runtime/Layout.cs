@@ -16,22 +16,34 @@ public partial class FrameworkElement
     /// <summary>Gets the most recently calculated desired size.</summary>
     public WclSize DesiredSize { get; private set; }
 
-    /// <summary>Gets the most recently assigned layout slot.</summary>
+    /// <summary>Gets the outer slot assigned by the parent panel.</summary>
     public WclRect LayoutSlot { get; private set; }
+
+    /// <summary>Gets the content rectangle after margin and alignment have been applied.</summary>
+    public WclRect ArrangedRect { get; private set; }
 
     /// <summary>Measures this element against an available size.</summary>
     public void Measure(WclSize availableSize)
     {
         ValidateConstraint(availableSize);
-        var widthConstraint = double.IsNaN(Width) ? availableSize.Width : Math.Min(Width, availableSize.Width);
-        var heightConstraint = double.IsNaN(Height) ? availableSize.Height : Math.Min(Height, availableSize.Height);
+        if (Visibility == WclVisibility.Collapsed)
+        {
+            DesiredSize = WclSize.Zero;
+            return;
+        }
+
+        var margin = Margin;
+        var availableWidth = SubtractFinite(availableSize.Width, margin.Left + margin.Right);
+        var availableHeight = SubtractFinite(availableSize.Height, margin.Top + margin.Bottom);
+        var widthConstraint = double.IsNaN(Width) ? availableWidth : Math.Min(Width, availableWidth);
+        var heightConstraint = double.IsNaN(Height) ? availableHeight : Math.Min(Height, availableHeight);
         var desired = MeasureOverride(new WclSize(widthConstraint, heightConstraint));
         if (!IsValidDesiredSize(desired))
             throw new InvalidOperationException("MeasureOverride returned an invalid desired size.");
 
-        DesiredSize = new WclSize(
-            Math.Min(Math.Max(desired.Width, double.IsNaN(Width) ? 0 : Width), widthConstraint),
-            Math.Min(Math.Max(desired.Height, double.IsNaN(Height) ? 0 : Height), heightConstraint));
+        var desiredWidth = Math.Min(Math.Max(desired.Width, double.IsNaN(Width) ? 0 : Width), widthConstraint) + margin.Left + margin.Right;
+        var desiredHeight = Math.Min(Math.Max(desired.Height, double.IsNaN(Height) ? 0 : Height), heightConstraint) + margin.Top + margin.Bottom;
+        DesiredSize = new WclSize(desiredWidth, desiredHeight);
     }
 
     /// <summary>Arranges this element inside the supplied layout slot.</summary>
@@ -42,10 +54,25 @@ public partial class FrameworkElement
             finalRect.Width < 0 || finalRect.Height < 0)
             throw new ArgumentOutOfRangeException(nameof(finalRect), "Layout slot coordinates and dimensions must be finite; dimensions cannot be negative.");
 
-        var width = double.IsNaN(Width) ? finalRect.Width : Math.Min(Width, finalRect.Width);
-        var height = double.IsNaN(Height) ? finalRect.Height : Math.Min(Height, finalRect.Height);
-        ArrangeOverride(new WclSize(width, height));
         LayoutSlot = finalRect;
+        if (Visibility == WclVisibility.Collapsed)
+        {
+            ArrangedRect = new WclRect(finalRect.X, finalRect.Y, 0, 0);
+            ArrangeOverride(WclSize.Zero);
+            return;
+        }
+
+        var margin = Margin;
+        var availableWidth = Math.Max(0, finalRect.Width - margin.Left - margin.Right);
+        var availableHeight = Math.Max(0, finalRect.Height - margin.Top - margin.Bottom);
+        var desiredWidth = Math.Max(0, DesiredSize.Width - margin.Left - margin.Right);
+        var desiredHeight = Math.Max(0, DesiredSize.Height - margin.Top - margin.Bottom);
+        var width = ResolveAlignedSize(availableWidth, desiredWidth, Width, HorizontalAlignment == WclHorizontalAlignment.Stretch);
+        var height = ResolveAlignedSize(availableHeight, desiredHeight, Height, VerticalAlignment == WclVerticalAlignment.Stretch);
+        var x = finalRect.X + margin.Left + AlignmentOffset(availableWidth - width, HorizontalAlignment);
+        var y = finalRect.Y + margin.Top + AlignmentOffset(availableHeight - height, VerticalAlignment);
+        ArrangedRect = new WclRect(x, y, width, height);
+        ArrangeOverride(new WclSize(width, height));
     }
 
     /// <summary>Calculates the desired size for the supplied constraint.</summary>
@@ -61,6 +88,27 @@ public partial class FrameworkElement
         if (!IsValid(size.Width) || !IsValid(size.Height))
             throw new ArgumentOutOfRangeException(nameof(size), "Measure constraints must be non-negative and cannot be NaN or negative infinity.");
     }
+
+    private static double SubtractFinite(double value, double amount) =>
+        double.IsPositiveInfinity(value) ? value : Math.Max(0, value - amount);
+
+    private static double ResolveAlignedSize(double available, double desired, double explicitSize, bool stretch) =>
+        !double.IsNaN(explicitSize) ? Math.Min(explicitSize, available) :
+        stretch ? available : Math.Min(desired, available);
+
+    private static double AlignmentOffset(double remaining, WclHorizontalAlignment alignment) => alignment switch
+    {
+        WclHorizontalAlignment.Center => remaining / 2,
+        WclHorizontalAlignment.Right => remaining,
+        _ => 0
+    };
+
+    private static double AlignmentOffset(double remaining, WclVerticalAlignment alignment) => alignment switch
+    {
+        WclVerticalAlignment.Center => remaining / 2,
+        WclVerticalAlignment.Bottom => remaining,
+        _ => 0
+    };
 
     private static bool IsValidDesiredSize(WclSize size) =>
         double.IsFinite(size.Width) && double.IsFinite(size.Height) && size.Width >= 0 && size.Height >= 0;
