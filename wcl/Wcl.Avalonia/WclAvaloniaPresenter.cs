@@ -15,12 +15,21 @@ public sealed class WclAvaloniaPresenter : Panel
     internal WclAvaloniaPresenter(WclPanel runtimeRoot, IReadOnlyList<WclAvaloniaElementProxy> elements)
     {
         _runtimeRoot = runtimeRoot ?? throw new ArgumentNullException(nameof(runtimeRoot));
+        _runtimeRoot.LayoutInvalidated += OnRuntimeLayoutInvalidated;
         foreach (var element in elements)
             Children.Add(element.NativeControl);
     }
 
     /// <summary>Gets the backend-neutral layout root rendered by this presenter.</summary>
     public WclPanel RuntimeRoot => _runtimeRoot;
+
+    private void OnRuntimeLayoutInvalidated(object? sender, WclLayoutInvalidatedEventArgs args)
+    {
+        if (args.Kind == WclLayoutInvalidationKind.Measure)
+            InvalidateMeasure();
+        else
+            InvalidateArrange();
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {

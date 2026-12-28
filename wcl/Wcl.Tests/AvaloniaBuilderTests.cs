@@ -144,6 +144,37 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeLayoutInvalidationSchedulesAvaloniaMeasureAgain()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="100" />
+                    </Grid.ColumnDefinitions>
+                    <Button Content="Before" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var button = Assert.IsAssignableFrom<FrameworkElement>(grid.Children[0]);
+
+        presenter.Measure(new Size(300, 120));
+        presenter.Arrange(new Rect(0, 0, 300, 120));
+        Assert.True(presenter.IsMeasureValid);
+        Assert.True(presenter.IsArrangeValid);
+
+        button.Margin = new WclThickness(8);
+
+        Assert.False(button.IsMeasureValid);
+        Assert.False(grid.IsMeasureValid);
+        Assert.False(presenter.IsMeasureValid);
+    }
+
+    [Fact]
     public void RuntimeBuilderKeepsNestedGridInsideBorderOnWclLayoutPath()
     {
         const string xaml = """

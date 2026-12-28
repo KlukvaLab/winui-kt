@@ -10,6 +10,22 @@ public readonly record struct WclSize(double Width, double Height)
 /// <summary>A rectangle in WCL layout coordinates.</summary>
 public readonly record struct WclRect(double X, double Y, double Width, double Height);
 
+/// <summary>The layout phase invalidated by a visual-tree change.</summary>
+public enum WclLayoutInvalidationKind
+{
+    /// <summary>Only the final geometry must be recalculated.</summary>
+    Arrange,
+    /// <summary>Desired sizes and final geometry must be recalculated.</summary>
+    Measure
+}
+
+/// <summary>Describes a WCL layout invalidation notification.</summary>
+public sealed class WclLayoutInvalidatedEventArgs(WclLayoutInvalidationKind kind) : EventArgs
+{
+    /// <summary>Gets the invalidated layout phase.</summary>
+    public WclLayoutInvalidationKind Kind { get; } = kind;
+}
+
 /// <summary>Base measure/arrange contract. Backend adapters translate these calls to their layout engine.</summary>
 public partial class FrameworkElement
 {
