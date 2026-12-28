@@ -7,6 +7,7 @@ using Wcl.Avalonia;
 using Wcl.Controls;
 using Wcl.IR;
 using Wcl.Parser;
+using Wcl.Runtime;
 using Xunit;
 
 namespace Wcl.Tests;
@@ -96,6 +97,96 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(1, Grid.GetRow(main));
         Assert.Equal(1, Grid.GetColumn(main));
         Assert.Equal(1, Grid.GetColumnSpan(main));
+    }
+
+    [Fact]
+    public void RuntimeBuilderUsesWclGridForMeasureAndArrange()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid RowSpacing="5" ColumnSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="30" />
+                        <RowDefinition Height="*" MinHeight="40" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="*" MinWidth="60" MaxWidth="400" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Header" Grid.Row="0" Grid.Column="0" />
+                    <Button Content="Main" Grid.Row="1" Grid.Column="1" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        Assert.Equal(5, grid.RowSpacing);
+        Assert.Equal(10, grid.ColumnSpacing);
+        Assert.Equal(40, grid.RowDefinitions[1].MinHeight);
+        Assert.Equal(60, grid.ColumnDefinitions[1].MinWidth);
+        Assert.Equal(400, grid.ColumnDefinitions[1].MaxWidth);
+
+        presenter.Measure(new Size(400, 200));
+        presenter.Arrange(new Rect(0, 0, 400, 200));
+
+        Assert.Equal(100, grid.ColumnDefinitions[0].ActualWidth);
+        Assert.Equal(290, grid.ColumnDefinitions[1].ActualWidth);
+        Assert.Equal(30, grid.RowDefinitions[0].ActualHeight);
+        Assert.Equal(165, grid.RowDefinitions[1].ActualHeight);
+        var header = Assert.IsAssignableFrom<FrameworkElement>(grid.Children[0]);
+        var main = Assert.IsAssignableFrom<FrameworkElement>(grid.Children[1]);
+        Assert.Equal(new WclRect(0, 0, 100, 30), header.LayoutSlot);
+        Assert.Equal(new WclRect(110, 35, 290, 165), main.LayoutSlot);
+        Assert.IsType<TextBlock>(presenter.Children[0]);
+        Assert.IsAssignableFrom<Button>(presenter.Children[1]);
+    }
+
+    [Fact]
+    public void RuntimeBuilderKeepsNestedGridInsideBorderOnWclLayoutPath()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Border Padding="4">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Nested" Grid.Row="0" />
+                        <Button Content="Body" Grid.Row="1" />
+                    </Grid>
+                </Border>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var border = Assert.IsType<Border>(window.Content);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(border.Child);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        Assert.Equal(2, grid.RowDefinitions.Count);
+        Assert.IsType<TextBlock>(presenter.Children[0]);
+        Assert.IsAssignableFrom<Button>(presenter.Children[1]);
+    }
+
+    [Fact]
+    public void RuntimeBuilderUsesWclStackPanelOrientationAndSpacing()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="A" />
+                    <Button Content="B" />
+                </StackPanel>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var stack = Assert.IsType<WclStackPanel>(presenter.RuntimeRoot);
+        Assert.Equal(WclOrientation.Horizontal, stack.Orientation);
+        Assert.Equal(12, stack.Spacing);
     }
 
     [Fact]

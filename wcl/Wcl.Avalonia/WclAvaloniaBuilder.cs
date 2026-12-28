@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Wcl.Compat;
 using Wcl.Controls;
 using Wcl.IR;
+using Wcl.Runtime;
 
 namespace Wcl.Avalonia;
 
@@ -70,7 +71,153 @@ public sealed class WclAvaloniaBuilder
         return window;
     }
 
-    private Control BuildControl(WclElement element)
+    /// <summary>Builds a Window whose Grid and StackPanel layout is calculated by WCL Runtime.</summary>
+    public Window BuildRuntimeWindow(WclDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var root = document.Root;
+        var descriptor = WclCompatibilityRegistry.Resolve(root);
+        if (descriptor.Kind != WclControlKind.Window)
+            throw new WclException($"The document root must be Window, not '{root.TypeName}'.", root.Source);
+
+        RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
+        var window = new Window();
+        if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
+        ApplyProperties(window, root);
+        if (root.Children.Count > 1)
+            throw new WclException("Window can contain only one root visual element.", root.Source);
+        if (root.Children.Count == 1 && root.FindProperty("Content") is not null)
+            throw new WclException("Window Content cannot be set both as an attribute and as a child element.", root.FindProperty("Content")!.Source);
+        if (root.Children.Count == 1)
+            window.Content = BuildRuntimeControl(root.Children[0]);
+        return window;
+    }
+
+    private Control BuildRuntimeControl(WclElement element)
+    {
+        var descriptor = WclCompatibilityRegistry.Resolve(element);
+        if (descriptor.Kind is not (WclControlKind.Grid or WclControlKind.StackPanel))
+            return BuildControl(element, BuildRuntimeControl);
+
+        var presenter = BuildRuntimePresenter(element, descriptor.Kind);
+        if (!string.IsNullOrWhiteSpace(element.Name)) presenter.Name = element.Name;
+        ApplyProperties(presenter, element);
+        WireEvents(presenter, element, descriptor.Kind);
+        return presenter;
+    }
+
+    private WclAvaloniaPresenter BuildRuntimePresenter(WclElement element, WclControlKind kind)
+    {
+        WclPanel runtimeRoot = kind switch
+        {
+            WclControlKind.Grid => new WclGrid(),
+            WclControlKind.StackPanel => new WclStackPanel(),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        if (runtimeRoot is WclGrid grid)
+            ApplyRuntimeGridDefinitions(grid, element);
+
+        var proxies = new List<WclAvaloniaElementProxy>();
+        foreach (var childElement in element.Children)
+        {
+            if (kind != WclControlKind.Grid)
+                RejectGridAttachedPropertiesOutsideGrid(childElement, element.TypeName);
+
+            var nativeControl = BuildRuntimeControl(childElement);
+            var proxy = new WclAvaloniaElementProxy(nativeControl);
+            if (runtimeRoot is WclGrid)
+            {
+                proxy.SetValue(WclGridProperties.RowProperty, ReadGridIndex(childElement, "Grid.Row", 0));
+                proxy.SetValue(WclGridProperties.ColumnProperty, ReadGridIndex(childElement, "Grid.Column", 0));
+                proxy.SetValue(WclGridProperties.RowSpanProperty, ReadGridIndex(childElement, "Grid.RowSpan", 1));
+                proxy.SetValue(WclGridProperties.ColumnSpanProperty, ReadGridIndex(childElement, "Grid.ColumnSpan", 1));
+            }
+            runtimeRoot.AddChild(proxy);
+            proxies.Add(proxy);
+        }
+
+        return new WclAvaloniaPresenter(runtimeRoot, proxies);
+    }
+
+    private static void ApplyRuntimeGridDefinitions(WclGrid grid, WclElement element)
+    {
+        var rowDefinitions = element.PropertyElements.Where(x => x.Name == "RowDefinitions").ToArray();
+        var columnDefinitions = element.PropertyElements.Where(x => x.Name == "ColumnDefinitions").ToArray();
+        if (rowDefinitions.Length > 1 || columnDefinitions.Length > 1)
+            throw new WclException("Grid can declare each definitions collection only once.", element.Source);
+
+        if (rowDefinitions.Length == 1)
+        {
+            foreach (var definition in rowDefinitions[0].Items)
+            {
+                if (definition.TypeName != "RowDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.RowDefinitions may contain only empty RowDefinition elements.", definition.Source);
+                EnsureOnlyDefinitionProperties(definition, "Height", "MinHeight", "MaxHeight");
+                var row = new WclRowDefinition(ParseWclGridLength(definition.FindProperty("Height")?.Value ?? "*", definition.Source));
+                if (definition.FindProperty("MinHeight") is { } min) row.MinHeight = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxHeight") is { } max) row.MaxHeight = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.RowDefinitions.Add(row);
+            }
+        }
+
+        if (columnDefinitions.Length == 1)
+        {
+            foreach (var definition in columnDefinitions[0].Items)
+            {
+                if (definition.TypeName != "ColumnDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.ColumnDefinitions may contain only empty ColumnDefinition elements.", definition.Source);
+                EnsureOnlyDefinitionProperties(definition, "Width", "MinWidth", "MaxWidth");
+                var column = new WclColumnDefinition(ParseWclGridLength(definition.FindProperty("Width")?.Value ?? "*", definition.Source));
+                if (definition.FindProperty("MinWidth") is { } min) column.MinWidth = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxWidth") is { } max) column.MaxWidth = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.ColumnDefinitions.Add(column);
+            }
+        }
+    }
+
+    private static WclGridLength ParseWclGridLength(string value, WclSourceLocation source)
+    {
+        try
+        {
+            var parsed = GridLength.Parse(value.Trim());
+            if (!double.IsFinite(parsed.Value) || parsed.Value < 0)
+                throw new FormatException("Grid length must be finite and non-negative.");
+            if (parsed.IsAuto) return WclGridLength.Auto;
+            if (parsed.IsStar) return WclGridLength.Star(parsed.Value);
+            return WclGridLength.Pixel(parsed.Value);
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException($"Invalid Grid length '{value}'.", source, exception);
+        }
+    }
+
+    private static double ParseDefinitionConstraint(string value, WclSourceLocation source)
+    {
+        try
+        {
+            var parsed = double.Parse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (double.IsNaN(parsed) || double.IsNegativeInfinity(parsed) || parsed < 0)
+                throw new FormatException("A definition constraint must be non-negative and finite or positive infinity.");
+            return parsed;
+        }
+        catch (Exception exception) when (exception is FormatException or OverflowException)
+        {
+            throw new WclException($"Invalid Grid definition constraint '{value}'.", source, exception);
+        }
+    }
+
+    private static void EnsureOnlyDefinitionProperties(WclElement definition, params string[] allowedProperties)
+    {
+        var unsupported = definition.Properties.FirstOrDefault(property => !allowedProperties.Contains(property.Name, StringComparer.Ordinal));
+        if (unsupported is not null)
+            throw new WclException($"Property '{unsupported.Name}' is not supported on '{definition.TypeName}'.", unsupported.Source);
+    }
+
+    private Control BuildControl(WclElement element) => BuildControl(element, BuildControl);
+
+    private Control BuildControl(WclElement element, Func<WclElement, Control> buildChild)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
         Control control = descriptor.Kind switch
@@ -93,12 +240,13 @@ public sealed class WclAvaloniaBuilder
             control.Name = element.Name;
 
         ApplyProperties(control, element);
-        ApplyChildren(control, element, descriptor.Kind);
+        ApplyChildren(control, element, descriptor.Kind, buildChild);
         WireEvents(control, element, descriptor.Kind);
         return control;
     }
 
-    private void ApplyChildren(Control control, WclElement element, WclControlKind kind)
+    private void ApplyChildren(Control control, WclElement element, WclControlKind kind,
+        Func<WclElement, Control> buildChild)
     {
         if (kind != WclControlKind.Grid)
         {
@@ -113,7 +261,7 @@ public sealed class WclAvaloniaBuilder
                 ApplyGridDefinitions(grid, element);
                 foreach (var childElement in element.Children)
                 {
-                    var child = BuildControl(childElement);
+                    var child = buildChild(childElement);
                     Grid.SetRow(child, ReadGridIndex(childElement, "Grid.Row", 0));
                     Grid.SetColumn(child, ReadGridIndex(childElement, "Grid.Column", 0));
                     Grid.SetRowSpan(child, ReadGridIndex(childElement, "Grid.RowSpan", 1));
@@ -125,14 +273,14 @@ public sealed class WclAvaloniaBuilder
             case WclControlKind.StackPanel:
                 var stackPanel = (StackPanel)control;
                 foreach (var childElement in element.Children)
-                    stackPanel.Children.Add(BuildControl(childElement));
+                    stackPanel.Children.Add(buildChild(childElement));
                 break;
 
             case WclControlKind.Border:
                 if (element.Children.Count > 1)
                     throw new WclException("Border can contain at most one child element.", element.Source);
                 if (element.Children.Count == 1)
-                    ((Border)control).Child = BuildControl(element.Children[0]);
+                    ((Border)control).Child = buildChild(element.Children[0]);
                 break;
 
             case WclControlKind.Button:
@@ -144,7 +292,7 @@ public sealed class WclAvaloniaBuilder
                         throw new WclException(
                             "Button Content cannot be set both as an attribute and as a child element.",
                             element.Source);
-                    ((Button)control).Content = BuildControl(element.Children[0]);
+                    ((Button)control).Content = buildChild(element.Children[0]);
                 }
                 break;
 
@@ -209,6 +357,27 @@ public sealed class WclAvaloniaBuilder
                     case "Orientation" when control is StackPanel stackPanel:
                         stackPanel.Orientation = Enum.Parse<Orientation>(value, ignoreCase: true);
                         break;
+                    case "Spacing" when control is StackPanel stackPanel:
+                        stackPanel.Spacing = ParseSize(value);
+                        break;
+                    case "RowSpacing" when control is Grid grid:
+                        grid.RowSpacing = ParseSize(value);
+                        break;
+                    case "ColumnSpacing" when control is Grid grid:
+                        grid.ColumnSpacing = ParseSize(value);
+                        break;
+                    case "Orientation" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclStackPanel runtimeStack:
+                        runtimeStack.Orientation = Enum.Parse<WclOrientation>(value, ignoreCase: true);
+                        break;
+                    case "Spacing" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclStackPanel runtimeStack:
+                        runtimeStack.Spacing = ParseSize(value);
+                        break;
+                    case "RowSpacing" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclGrid runtimeGrid:
+                        runtimeGrid.RowSpacing = ParseSize(value);
+                        break;
+                    case "ColumnSpacing" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclGrid runtimeGrid:
+                        runtimeGrid.ColumnSpacing = ParseSize(value);
+                        break;
                     default:
                         throw new WclException(
                             $"The Avalonia backend cannot apply property '{property.Name}' to '{element.TypeName}'.",
@@ -250,9 +419,11 @@ public sealed class WclAvaloniaBuilder
                 if (definition.TypeName != "RowDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
                     throw new WclException("Grid.RowDefinitions may contain only empty RowDefinition elements.", definition.Source);
                 var height = definition.FindProperty("Height");
-                EnsureOnlyDefinitionProperty(definition, "Height");
-                grid.RowDefinitions.Add(new RowDefinition(ParseGridLength(
-                    height?.Value ?? "*", height?.Source ?? definition.Source)));
+                EnsureOnlyDefinitionProperties(definition, "Height", "MinHeight", "MaxHeight");
+                var row = new RowDefinition(ParseGridLength(height?.Value ?? "*", height?.Source ?? definition.Source));
+                if (definition.FindProperty("MinHeight") is { } min) row.MinHeight = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxHeight") is { } max) row.MaxHeight = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.RowDefinitions.Add(row);
             }
         }
 
@@ -263,21 +434,15 @@ public sealed class WclAvaloniaBuilder
                 if (definition.TypeName != "ColumnDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
                     throw new WclException("Grid.ColumnDefinitions may contain only empty ColumnDefinition elements.", definition.Source);
                 var width = definition.FindProperty("Width");
-                EnsureOnlyDefinitionProperty(definition, "Width");
-                grid.ColumnDefinitions.Add(new ColumnDefinition(ParseGridLength(
-                    width?.Value ?? "*", width?.Source ?? definition.Source)));
+                EnsureOnlyDefinitionProperties(definition, "Width", "MinWidth", "MaxWidth");
+                var column = new ColumnDefinition(ParseGridLength(width?.Value ?? "*", width?.Source ?? definition.Source));
+                if (definition.FindProperty("MinWidth") is { } min) column.MinWidth = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxWidth") is { } max) column.MaxWidth = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.ColumnDefinitions.Add(column);
             }
         }
     }
 
-    private static void EnsureOnlyDefinitionProperty(WclElement definition, string allowedProperty)
-    {
-        var unsupported = definition.Properties.FirstOrDefault(property => property.Name != allowedProperty);
-        if (unsupported is not null)
-            throw new WclException(
-                $"Property '{unsupported.Name}' is not supported on '{definition.TypeName}'.",
-                unsupported.Source);
-    }
 
     private static GridLength ParseGridLength(string value, WclSourceLocation source)
     {
