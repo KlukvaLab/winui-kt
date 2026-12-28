@@ -8,10 +8,21 @@ These notes explain the reasoning behind the code; they do not override the impl
 
 | Note | Subject |
 | --- | --- |
-| [01 — Module boundaries](01-module-boundaries.md) | Responsibilities and allowed dependencies |
-| [02 — XAML document model](02-xaml-document-model.md) | Parsing, preservation, editing, serialization, and security |
-| [03 — Platform and build topology](03-platform-and-build.md) | JVM, mingwX64, Kotlin/WinRT, and verification |
+| [01 — Module boundaries](01-module-boundaries.md) | Responsibilities and allowed dependencies across Kotlin Designer and WCL |
+| [02 — XAML document model](02-xaml-document-model.md) | Parsing, preservation, editing, serialization, and safe preview boundaries |
+| [03 — Platform and build topology](03-platform-and-build.md) | Kotlin/JVM, mingwX64, Kotlin/WinRT, .NET, Avalonia, and verification |
 | [04 — Release process](04-release-process.md) | Tag-triggered Windows pre-releases and binary package limits |
+| [05 — WCL runtime prototype](05-wcl-runtime.md) | What the first Avalonia-backed preview currently implements |
+| [06 — WinUI compatibility architecture](06-winui-runtime-architecture.md) | Target architecture: WinUI-compatible runtime with Avalonia as backend |
+
+## Architecture at a glance
+
+The repository currently has two distinct UI-related tracks:
+
+- The Kotlin Multiplatform Designer keeps the editable XAML document model and Windows-native WinUI application shell.
+- WCL is a side-by-side .NET prototype that parses a supported XAML subset and creates a Linux-capable preview using Avalonia.
+
+The intended direction for WCL is broader than a one-to-one XAML converter: implement WinUI-facing object, property, layout, control, styling, and interaction semantics, while delegating platform windows and drawing to Avalonia. This is a proposed target architecture, not a claim that those compatibility layers already exist. See note 06.
 
 ## Adding a note
 
