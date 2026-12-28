@@ -43,6 +43,8 @@ public sealed class WclAvaloniaBuilder
                 root.Source);
         }
 
+        RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
+
         var window = new Window();
         if (!string.IsNullOrWhiteSpace(root.Name))
             window.Name = root.Name;
@@ -98,13 +100,32 @@ public sealed class WclAvaloniaBuilder
 
     private void ApplyChildren(Control control, WclElement element, WclControlKind kind)
     {
+        if (kind != WclControlKind.Grid)
+        {
+            foreach (var childElement in element.Children)
+                RejectGridAttachedPropertiesOutsideGrid(childElement, element.TypeName);
+        }
+
         switch (kind)
         {
             case WclControlKind.Grid:
+                var grid = (Grid)control;
+                ApplyGridDefinitions(grid, element);
+                foreach (var childElement in element.Children)
+                {
+                    var child = BuildControl(childElement);
+                    Grid.SetRow(child, ReadGridIndex(childElement, "Grid.Row", 0));
+                    Grid.SetColumn(child, ReadGridIndex(childElement, "Grid.Column", 0));
+                    Grid.SetRowSpan(child, ReadGridIndex(childElement, "Grid.RowSpan", 1));
+                    Grid.SetColumnSpan(child, ReadGridIndex(childElement, "Grid.ColumnSpan", 1));
+                    grid.Children.Add(child);
+                }
+                break;
+
             case WclControlKind.StackPanel:
-                var panel = (Panel)control;
-                foreach (var child in element.Children)
-                    panel.Children.Add(BuildControl(child));
+                var stackPanel = (StackPanel)control;
+                foreach (var childElement in element.Children)
+                    stackPanel.Children.Add(BuildControl(childElement));
                 break;
 
             case WclControlKind.Border:
@@ -147,6 +168,9 @@ public sealed class WclAvaloniaBuilder
             {
                 switch (property.Name)
                 {
+                    case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan":
+                        // Attached values are applied by the containing Grid, not to the child control.
+                        break;
                     case "Title" when control is Window window:
                         window.Title = property.Value;
                         break;
@@ -204,6 +228,93 @@ public sealed class WclAvaloniaBuilder
                     exception);
             }
         }
+    }
+
+
+    private static void ApplyGridDefinitions(Grid grid, WclElement element)
+    {
+        var rowDefinitions = element.PropertyElements
+            .Where(property => property.Name == "RowDefinitions")
+            .ToArray();
+        var columnDefinitions = element.PropertyElements
+            .Where(property => property.Name == "ColumnDefinitions")
+            .ToArray();
+
+        if (rowDefinitions.Length > 1 || columnDefinitions.Length > 1)
+            throw new WclException("Grid can declare each definitions collection only once.", element.Source);
+
+        if (rowDefinitions.Length == 1)
+        {
+            foreach (var definition in rowDefinitions[0].Items)
+            {
+                if (definition.TypeName != "RowDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.RowDefinitions may contain only empty RowDefinition elements.", definition.Source);
+                var height = definition.FindProperty("Height");
+                EnsureOnlyDefinitionProperty(definition, "Height");
+                grid.RowDefinitions.Add(new RowDefinition(ParseGridLength(
+                    height?.Value ?? "*", height?.Source ?? definition.Source)));
+            }
+        }
+
+        if (columnDefinitions.Length == 1)
+        {
+            foreach (var definition in columnDefinitions[0].Items)
+            {
+                if (definition.TypeName != "ColumnDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.ColumnDefinitions may contain only empty ColumnDefinition elements.", definition.Source);
+                var width = definition.FindProperty("Width");
+                EnsureOnlyDefinitionProperty(definition, "Width");
+                grid.ColumnDefinitions.Add(new ColumnDefinition(ParseGridLength(
+                    width?.Value ?? "*", width?.Source ?? definition.Source)));
+            }
+        }
+    }
+
+    private static void EnsureOnlyDefinitionProperty(WclElement definition, string allowedProperty)
+    {
+        var unsupported = definition.Properties.FirstOrDefault(property => property.Name != allowedProperty);
+        if (unsupported is not null)
+            throw new WclException(
+                $"Property '{unsupported.Name}' is not supported on '{definition.TypeName}'.",
+                unsupported.Source);
+    }
+
+    private static GridLength ParseGridLength(string value, WclSourceLocation source)
+    {
+        try
+        {
+            var parsed = GridLength.Parse(value.Trim());
+            if (parsed.Value < 0 || double.IsNaN(parsed.Value) || double.IsInfinity(parsed.Value))
+                throw new FormatException("Grid length must be finite and non-negative.");
+            return parsed;
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException($"Invalid Grid length '{value}'.", source, exception);
+        }
+    }
+
+    private static int ReadGridIndex(WclElement child, string propertyName, int defaultValue)
+    {
+        var property = child.FindProperty(propertyName);
+        if (property is null)
+            return defaultValue;
+
+        if (!int.TryParse(property.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 0)
+            throw new WclException($"'{propertyName}' must be a non-negative integer.", property.Source);
+        if (propertyName.EndsWith("Span", StringComparison.Ordinal) && value == 0)
+            throw new WclException($"'{propertyName}' must be greater than zero.", property.Source);
+        return value;
+    }
+
+    private static void RejectGridAttachedPropertiesOutsideGrid(WclElement child, string parentType)
+    {
+        var attached = child.Properties.FirstOrDefault(property =>
+            property.Name is "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan");
+        if (attached is not null)
+            throw new WclException(
+                $"'{attached.Name}' can only be used on a direct child of Grid, not '{parentType}'.",
+                attached.Source);
     }
 
     private void WireEvents(Control control, WclElement element, WclControlKind kind)

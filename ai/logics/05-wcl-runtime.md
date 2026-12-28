@@ -35,13 +35,13 @@ Project references in the current solution:
 - `Wcl.PreviewHost` is a standalone executable; the Kotlin Designer is not yet connected.
 - `Wcl.Tests` contains parser and headless Avalonia tests.
 
-The solution targets `net10.0`; package versions are centrally managed. Avalonia packages are currently pinned to `12.2.2`.
+The solution targets `net10.0`; package versions are centrally managed. Avalonia packages are currently pinned to `12.2.2`. Third-party copyright and license notices for Avalonia and the WinUI compatibility reference are in `wcl/THIRD-PARTY-NOTICES.md`; this is not yet a complete transitive dependency inventory.
 
 ## Current subset
 
 The first type map is `Window`, `Grid`, `StackPanel`, `Border`, `TextBlock`, `Button`, and `TextBox`.
 
-The builder maps common dimensions, alignments, margin, selected padding/background/foreground properties, text/content, `Window.Title`, and `StackPanel.Orientation` where supported by the corresponding Avalonia control. Unsupported values fail with a source-aware WCL exception rather than being silently ignored.
+The builder maps common dimensions, alignments, margin, selected padding/background/foreground properties, text/content, `Window.Title`, and `StackPanel.Orientation` where supported by the corresponding Avalonia control. Grid now parses row/column definitions (`Auto`, fixed pixels, star weights) and applies `Grid.Row`, `Grid.Column`, `Grid.RowSpan`, and `Grid.ColumnSpan` to direct children. Unsupported values fail with a source-aware WCL exception rather than being silently ignored.
 
 `Button.Click` is retained as event metadata in IR. The builder connects it only through an explicitly supplied `IWclEventHandlerResolver`. The sample PreviewHost resolver allowlists `OnDemoButtonClick`, which changes the button content to `Clicked!`; XAML does not dynamically invoke arbitrary code-behind methods.
 
@@ -61,11 +61,12 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 ## Verification
 
-For the initial vertical slice (`411482b`) and Runtime foundation validation (`2409137`) on 2026-12-29:
+Verification on 2026-12-29, after the Runtime and first Grid implementation slices:
 
-- GitHub Actions WCL run [#52383732781](https://github.com/KlukvaLab/winui-kt/actions/runs/52383732781) passed restore, PreviewHost Release build, and tests.
-- The initial WCL suite contained 10 tests. After adding the first `Wcl.Runtime` slice, the suite contains 14 passing tests, including property default/local/clear behavior, validation, callbacks, attached properties, event resolver invocation, and style-key selection.
-- The project owner manually launched PreviewHost on Linux and demonstrated the sample's button and text input.
+- Linux `dotnet build wcl/Wcl.sln --no-restore` succeeded with 0 warnings and 0 errors on the clean rebuild.
+- `DOTNET_ROLL_FORWARD=Major dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj --no-build --no-restore` passed 32/32 tests.
+- Tests cover parser property-element preservation, Grid row/column definitions, Auto/fixed/star sizing, nested grids, spans, invalid definitions, DependencyProperty behavior, visual-tree ownership, measure/arrange contracts, namescopes, and direct/tunnel/bubble routed events.
+- The earlier PreviewHost was manually launched by the project owner on Linux; the newly updated two-row Grid sample still needs a fresh visual smoke test.
 
 Useful commands:
 

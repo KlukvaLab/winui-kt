@@ -58,6 +58,46 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void PreservesGridPropertyElementsAndAttachedProperties()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Header" Grid.Row="0" />
+                    <Button Content="Main" Grid.Row="1" />
+                </Grid>
+            </Window>
+            """;
+
+        var grid = WclXamlParser.Parse(xaml).Root.Children[0];
+
+        var rowDefinitions = Assert.Single(grid.PropertyElements);
+        Assert.Equal("Grid", rowDefinitions.OwnerType);
+        Assert.Equal("RowDefinitions", rowDefinitions.Name);
+        Assert.Equal(new[] { "Auto", "*" }, rowDefinitions.Items
+            .Select(item => item.FindProperty("Height")?.Value).ToArray());
+        Assert.Equal("0", grid.Children[0].FindProperty("Grid.Row")?.Value);
+        Assert.Equal("1", grid.Children[1].FindProperty("Grid.Row")?.Value);
+    }
+
+    [Fact]
+    public void RejectsPropertyElementWithWrongOwner()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid.RowDefinitions />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("does not belong", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RejectsExternalEntitiesAndDoctype()
     {
         const string xaml = """

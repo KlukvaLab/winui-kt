@@ -93,6 +93,7 @@ public static class WclXamlParser
         string? name = null;
         var properties = new List<WclProperty>();
         var events = new List<WclEvent>();
+        var propertyElements = new List<WclPropertyElement>();
 
         foreach (var attribute in element.Attributes())
         {
@@ -146,7 +147,37 @@ public static class WclXamlParser
             }
         }
 
-        var children = element.Elements().Select(ParseElement).ToArray();
+        var children = new List<WclElement>();
+        foreach (var child in element.Elements())
+        {
+            var childName = child.Name.LocalName;
+            var separator = childName.IndexOf('.');
+            if (separator > 0)
+            {
+                var ownerType = childName[..separator];
+                var propertyName = childName[(separator + 1)..];
+                if (!string.Equals(child.Name.NamespaceName, PresentationNamespace, StringComparison.Ordinal))
+                    throw new WclException("Property elements must use the supported presentation namespace.", GetLocation(child));
+                if (!string.Equals(ownerType, element.Name.LocalName, StringComparison.Ordinal))
+                    throw new WclException(
+                        $"Property element '{childName}' does not belong to '{element.Name.LocalName}'.",
+                        GetLocation(child));
+                if (string.IsNullOrWhiteSpace(propertyName))
+                    throw new WclException("Property element name is empty.", GetLocation(child));
+                if (child.Attributes().Any(attribute => !attribute.IsNamespaceDeclaration))
+                    throw new WclException("Attributes on property elements are not supported in this WCL subset.", GetLocation(child));
+                if (child.Nodes().OfType<XText>().Any(text => !string.IsNullOrWhiteSpace(text.Value)))
+                    throw new WclException("Text content inside property elements is not supported.", GetLocation(child));
+
+                var items = child.Elements().Select(ParseElement).ToArray();
+                propertyElements.Add(new WclPropertyElement(ownerType, propertyName, items, GetLocation(child)));
+            }
+            else
+            {
+                children.Add(ParseElement(child));
+            }
+        }
+
         var inlineText = string.Concat(
             element.Nodes()
                 .OfType<XText>()
@@ -190,7 +221,10 @@ public static class WclXamlParser
             properties,
             events,
             children,
-            location);
+            location)
+        {
+            PropertyElements = propertyElements
+        };
     }
 
     private static WclSourceLocation GetLocation(XObject node)

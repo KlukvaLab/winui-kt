@@ -69,11 +69,25 @@ public static class WclCompatibilityRegistry
 
         foreach (var property in element.Properties)
         {
+            if (IsSupportedGridAttachedProperty(property.Name))
+                continue;
+
             if (!descriptor.SupportedProperties.Contains(property.Name))
             {
                 throw new WclException(
                     $"Property '{property.Name}' is not supported on '{element.TypeName}'.",
                     property.Source);
+            }
+        }
+
+        foreach (var propertyElement in element.PropertyElements)
+        {
+            if (descriptor.Kind != WclControlKind.Grid || propertyElement.OwnerType != "Grid" ||
+                propertyElement.Name is not ("RowDefinitions" or "ColumnDefinitions"))
+            {
+                throw new WclException(
+                    $"Property element '{propertyElement.OwnerType}.{propertyElement.Name}' is not supported on '{element.TypeName}'.",
+                    propertyElement.Source);
             }
         }
 
@@ -89,6 +103,9 @@ public static class WclCompatibilityRegistry
 
         return descriptor;
     }
+
+    private static bool IsSupportedGridAttachedProperty(string name) => name is
+        "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan";
 
     private static WclTypeDescriptor Create(
         string xamlName,

@@ -1,0 +1,347 @@
+using System.Collections.ObjectModel;
+
+namespace Wcl.Runtime;
+
+/// <summary>Base object for elements that participate in the WCL visual tree.</summary>
+public class UIElement : DependencyObject
+{
+    private readonly List<UIElement> _visualChildren = new();
+    private readonly ReadOnlyCollection<UIElement> _readOnlyVisualChildren;
+    private readonly Dictionary<WclRoutedEvent, List<InstanceHandlerRegistration>> _eventHandlers = new();
+
+    /// <summary>Initializes an element with an empty visual-child collection.</summary>
+    public UIElement()
+    {
+        _readOnlyVisualChildren = _visualChildren.AsReadOnly();
+    }
+
+    /// <summary>Gets the visual parent, or null when this element is detached.</summary>
+    public UIElement? Parent { get; private set; }
+
+    /// <summary>Gets the read-only list of visual children owned by this element.</summary>
+    public IReadOnlyList<UIElement> VisualChildren => _readOnlyVisualChildren;
+
+    /// <summary>Adds a visual child, enforcing single-parent ownership and acyclic trees.</summary>
+    protected void AddVisualChild(UIElement child)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+        if (ReferenceEquals(child, this))
+            throw new InvalidOperationException("An element cannot be its own visual child.");
+        if (child.Parent is not null)
+            throw new InvalidOperationException("The visual child already has a parent.");
+
+        for (UIElement? ancestor = this; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            if (ReferenceEquals(ancestor, child))
+                throw new InvalidOperationException("Adding this child would create a visual-tree cycle.");
+        }
+
+        child.Parent = this;
+        _visualChildren.Add(child);
+        OnVisualChildrenChanged();
+    }
+
+    /// <summary>Removes a visual child and clears its parent link.</summary>
+    protected bool RemoveVisualChild(UIElement child)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+        if (!_visualChildren.Remove(child))
+            return false;
+
+        child.Parent = null;
+        OnVisualChildrenChanged();
+        return true;
+    }
+
+    /// <summary>Atomically replaces a visual child while maintaining parent links.</summary>
+    protected void ReplaceVisualChild(UIElement? oldChild, UIElement? newChild)
+    {
+        if (ReferenceEquals(oldChild, newChild))
+            return;
+
+        if (newChild is not null)
+        {
+            if (ReferenceEquals(newChild, this))
+                throw new InvalidOperationException("An element cannot be its own visual child.");
+            if (newChild.Parent is not null)
+                throw new InvalidOperationException("The visual child already has a parent.");
+            for (UIElement? ancestor = this; ancestor is not null; ancestor = ancestor.Parent)
+            {
+                if (ReferenceEquals(ancestor, newChild))
+                    throw new InvalidOperationException("Adding this child would create a visual-tree cycle.");
+            }
+        }
+
+        if (oldChild is not null)
+        {
+            _visualChildren.Remove(oldChild);
+            oldChild.Parent = null;
+        }
+
+        if (newChild is not null)
+        {
+            _visualChildren.Add(newChild);
+            newChild.Parent = this;
+        }
+
+        OnVisualChildrenChanged();
+    }
+
+    /// <summary>Adds an instance handler for a routed event.</summary>
+    public void AddHandler(WclRoutedEvent routedEvent, EventHandler<WclRoutedEventArgs> handler, bool handledEventsToo = false)
+    {
+        ArgumentNullException.ThrowIfNull(routedEvent);
+        ArgumentNullException.ThrowIfNull(handler);
+        if (!routedEvent.OwnerType.IsInstanceOfType(this))
+            throw new InvalidOperationException($"Event '{routedEvent.Name}' cannot be handled by '{GetType().Name}'.");
+
+        if (!_eventHandlers.TryGetValue(routedEvent, out var handlers))
+            _eventHandlers.Add(routedEvent, handlers = new List<InstanceHandlerRegistration>());
+        handlers.Add(new InstanceHandlerRegistration(handler, handledEventsToo));
+    }
+
+    /// <summary>Removes the first matching instance handler for a routed event.</summary>
+    public bool RemoveHandler(WclRoutedEvent routedEvent, EventHandler<WclRoutedEventArgs> handler)
+    {
+        ArgumentNullException.ThrowIfNull(routedEvent);
+        ArgumentNullException.ThrowIfNull(handler);
+        if (!_eventHandlers.TryGetValue(routedEvent, out var handlers))
+            return false;
+
+        var index = handlers.FindIndex(registration => registration.Handler == handler);
+        if (index < 0)
+            return false;
+        handlers.RemoveAt(index);
+        if (handlers.Count == 0)
+            _eventHandlers.Remove(routedEvent);
+        return true;
+    }
+
+    /// <summary>Raises a routed event and invokes class and instance handlers along the visual route.</summary>
+    public void RaiseEvent(WclRoutedEventArgs args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var routedEvent = args.RoutedEvent ?? throw new ArgumentException("RoutedEvent must be set before raising.", nameof(args));
+        if (!routedEvent.OwnerType.IsInstanceOfType(this))
+            throw new InvalidOperationException($"Event '{routedEvent.Name}' cannot be raised by '{GetType().Name}'.");
+
+        args.OriginalSource ??= this;
+        args.Source ??= this;
+        var route = new List<UIElement>();
+        for (UIElement? current = this; current is not null; current = current.Parent)
+            route.Add(current);
+
+        switch (routedEvent.RoutingStrategy)
+        {
+            case WclRoutingStrategy.Direct:
+                InvokeHandlers(this, routedEvent, args);
+                break;
+            case WclRoutingStrategy.Bubble:
+                foreach (var target in route)
+                    InvokeHandlers(target, routedEvent, args);
+                break;
+            case WclRoutingStrategy.Tunnel:
+                for (var index = route.Count - 1; index >= 0; index--)
+                    InvokeHandlers(route[index], routedEvent, args);
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown routing strategy '{routedEvent.RoutingStrategy}'.");
+        }
+    }
+
+    private static void InvokeHandlers(UIElement target, WclRoutedEvent routedEvent, WclRoutedEventArgs args)
+    {
+        args.Source = target;
+        routedEvent.InvokeClassHandlers(target, args);
+        if (!target._eventHandlers.TryGetValue(routedEvent, out var handlers))
+            return;
+
+        foreach (var registration in handlers.ToArray())
+        {
+            if (!args.Handled || registration.HandledEventsToo)
+                registration.Handler(target, args);
+        }
+    }
+
+    /// <summary>Called after this element's visual-child collection changes.</summary>
+    protected virtual void OnVisualChildrenChanged() { }
+
+    private sealed record InstanceHandlerRegistration(
+        EventHandler<WclRoutedEventArgs> Handler,
+        bool HandledEventsToo);
+}
+
+/// <summary>Base for WCL elements with shared layout and presentation properties.</summary>
+public partial class FrameworkElement : UIElement
+{
+    /// <summary>Identifies the Width dependency property.</summary>
+    public static readonly DependencyProperty<double> WidthProperty =
+        DependencyProperty<double>.Register<FrameworkElement>(
+            "Width", new PropertyMetadata<double>(double.NaN, IsValidDimension));
+
+    /// <summary>Identifies the Height dependency property.</summary>
+    public static readonly DependencyProperty<double> HeightProperty =
+        DependencyProperty<double>.Register<FrameworkElement>(
+            "Height", new PropertyMetadata<double>(double.NaN, IsValidDimension));
+
+    /// <summary>Identifies the Margin dependency property.</summary>
+    public static readonly DependencyProperty<WclThickness> MarginProperty =
+        DependencyProperty<WclThickness>.Register<FrameworkElement>(
+            "Margin", new PropertyMetadata<WclThickness>(default, IsValidThickness));
+
+    /// <summary>Identifies the horizontal alignment dependency property.</summary>
+    public static readonly DependencyProperty<WclHorizontalAlignment> HorizontalAlignmentProperty =
+        DependencyProperty<WclHorizontalAlignment>.Register<FrameworkElement>(
+            "HorizontalAlignment", new PropertyMetadata<WclHorizontalAlignment>(WclHorizontalAlignment.Stretch, Enum.IsDefined));
+
+    /// <summary>Identifies the vertical alignment dependency property.</summary>
+    public static readonly DependencyProperty<WclVerticalAlignment> VerticalAlignmentProperty =
+        DependencyProperty<WclVerticalAlignment>.Register<FrameworkElement>(
+            "VerticalAlignment", new PropertyMetadata<WclVerticalAlignment>(WclVerticalAlignment.Stretch, Enum.IsDefined));
+
+    /// <summary>Identifies the visibility dependency property.</summary>
+    public static readonly DependencyProperty<WclVisibility> VisibilityProperty =
+        DependencyProperty<WclVisibility>.Register<FrameworkElement>(
+            "Visibility", new PropertyMetadata<WclVisibility>(WclVisibility.Visible, Enum.IsDefined));
+
+    /// <summary>Identifies the enabled-state dependency property.</summary>
+    public static readonly DependencyProperty<bool> IsEnabledProperty =
+        DependencyProperty<bool>.Register<FrameworkElement>(
+            "IsEnabled", new PropertyMetadata<bool>(true));
+
+    /// <summary>Identifies the opacity dependency property.</summary>
+    public static readonly DependencyProperty<double> OpacityProperty =
+        DependencyProperty<double>.Register<FrameworkElement>(
+            "Opacity", new PropertyMetadata<double>(1d, value => double.IsFinite(value) && value is >= 0 and <= 1));
+
+    /// <summary>Gets or sets the requested width; NaN means automatic sizing.</summary>
+    public double Width { get => GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
+    /// <summary>Gets or sets the requested height; NaN means automatic sizing.</summary>
+    public double Height { get => GetValue(HeightProperty); set => SetValue(HeightProperty, value); }
+    /// <summary>Gets or sets the outer margin.</summary>
+    public WclThickness Margin { get => GetValue(MarginProperty); set => SetValue(MarginProperty, value); }
+    /// <summary>Gets or sets horizontal alignment.</summary>
+    public WclHorizontalAlignment HorizontalAlignment { get => GetValue(HorizontalAlignmentProperty); set => SetValue(HorizontalAlignmentProperty, value); }
+    /// <summary>Gets or sets vertical alignment.</summary>
+    public WclVerticalAlignment VerticalAlignment { get => GetValue(VerticalAlignmentProperty); set => SetValue(VerticalAlignmentProperty, value); }
+    /// <summary>Gets or sets visibility.</summary>
+    public WclVisibility Visibility { get => GetValue(VisibilityProperty); set => SetValue(VisibilityProperty, value); }
+    /// <summary>Gets or sets whether the element is enabled.</summary>
+    public bool IsEnabled { get => GetValue(IsEnabledProperty); set => SetValue(IsEnabledProperty, value); }
+    /// <summary>Gets or sets opacity in the inclusive range from zero to one.</summary>
+    public double Opacity { get => GetValue(OpacityProperty); set => SetValue(OpacityProperty, value); }
+
+    private static bool IsValidDimension(double value) =>
+        double.IsNaN(value) || (double.IsFinite(value) && value >= 0);
+
+    private static bool IsValidThickness(WclThickness value) =>
+        double.IsFinite(value.Left) && double.IsFinite(value.Top) &&
+        double.IsFinite(value.Right) && double.IsFinite(value.Bottom);
+}
+
+/// <summary>Base for elements that own an ordered collection of visual children.</summary>
+public abstract class WclPanel : FrameworkElement
+{
+    /// <summary>Gets the panel's ordered visual children.</summary>
+    public IReadOnlyList<UIElement> Children => VisualChildren;
+
+    /// <summary>Adds a child and establishes its single visual parent.</summary>
+    public void AddChild(UIElement child) => AddVisualChild(child);
+
+    /// <summary>Removes a child and clears its visual parent.</summary>
+    public bool RemoveChild(UIElement child) => RemoveVisualChild(child);
+}
+
+/// <summary>Base for elements that own at most one visual content element.</summary>
+public class WclContentControl : FrameworkElement
+{
+    private UIElement? _content;
+
+    /// <summary>Gets or replaces the content element.</summary>
+    public UIElement? Content
+    {
+        get => _content;
+        set
+        {
+            ReplaceVisualChild(_content, value);
+            _content = value;
+        }
+    }
+}
+
+/// <summary>A scoped name registry for resolving named elements.</summary>
+public sealed class WclNameScope
+{
+    private readonly Dictionary<string, UIElement> _elements = new(StringComparer.Ordinal);
+
+    /// <summary>Registers a name. Duplicate names are rejected.</summary>
+    public void Register(string name, UIElement element)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(element);
+        if (!_elements.TryAdd(name, element))
+            throw new InvalidOperationException($"An element named '{name}' is already registered in this namescope.");
+    }
+
+    /// <summary>Finds a previously registered element, or null if the name is unknown.</summary>
+    public UIElement? FindName(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return _elements.GetValueOrDefault(name);
+    }
+
+    /// <summary>Unregisters a name only when it currently refers to the supplied element.</summary>
+    public bool Unregister(string name, UIElement element)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(element);
+        return _elements.TryGetValue(name, out var current) &&
+               ReferenceEquals(current, element) && _elements.Remove(name);
+    }
+}
+
+/// <summary>Four-sided thickness independent of any rendering framework.</summary>
+public readonly record struct WclThickness(double Left, double Top, double Right, double Bottom)
+{
+    /// <summary>Creates a thickness with the same value on all four sides.</summary>
+    public WclThickness(double uniform) : this(uniform, uniform, uniform, uniform) { }
+    /// <summary>Creates a thickness with horizontal and vertical values shared by opposite sides.</summary>
+    public WclThickness(double horizontal, double vertical) : this(horizontal, vertical, horizontal, vertical) { }
+}
+
+/// <summary>Horizontal alignment values used by the WCL framework model.</summary>
+public enum WclHorizontalAlignment
+{
+    /// <summary>Aligns to the left edge.</summary>
+    Left,
+    /// <summary>Centers horizontally.</summary>
+    Center,
+    /// <summary>Aligns to the right edge.</summary>
+    Right,
+    /// <summary>Fills the available horizontal space.</summary>
+    Stretch
+}
+
+/// <summary>Vertical alignment values used by the WCL framework model.</summary>
+public enum WclVerticalAlignment
+{
+    /// <summary>Aligns to the top edge.</summary>
+    Top,
+    /// <summary>Centers vertically.</summary>
+    Center,
+    /// <summary>Aligns to the bottom edge.</summary>
+    Bottom,
+    /// <summary>Fills the available vertical space.</summary>
+    Stretch
+}
+
+/// <summary>Visibility values used by the WCL framework model.</summary>
+public enum WclVisibility
+{
+    /// <summary>Participates in layout and is rendered.</summary>
+    Visible,
+    /// <summary>Participates in layout but is not rendered.</summary>
+    Hidden,
+    /// <summary>Does not participate in layout or rendering.</summary>
+    Collapsed
+}

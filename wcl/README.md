@@ -5,6 +5,10 @@ WinUI-shaped XAML subset and creates Avalonia controls. It is **not** WinUI 3,
 does not load Microsoft.UI.Xaml, and does not provide binary or API compatibility
 with the full WinUI runtime.
 
+## Licensing and attribution
+
+WCL is a compatibility implementation, not a Microsoft WinUI distribution. It currently uses Avalonia UI as its rendering backend. Avalonia is licensed under MIT; its copyright and license notice, along with the WinUI compatibility-reference attribution and the current scope of that reference, are recorded in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Preserve the notices when redistributing builds that include Avalonia. This notice file is not yet a complete inventory of every transitive dependency; review package metadata and include all required notices when producing a distributable application.
+
 ## Architecture
 
     WinUI-shaped XAML
@@ -48,8 +52,11 @@ Elements: Window, Grid, StackPanel, Border, TextBlock, Button, TextBox.
 
 Common properties where appropriate: Width, Height, Margin, Padding, Background,
 Foreground, HorizontalAlignment, VerticalAlignment, Text, Content; Window.Title
-and StackPanel.Orientation are also supported. x:Name and the unqualified Name
-alias are retained as the element name.
+and StackPanel.Orientation are also supported. Grid supports RowDefinitions,
+ColumnDefinitions, RowDefinition.Height, ColumnDefinition.Width, and attached
+Grid.Row, Grid.Column, Grid.RowSpan, and Grid.ColumnSpan on direct children.
+Grid lengths support Auto, fixed pixel values, and star sizing. x:Name and the
+unqualified Name alias are retained as the element name.
 
 Button.Click is represented in the IR. Executing code-behind is deliberately
 not automatic: the Avalonia builder requires an explicit IWclEventHandlerResolver
@@ -79,8 +86,9 @@ You can also pass the XAML path as the first positional argument.
 ## Explicit limitations
 
 This prototype does not implement full Microsoft.UI.Xaml, WinUI binary compatibility,
-COM/WinRT, dependency properties, bindings, markup extensions, resource dictionaries,
-styles from XAML, attached properties, grid row/column definitions, templates,
+COM/WinRT, full DependencyProperty precedence/inheritance, bindings, markup extensions,
+resource dictionaries, styles from XAML, attached properties beyond the listed Grid
+placement subset, templates,
 VisualStateManager, Composition, code-behind compilation, navigation or arbitrary CLR
 type activation. It does not execute markup extensions or instantiate types named by
 untrusted XAML.

@@ -1,6 +1,6 @@
 # WCL implementation plan
 
-- **Status:** active roadmap; phase 1 in progress
+- **Status:** active roadmap; Phase 3 in progress (Phase 2 implementation complete, visual smoke test pending)
 - **Last reviewed:** 2026-12-29
 - **Scope:** WCL sidecar under `wcl/`; Kotlin Designer modules remain independent unless a later integration milestone explicitly changes that boundary.
 
@@ -26,28 +26,30 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add `Wcl.Runtime`, with no Avalonia package or project reference.
 - [x] Implement `DependencyObject`, `DependencyProperty`, metadata, validation, change callbacks, local values, defaults, and clear-value behavior.
 - [x] Add owner/attached-property registration semantics and tests for them.
-- [ ] Define property value precedence and inheritance as explicitly deferred capabilities (do not imply full WinUI DependencyProperty parity).
-- [ ] Document public API and invariants.
+- [x] Define property value precedence and inheritance as explicitly deferred capabilities (do not imply full WinUI DependencyProperty parity).
+- [x] Document public API and invariants in `wcl/Wcl.Runtime/README.md`.
 
 **Exit criteria:** Runtime builds independently; tests prove default/local/clear/validation/callback and attached-property behavior; dependency graph confirms no Avalonia reference.
 
 ### Phase 2 — XAML document semantics and layout
 
-- [ ] Extend IR to preserve property-element nodes and attached-property attributes without losing source locations.
-- [ ] Parse `Grid.RowDefinitions` / `Grid.ColumnDefinitions` and `RowDefinition` / `ColumnDefinition`.
-- [ ] Implement WinUI-like Grid sizing (`Auto`, pixel, star), row/column placement and spans in the WCL model.
-- [ ] Map the model to Avalonia Grid only in the backend.
-- [ ] Add parser, layout translation, and headless tests for multiple rows/columns, attached properties, and invalid definitions.
+- [x] Extend IR to preserve property-element nodes and attached-property attributes without losing source locations.
+- [x] Parse `Grid.RowDefinitions` / `Grid.ColumnDefinitions` and `RowDefinition` / `ColumnDefinition`.
+- [x] Implement the initial Grid sizing (`Auto`, pixel, star), row/column placement and spans in the preview model/backend.
+- [x] Map Grid definitions and attached placement to Avalonia Grid only in the backend.
+- [x] Add parser, layout translation, and headless tests for multiple rows/columns, attached properties, and invalid definitions.
 
-**Exit criteria:** the documented two-row sample renders with the header in the Auto row and main content in the star row; no attached property is silently ignored.
+**Implementation criteria:** parser/backend tests cover the documented two-row layout and no attached property is silently ignored. **Remaining manual check:** launch the updated Preview Host on a Linux desktop and visually confirm the header occupies the Auto row and the button is in the star row.
 
 ### Phase 3 — Framework element and visual tree
 
-- [ ] Define WCL `UIElement`, `FrameworkElement`, panel/content abstractions, namescope, and routed event model independent of Avalonia.
-- [ ] Implement measure/arrange contracts needed by the supported controls, with backend translation.
+- [x] Define initial WCL `UIElement`, `FrameworkElement`, panel/content abstractions, parent ownership, cycle prevention, and namescope independent of Avalonia.
+- [x] Add an initial backend-neutral `Measure` / `Arrange` contract and geometry types.
+- [x] Define direct/tunnel/bubble routed-event dispatch, class-handler ordering, handled state, and handled-events-too semantics independent of Avalonia.
+- [ ] Implement panel-specific measure/arrange algorithms and backend translation for supported controls.
 - [ ] Define focus, enabled/visibility, alignment, margin, padding, clipping, and transforms behavior.
 
-**Exit criteria:** core visual-tree semantics are testable without creating Avalonia controls; backend tests verify parity for supported behavior.
+**Implementation criteria:** parent/child ownership, namescope, route order, and event-handling behavior are unit-tested without Avalonia. **Remaining work:** panel layout algorithms, dispatcher semantics, and backend translation.
 
 ### Phase 4 — Resources, styles, and templates
 
@@ -98,10 +100,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Finish Phase 1 attached-property ownership semantics and tests.
-2. Add property-element support to IR/parser (Phase 2 prerequisite).
-3. Implement Grid definitions and attached placement end-to-end.
-4. Refresh the Preview Host sample and verify visually on Linux.
+1. Run the updated Preview Host sample in a Linux desktop session and verify the two-row Grid visually.
+2. Add panel-specific measure/arrange algorithms and backend translation; keep Avalonia out of `Wcl.Runtime`.
+3. Define dispatcher/thread-affinity, focus, and enabled-state propagation contracts.
 
 ## Verification commands
 
