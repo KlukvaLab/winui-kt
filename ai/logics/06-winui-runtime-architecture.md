@@ -1,6 +1,6 @@
 # 06 — WinUI compatibility runtime on Avalonia
 
-- **Status:** proposed target architecture; not implemented beyond the vertical slice in note 05
+- **Status:** accepted target architecture; Runtime foundation partially implemented
 - **Last reviewed:** 2026-12-29
 
 ## Context
@@ -143,7 +143,7 @@ Each milestone should add behavior tests against a written compatibility rule an
 
 ## Current implementation boundary
 
-As of 2026-12-29, only the vertical slice in note 05 exists: a parser/IR subset, explicit compatibility registry, direct Avalonia builder, WCL Button/TextBox extension points, theme setup, standalone PreviewHost, and headless tests. The full runtime model, WinUI-specific theme/templates, comprehensive layout/property semantics, bindings, and Designer integration are proposed work only.
+As of 2026-12-29, the original vertical slice in note 05 is running. A separate `Wcl.Runtime` project has now been added with a first `DependencyObject` / `DependencyProperty<T>` slice: typed registration, owner checks, attached-property registration/storage, metadata defaults, validation, change callbacks, local values, and clear-value. This is not yet a full WinUI property system: value precedence, inheritance, coercion, animation/binding sources, metadata overrides, and runtime integration with the existing Avalonia builder remain future work. See `ai/logics/plan.md` for the live milestone checklist.
 
 ## References
 

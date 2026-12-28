@@ -61,10 +61,10 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 ## Verification
 
-For commit `411482b` on 2026-12-29:
+For the initial vertical slice (`411482b`) and Runtime foundation validation (`2409137`) on 2026-12-29:
 
 - GitHub Actions WCL run [#52383732781](https://github.com/KlukvaLab/winui-kt/actions/runs/52383732781) passed restore, PreviewHost Release build, and tests.
-- The WCL test suite contained 10 passing tests, including a test that verifies event resolver invocation and style-key selection.
+- The initial WCL suite contained 10 tests. After adding the first `Wcl.Runtime` slice, the suite contains 14 passing tests, including property default/local/clear behavior, validation, callbacks, attached properties, event resolver invocation, and style-key selection.
 - The project owner manually launched PreviewHost on Linux and demonstrated the sample's button and text input.
 
 Useful commands:
