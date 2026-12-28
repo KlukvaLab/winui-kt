@@ -7,12 +7,13 @@ public sealed class WclGrid : WclPanel
     private List<Track> _measuredColumns = new();
     private double _rowSpacing;
     private double _columnSpacing;
+    private bool _isLayoutPass;
 
     /// <summary>Creates an empty Grid with implicit single-cell behavior.</summary>
     public WclGrid()
     {
-        RowDefinitions = new WclGridDefinitionCollection<WclRowDefinition>(InvalidateMeasure);
-        ColumnDefinitions = new WclGridDefinitionCollection<WclColumnDefinition>(InvalidateMeasure);
+        RowDefinitions = new WclGridDefinitionCollection<WclRowDefinition>(InvalidateMeasure, EnsureDefinitionsMutable);
+        ColumnDefinitions = new WclGridDefinitionCollection<WclColumnDefinition>(InvalidateMeasure, EnsureDefinitionsMutable);
     }
 
     /// <summary>Gets the ordered row definitions. An empty axis has one implicit Star track.</summary>
@@ -36,6 +37,14 @@ public sealed class WclGrid : WclPanel
 
     /// <inheritdoc />
     protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        if (_isLayoutPass) throw new InvalidOperationException("Grid layout cannot be re-entered.");
+        _isLayoutPass = true;
+        try { return MeasureCore(availableSize); }
+        finally { _isLayoutPass = false; }
+    }
+
+    private WclSize MeasureCore(WclSize availableSize)
     {
         var implicitOverlay = RowDefinitions.Count == 0 && ColumnDefinitions.Count == 0;
         var rows = CreateTracks(RowDefinitions.Cast<WclGridDefinition>(), availableSize.Height);
@@ -97,6 +106,14 @@ public sealed class WclGrid : WclPanel
 
     /// <inheritdoc />
     protected override void ArrangeOverride(WclSize finalSize)
+    {
+        if (_isLayoutPass) throw new InvalidOperationException("Grid layout cannot be re-entered.");
+        _isLayoutPass = true;
+        try { ArrangeCore(finalSize); }
+        finally { _isLayoutPass = false; }
+    }
+
+    private void ArrangeCore(WclSize finalSize)
     {
         var rows = CreateTracks(RowDefinitions.Cast<WclGridDefinition>(), finalSize.Height);
         var columns = CreateTracks(ColumnDefinitions.Cast<WclGridDefinition>(), finalSize.Width);
@@ -360,6 +377,12 @@ public sealed class WclGrid : WclPanel
             offset += tracks[i].Size + spacing;
         }
         return offsets;
+    }
+
+    private void EnsureDefinitionsMutable()
+    {
+        if (_isLayoutPass)
+            throw new InvalidOperationException("Grid definitions cannot be modified during Measure or Arrange.");
     }
 
     private void SetSpacing(ref double field, double value)

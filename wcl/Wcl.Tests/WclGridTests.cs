@@ -296,6 +296,30 @@ public sealed class WclGridTests
     }
 
     [Fact]
+    public void DefinitionCollectionMutationDuringMeasureIsRejectedAtomically()
+    {
+        var grid = new WclGrid();
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Pixel(20)));
+        grid.AddChild(new ActionElement(() =>
+            grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Auto))));
+
+        Assert.Throws<InvalidOperationException>(() => grid.Measure(new WclSize(100, 50)));
+        Assert.Single(grid.ColumnDefinitions);
+    }
+
+    [Fact]
+    public void DefinitionLengthMutationDuringMeasureIsRejectedWithoutChangingValue()
+    {
+        var grid = new WclGrid();
+        var column = new WclColumnDefinition(WclGridLength.Pixel(20));
+        grid.ColumnDefinitions.Add(column);
+        grid.AddChild(new ActionElement(() => column.Width = WclGridLength.Pixel(40)));
+
+        Assert.Throws<InvalidOperationException>(() => grid.Measure(new WclSize(100, 50)));
+        Assert.Equal(WclGridLength.Pixel(20), column.Width);
+    }
+
+    [Fact]
     public void DefinitionAndChildChangesInvalidateLayout()
     {
         var grid = new WclGrid();
@@ -331,6 +355,15 @@ public sealed class WclGridTests
         child.Margin = new WclThickness(2);
         Assert.False(parent.IsMeasureValid);
         Assert.False(parent.IsArrangeValid);
+    }
+
+    private sealed class ActionElement(Action action) : FrameworkElement
+    {
+        protected override WclSize MeasureOverride(WclSize availableSize)
+        {
+            action();
+            return WclSize.Zero;
+        }
     }
 
     private sealed class RecordingElement(double width, double height) : FrameworkElement

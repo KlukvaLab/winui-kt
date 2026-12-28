@@ -77,6 +77,7 @@ public abstract class WclGridDefinition
         {
             value = ValidateLength(value);
             if (_length == value) return;
+            EnsureOwnerCanMutate();
             _length = value;
             NotifyOwner();
         }
@@ -91,6 +92,7 @@ public abstract class WclGridDefinition
             if (!double.IsFinite(value) || value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value), "Minimum track size must be finite and non-negative.");
             if (_minimum == value) return;
+            EnsureOwnerCanMutate();
             _minimum = value;
             NotifyOwner();
         }
@@ -105,9 +107,16 @@ public abstract class WclGridDefinition
             if (double.IsNaN(value) || double.IsNegativeInfinity(value) || value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value), "Maximum track size must be non-negative and finite or positive infinity.");
             if (_maximum == value) return;
+            EnsureOwnerCanMutate();
             _maximum = value;
             NotifyOwner();
         }
+    }
+
+    private void EnsureOwnerCanMutate()
+    {
+        if (Owner is WclGridDefinitionCollection<WclRowDefinition> rows) rows.EnsureCanMutate();
+        else if (Owner is WclGridDefinitionCollection<WclColumnDefinition> columns) columns.EnsureCanMutate();
     }
 
     private void NotifyOwner()
