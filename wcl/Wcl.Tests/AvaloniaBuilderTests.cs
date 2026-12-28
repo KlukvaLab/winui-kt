@@ -317,6 +317,37 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeContentPresenterOwnsContentAndHostsNativeChild()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <ContentPresenter IsEnabled="False">
+                        <TextBlock Text="Presented" />
+                    </ContentPresenter>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var contentPresenter = Assert.IsAssignableFrom<WclContentPresenter>(
+            Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(contentPresenter.Content);
+        var nativeHost = Assert.IsType<Border>(Assert.Single(presenter.Children));
+        var nativeText = Assert.IsType<TextBlock>(nativeHost.Child);
+
+        Assert.Same(contentPresenter, runtimeText.Parent);
+        Assert.Equal("Presented", nativeText.Text);
+        Assert.False(nativeHost.IsEnabled);
+
+        presenter.Measure(new Size(240, 120));
+        presenter.Arrange(new Rect(0, 0, 240, 120));
+        runtimeText.Text = "Updated";
+        Assert.Equal("Updated", nativeText.Text);
+    }
+
+    [Fact]
     public void RuntimeBuilderUsesWclStackPanelOrientationAndSpacing()
     {
         const string xaml = """

@@ -8,6 +8,7 @@ public enum WclControlKind
     Grid,
     StackPanel,
     Border,
+    ContentPresenter,
     TextBlock,
     Button,
     TextBox
@@ -41,6 +42,9 @@ public static class WclCompatibilityRegistry
             ["Border"] = Create("Border", "WCL.Border", WclControlKind.Border,
                 new[] { "Width", "Height", "Margin", "Padding", "Background",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["ContentPresenter"] = Create("ContentPresenter", "WCL.ContentPresenter", WclControlKind.ContentPresenter,
+                new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment",
+                    "IsEnabled", "Opacity", "Visibility" }),
             ["TextBlock"] = Create("TextBlock", "WCL.TextBlock", WclControlKind.TextBlock,
                 new[] { "Width", "Height", "Margin", "Foreground", "Text", "Content",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
