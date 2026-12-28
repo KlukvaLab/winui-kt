@@ -11,7 +11,7 @@ class XamlSerializerTest {
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     Title="Editor">
                 <StackPanel>
-                    <TextBlock x:Name="Heading" Text="Hello &amp; welcome" />
+                    <TextBlock Text="Hello &amp; welcome" x:Name="Heading" />
                     <Button Content="Save" />
                 </StackPanel>
             </Window>
