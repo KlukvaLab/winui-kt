@@ -175,6 +175,43 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeTextBlockAndFrameworkStateSynchronizeWithAvalonia()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid IsEnabled="False">
+                    <TextBlock Text="Before" IsEnabled="False" Opacity="0.5" Visibility="Hidden" />
+                    <Button Content="Run" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        Assert.False(presenter.RuntimeRoot.IsEnabled);
+        Assert.False(presenter.IsEnabled);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeText = Assert.IsType<TextBlock>(presenter.Children[0]);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[1]);
+        var nativeButton = Assert.IsAssignableFrom<global::Avalonia.Controls.Button>(presenter.Children[1]);
+
+        Assert.Equal("Before", nativeText.Text);
+        Assert.False(nativeText.IsEnabled);
+        Assert.Equal(0.5, nativeText.Opacity);
+        Assert.False(nativeText.IsVisible);
+
+        runtimeText.Text = "After";
+        runtimeText.IsEnabled = true;
+        runtimeButton.IsEnabled = false;
+        runtimeButton.Opacity = 0.25;
+
+        Assert.Equal("After", nativeText.Text);
+        Assert.True(nativeText.IsEnabled);
+        Assert.False(nativeButton.IsEnabled);
+        Assert.Equal(0.25, nativeButton.Opacity);
+    }
+
+    [Fact]
     public void RuntimeButtonAndTextBoxSynchronizeWithAvaloniaAndRouteClick()
     {
         const string xaml = """
@@ -374,14 +411,14 @@ public sealed class AvaloniaBuilderTests
     {
         const string xaml = """
             <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-                <Button Opacity="0.5" />
+                <Button UnknownProperty="0.5" />
             </Window>
             """;
 
         var exception = Assert.Throws<WclException>(() =>
             new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
 
-        Assert.Contains("Opacity", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("UnknownProperty", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

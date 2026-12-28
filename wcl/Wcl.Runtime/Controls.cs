@@ -17,9 +17,6 @@ public class WclButton : FrameworkElement
     public static readonly WclRoutedEvent ClickEvent =
         WclRoutedEvent.Register<WclButton>("Click", WclRoutingStrategy.Bubble);
 
-    /// <summary>Raised when a runtime property changes and a backend should refresh its view.</summary>
-    public event EventHandler? StateChanged;
-
     /// <summary>Gets or sets the button's textual content.</summary>
     public string Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value ?? string.Empty); }
 
@@ -33,14 +30,14 @@ public class WclButton : FrameworkElement
     {
         var button = (WclButton)target;
         button.InvalidateMeasure();
-        button.StateChanged?.Invoke(target, EventArgs.Empty);
+        button.NotifyStateChanged();
     }
 
     private static void OnPaddingChanged(DependencyObject target, WclThickness oldValue, WclThickness newValue)
     {
         var button = (WclButton)target;
         button.InvalidateMeasure();
-        button.StateChanged?.Invoke(target, EventArgs.Empty);
+        button.NotifyStateChanged();
     }
 }
 
@@ -57,9 +54,6 @@ public class WclTextBox : FrameworkElement
         DependencyProperty<WclThickness>.Register<WclTextBox>(
             nameof(Padding), new PropertyMetadata<WclThickness>(default, value => value.IsValid, OnPaddingChanged));
 
-    /// <summary>Raised when runtime text or padding changes and a backend should refresh its view.</summary>
-    public event EventHandler? StateChanged;
-
     /// <summary>Gets or sets the editable text.</summary>
     public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value ?? string.Empty); }
 
@@ -73,13 +67,32 @@ public class WclTextBox : FrameworkElement
     {
         var textBox = (WclTextBox)target;
         textBox.InvalidateMeasure();
-        textBox.StateChanged?.Invoke(target, EventArgs.Empty);
+        textBox.NotifyStateChanged();
     }
 
     private static void OnPaddingChanged(DependencyObject target, WclThickness oldValue, WclThickness newValue)
     {
         var textBox = (WclTextBox)target;
         textBox.InvalidateMeasure();
-        textBox.StateChanged?.Invoke(target, EventArgs.Empty);
+        textBox.NotifyStateChanged();
+    }
+}
+
+/// <summary>Backend-neutral text display state.</summary>
+public class WclTextBlock : FrameworkElement
+{
+    /// <summary>Dependency property backing <see cref="Text"/>.</summary>
+    public static readonly DependencyProperty<string> TextProperty =
+        DependencyProperty<string>.Register<WclTextBlock>(
+            nameof(Text), new PropertyMetadata<string>(string.Empty, propertyChanged: OnTextChanged));
+
+    /// <summary>Gets or sets the displayed text.</summary>
+    public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value ?? string.Empty); }
+
+    private static void OnTextChanged(DependencyObject target, string oldValue, string newValue)
+    {
+        var textBlock = (WclTextBlock)target;
+        textBlock.InvalidateMeasure();
+        textBlock.NotifyStateChanged();
     }
 }
