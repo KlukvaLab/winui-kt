@@ -16,6 +16,8 @@ public sealed class WclAvaloniaPresenter : Panel
     {
         _runtimeRoot = runtimeRoot ?? throw new ArgumentNullException(nameof(runtimeRoot));
         _runtimeRoot.LayoutInvalidated += OnRuntimeLayoutInvalidated;
+        _runtimeRoot.StateChanged += (_, _) => WclAvaloniaControlSync.Sync(_runtimeRoot, this);
+        WclAvaloniaControlSync.Sync(_runtimeRoot, this);
         foreach (var nativeControl in nativeControls)
             Children.Add(nativeControl);
     }
@@ -92,6 +94,7 @@ internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeCon
     {
         NativeControl.Content = Content;
         NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
+        WclAvaloniaControlSync.Sync(this, NativeControl);
     }
 }
 
@@ -125,5 +128,44 @@ internal sealed class WclAvaloniaTextBoxProxy : WclTextBox, IWclAvaloniaRuntimeC
     {
         if (NativeControl.Text != Text) NativeControl.Text = Text;
         NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
+        WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
+}
+
+internal sealed class WclAvaloniaTextBlockProxy : WclTextBlock, IWclAvaloniaRuntimeControl
+{
+    public WclAvaloniaTextBlockProxy(TextBlock nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => SyncToNative();
+        SyncToNative();
+    }
+
+    public TextBlock NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize) =>
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+
+    private void SyncToNative()
+    {
+        NativeControl.Text = Text;
+        WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
+}
+
+internal static class WclAvaloniaControlSync
+{
+    public static void Sync(FrameworkElement source, Control target)
+    {
+        target.IsEnabled = source.IsEnabled;
+        target.Opacity = source.Opacity;
+        target.IsVisible = source.Visibility == WclVisibility.Visible;
     }
 }

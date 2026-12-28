@@ -30,6 +30,25 @@ public sealed class RuntimeControlTests
     }
 
     [Fact]
+    public void TextBlockExposesBackendNeutralTextAndFrameworkState()
+    {
+        var textBlock = new WclTextBlock();
+        var changes = 0;
+        textBlock.StateChanged += (_, _) => changes++;
+
+        textBlock.Text = "Runtime text";
+        textBlock.IsEnabled = false;
+        textBlock.Opacity = 0.4;
+        textBlock.Visibility = WclVisibility.Hidden;
+
+        Assert.Equal("Runtime text", textBlock.Text);
+        Assert.False(textBlock.IsEnabled);
+        Assert.Equal(0.4, textBlock.Opacity);
+        Assert.Equal(WclVisibility.Hidden, textBlock.Visibility);
+        Assert.Equal(4, changes);
+    }
+
+    [Fact]
     public void ButtonClickBubblesToAnyUiElementAncestor()
     {
         var root = new WclStackPanel();

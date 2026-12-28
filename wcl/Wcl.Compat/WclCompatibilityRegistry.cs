@@ -31,26 +31,26 @@ public static class WclCompatibilityRegistry
         {
             ["Window"] = Create("Window", "WCL.Window", WclControlKind.Window,
                 new[] { "Title", "Content", "Width", "Height", "Margin", "Background",
-                    "HorizontalAlignment", "VerticalAlignment" }),
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["Grid"] = Create("Grid", "WCL.Grid", WclControlKind.Grid,
                 new[] { "Width", "Height", "Margin", "Background", "RowSpacing", "ColumnSpacing",
-                    "HorizontalAlignment", "VerticalAlignment" }),
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["StackPanel"] = Create("StackPanel", "WCL.StackPanel", WclControlKind.StackPanel,
                 new[] { "Width", "Height", "Margin", "Background", "Orientation", "Spacing",
-                    "HorizontalAlignment", "VerticalAlignment" }),
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["Border"] = Create("Border", "WCL.Border", WclControlKind.Border,
                 new[] { "Width", "Height", "Margin", "Padding", "Background",
-                    "HorizontalAlignment", "VerticalAlignment" }),
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["TextBlock"] = Create("TextBlock", "WCL.TextBlock", WclControlKind.TextBlock,
                 new[] { "Width", "Height", "Margin", "Foreground", "Text", "Content",
-                    "HorizontalAlignment", "VerticalAlignment" }),
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["Button"] = Create("Button", "WCL.Button", WclControlKind.Button,
                 new[] { "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Content",
-                    "HorizontalAlignment", "VerticalAlignment" },
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
                 new[] { "Click" }),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
                 new[] { "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text",
-                    "HorizontalAlignment", "VerticalAlignment" })
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" })
         };
 
     public static IReadOnlyCollection<WclTypeDescriptor> SupportedTypes => Types.Values.ToArray();

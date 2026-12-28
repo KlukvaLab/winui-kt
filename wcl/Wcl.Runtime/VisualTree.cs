@@ -197,6 +197,12 @@ public class UIElement : DependencyObject
 /// <summary>Base for WCL elements with shared layout and presentation properties.</summary>
 public partial class FrameworkElement : UIElement
 {
+    /// <summary>Raised when a framework property changes and a backend should refresh its native element.</summary>
+    public event EventHandler? StateChanged;
+
+    /// <summary>Notifies backend adapters that framework state changed.</summary>
+    protected void NotifyStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
+
     /// <summary>Identifies the Width dependency property.</summary>
     public static readonly DependencyProperty<double> WidthProperty =
         DependencyProperty<double>.Register<FrameworkElement>(
@@ -230,12 +236,12 @@ public partial class FrameworkElement : UIElement
     /// <summary>Identifies the enabled-state dependency property.</summary>
     public static readonly DependencyProperty<bool> IsEnabledProperty =
         DependencyProperty<bool>.Register<FrameworkElement>(
-            "IsEnabled", new PropertyMetadata<bool>(true));
+            "IsEnabled", new PropertyMetadata<bool>(true, propertyChanged: OnPresentationPropertyChanged));
 
     /// <summary>Identifies the opacity dependency property.</summary>
     public static readonly DependencyProperty<double> OpacityProperty =
         DependencyProperty<double>.Register<FrameworkElement>(
-            "Opacity", new PropertyMetadata<double>(1d, value => double.IsFinite(value) && value is >= 0 and <= 1));
+            "Opacity", new PropertyMetadata<double>(1d, value => double.IsFinite(value) && value is >= 0 and <= 1, OnPresentationPropertyChanged));
 
     /// <summary>Gets or sets the requested width; NaN means automatic sizing.</summary>
     public double Width { get => GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
@@ -254,11 +260,22 @@ public partial class FrameworkElement : UIElement
     /// <summary>Gets or sets opacity in the inclusive range from zero to one.</summary>
     public double Opacity { get => GetValue(OpacityProperty); set => SetValue(OpacityProperty, value); }
 
-    private static void OnMeasurePropertyChanged<T>(DependencyObject target, T oldValue, T newValue) =>
-        ((FrameworkElement)target).InvalidateMeasure();
+    private static void OnMeasurePropertyChanged<T>(DependencyObject target, T oldValue, T newValue)
+    {
+        var element = (FrameworkElement)target;
+        element.InvalidateMeasure();
+        element.NotifyStateChanged();
+    }
 
-    private static void OnArrangePropertyChanged<T>(DependencyObject target, T oldValue, T newValue) =>
-        ((FrameworkElement)target).InvalidateArrange();
+    private static void OnArrangePropertyChanged<T>(DependencyObject target, T oldValue, T newValue)
+    {
+        var element = (FrameworkElement)target;
+        element.InvalidateArrange();
+        element.NotifyStateChanged();
+    }
+
+    private static void OnPresentationPropertyChanged<T>(DependencyObject target, T oldValue, T newValue) =>
+        ((FrameworkElement)target).NotifyStateChanged();
 
     private static bool IsValidDimension(double value) =>
         double.IsNaN(value) || (double.IsFinite(value) && value >= 0);

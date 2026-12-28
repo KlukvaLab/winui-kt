@@ -111,6 +111,13 @@ public sealed class WclAvaloniaBuilder
             ApplyRuntimeLeafProperties(runtimeTextBox, element);
             return runtimeTextBox;
         }
+        if (descriptor.Kind == WclControlKind.TextBlock)
+        {
+            var runtimeTextBlock = new WclAvaloniaTextBlockProxy(new TextBlock());
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeTextBlock.NativeControl.Name = element.Name;
+            ApplyRuntimeLeafProperties(runtimeTextBlock, element);
+            return runtimeTextBlock;
+        }
         if (descriptor.Kind == WclControlKind.Border)
         {
             var border = new Border();
@@ -128,6 +135,7 @@ public sealed class WclAvaloniaBuilder
 
         var presenter = BuildRuntimePresenter(element, descriptor.Kind);
         if (!string.IsNullOrWhiteSpace(element.Name)) presenter.Name = element.Name;
+        ApplyRuntimeFrameworkProperties(presenter.RuntimeRoot, element);
         ApplyProperties(presenter, element);
         WireEvents(presenter, element, descriptor.Kind);
         return presenter;
@@ -186,6 +194,33 @@ public sealed class WclAvaloniaBuilder
         _ => throw new InvalidOperationException($"Unsupported runtime control object '{builtControl.GetType().FullName}'.")
     };
 
+    private static void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
+    {
+        foreach (var property in element.Properties)
+        {
+            var value = property.Value.Trim();
+            try
+            {
+                switch (property.Name)
+                {
+                    case "Width": runtimeElement.Width = ParseSize(value); break;
+                    case "Height": runtimeElement.Height = ParseSize(value); break;
+                    case "Margin": runtimeElement.Margin = ParseRuntimeThickness(value, property.Source); break;
+                    case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
+                    case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
+                    case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
+                    case "Opacity": runtimeElement.Opacity = double.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "Visibility": runtimeElement.Visibility = Enum.Parse<WclVisibility>(value, true); break;
+                }
+            }
+            catch (WclException) { throw; }
+            catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+            {
+                throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
+            }
+        }
+    }
+
     private void ApplyRuntimeLeafProperties(FrameworkElement runtimeElement, WclElement element)
     {
         foreach (var property in element.Properties)
@@ -201,6 +236,18 @@ public sealed class WclAvaloniaBuilder
                     case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
                         textBox.Text = property.Value;
                         break;
+                    case "Text" when runtimeElement is WclTextBlock textBlock:
+                        textBlock.Text = property.Value;
+                        break;
+                    case "Content" when runtimeElement is WclTextBlock textBlock:
+                        textBlock.Text = property.Value;
+                        break;
+                    case "Background":
+                        SetBackground(GetNativeControl(runtimeElement), ParseBrush(value, property.Source), property.Source);
+                        break;
+                    case "Foreground":
+                        SetForeground(GetNativeControl(runtimeElement), ParseBrush(value, property.Source), property.Source);
+                        break;
                     case "Padding" when runtimeElement is Wcl.Runtime.WclButton button:
                         button.Padding = ParseRuntimeThickness(value, property.Source);
                         break;
@@ -212,6 +259,9 @@ public sealed class WclAvaloniaBuilder
                     case "Margin": runtimeElement.Margin = ParseRuntimeThickness(value, property.Source); break;
                     case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
                     case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
+                    case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
+                    case "Opacity": runtimeElement.Opacity = double.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "Visibility": runtimeElement.Visibility = Enum.Parse<WclVisibility>(value, true); break;
                     case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan": break;
                     default: throw new WclException($"The WCL Runtime control does not support property '{property.Name}' on '{element.TypeName}'.", property.Source);
                 }
@@ -434,6 +484,15 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "Height":
                         control.Height = ParseSize(value);
+                        break;
+                    case "IsEnabled":
+                        control.IsEnabled = bool.Parse(value);
+                        break;
+                    case "Opacity":
+                        control.Opacity = double.Parse(value, CultureInfo.InvariantCulture);
+                        break;
+                    case "Visibility":
+                        control.IsVisible = Enum.Parse<WclVisibility>(value, ignoreCase: true) == WclVisibility.Visible;
                         break;
                     case "Margin":
                         control.Margin = ParseThickness(value, property.Source);
