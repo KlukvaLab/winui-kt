@@ -13,6 +13,8 @@ private const val PRESENTATION_NAMESPACE =
     "http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 private const val XAML_NAMESPACE =
     "http://schemas.microsoft.com/winfx/2006/xaml"
+private const val XMLNS_NAMESPACE =
+    "http://www.w3.org/2000/xmlns/"
 
 val DESIGNER_COMPONENTS = listOf(
     "Window", "Grid", "StackPanel", "Border", "TextBlock", "Button",
@@ -52,6 +54,18 @@ class DesignerSession {
     fun select(path: XamlElementPath) {
         XamlTreeEditor.elementAt(currentDocument, path)
         selectedPath = path
+    }
+
+    fun loadXaml(source: String) {
+        // Parse before replacing state so malformed input leaves the last good
+        // document and current selection intact.
+        val parsed = XamlParser.parse(source)
+        currentDocument = parsed
+        selectedPath = if (parsed.root.children.any { it is XamlElement }) {
+            XamlElementPath(listOf(0))
+        } else {
+            XamlElementPath()
+        }
     }
 
     fun selectedName(): String =
@@ -98,7 +112,8 @@ class DesignerSession {
     }
 
     fun applyProperties(name: String, value: String) {
-        val xamlName = XamlName("Name", XAML_NAMESPACE, "x")
+        val xamlPrefix = ensureNamespacePrefix(XAML_NAMESPACE, "x", allowDefault = false)
+        val xamlName = XamlName("Name", XAML_NAMESPACE, xamlPrefix)
         val cleanName = name.trim()
         currentDocument = if (cleanName.isEmpty()) {
             XamlTreeEditor.removeAttribute(currentDocument, selectedPath, xamlName)
@@ -141,9 +156,15 @@ class DesignerSession {
     fun toXaml(): String = XamlSerializer.serialize(currentDocument)
 
     private fun createElement(localName: String): XamlElement {
+        val xamlPrefix = ensureNamespacePrefix(XAML_NAMESPACE, "x", allowDefault = false)
+        val presentationPrefix = ensureNamespacePrefix(
+            PRESENTATION_NAMESPACE,
+            "ui",
+            allowDefault = true,
+        )
         val attributes = mutableListOf(
             XamlAttribute(
-                XamlName("Name", XAML_NAMESPACE, "x"),
+                XamlName("Name", XAML_NAMESPACE, xamlPrefix),
                 "${localName}${nextGeneratedName++}",
             ),
         )
@@ -151,7 +172,50 @@ class DesignerSession {
             "TextBlock" -> attributes += XamlAttribute(XamlName("Text"), "TextBlock")
             "Button" -> attributes += XamlAttribute(XamlName("Content"), "Button")
         }
-        return XamlElement(XamlName(localName, PRESENTATION_NAMESPACE), attributes)
+        return XamlElement(
+            XamlName(localName, PRESENTATION_NAMESPACE, presentationPrefix),
+            attributes,
+        )
+    }
+
+    /**
+     * Reuse a namespace declaration already present on the document root.
+     * If there is no suitable binding, add a prefix declaration to the root.
+     * Default namespaces are valid for element names but not for attributes.
+     */
+    private fun ensureNamespacePrefix(
+        namespaceUri: String,
+        preferredPrefix: String,
+        allowDefault: Boolean,
+    ): String? {
+        val root = currentDocument.root
+        val existing = root.attributes.firstOrNull {
+            it.name.namespaceUri == XMLNS_NAMESPACE && it.value == namespaceUri
+        }
+        if (existing != null) {
+            if (existing.name.prefix == "xmlns") return existing.name.localName
+            if (allowDefault) return null
+        }
+
+        val usedPrefixes = root.attributes
+            .filter { it.name.namespaceUri == XMLNS_NAMESPACE && it.name.prefix == "xmlns" }
+            .map { it.name.localName }
+            .toSet()
+        var prefix = preferredPrefix
+        var suffix = 1
+        while (prefix in usedPrefixes) {
+            prefix = "$preferredPrefix$suffix"
+            suffix++
+        }
+
+        val declaration = XamlAttribute(
+            XamlName(prefix, XMLNS_NAMESPACE, "xmlns"),
+            namespaceUri,
+        )
+        currentDocument = currentDocument.copy(
+            root = root.copy(attributes = root.attributes + declaration),
+        )
+        return prefix
     }
 
     private fun isContainer(element: XamlElement): Boolean =
