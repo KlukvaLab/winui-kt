@@ -40,10 +40,10 @@ Portable tests (Linux or Windows):
 gradle clean test
 ```
 
-On Windows, the CI workflow additionally compiles the WinUI application:
+On Windows, the CI workflow additionally compiles the dedicated `winuiJvm` target (the application sources live in `src/winuiMain`):
 
 ```powershell
-gradle :designer-app:compileKotlinJvm
+gradle :designer-app:compileKotlinWinuiJvm
 ```
 
 The Windows-specific module uses Windows SDK 10.0.26100.0 and Windows App SDK 2.5.1. It is not configured on Linux, so no Windows SDK installation is needed for core development.

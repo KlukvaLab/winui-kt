@@ -5,11 +5,13 @@ plugins {
 
 kotlin {
     jvmToolchain(25)
-    jvm {
-        compilerOptions { freeCompilerArgs.add("-Xno-optimize") }
+    jvm("winuiJvm") {
+        compilerOptions {
+            freeCompilerArgs.add("-Xno-optimize")
+        }
     }
     sourceSets {
-        getByName("jvmMain").dependencies {
+        getByName("winuiMain").dependencies {
             implementation(project(":designer-core"))
         }
     }
@@ -25,6 +27,7 @@ windows {
         nugetPackage("Microsoft.WindowsAppSDK", "2.5.1")
         type("Microsoft.UI.Xaml.Application")
         type("Microsoft.UI.Xaml.LaunchActivatedEventArgs")
+        type("Microsoft.UI.Xaml.ResourceDictionary")
         type("Microsoft.UI.Xaml.RoutedEventHandler")
         type("Microsoft.UI.Xaml.Thickness")
         type("Microsoft.UI.Xaml.UIElement")
@@ -34,5 +37,6 @@ windows {
         type("Microsoft.UI.Xaml.Controls.StackPanel")
         type("Microsoft.UI.Xaml.Controls.TextBlock")
         type("Microsoft.UI.Xaml.Controls.TextBox")
+        type("Microsoft.UI.Xaml.Controls.XamlControlsResources")
     }
 }

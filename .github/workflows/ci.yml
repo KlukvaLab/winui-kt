@@ -33,4 +33,4 @@ jobs:
         run: gradle --no-daemon clean test
       - name: Compile WinUI 3 designer (Windows)
         if: runner.os == 'Windows'
-        run: gradle --no-daemon :designer-app:compileKotlinJvm
+        run: gradle --no-daemon :designer-app:compileKotlinWinuiJvm
