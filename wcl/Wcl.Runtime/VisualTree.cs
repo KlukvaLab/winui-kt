@@ -234,9 +234,7 @@ public partial class FrameworkElement : UIElement
     private static bool IsValidDimension(double value) =>
         double.IsNaN(value) || (double.IsFinite(value) && value >= 0);
 
-    private static bool IsValidThickness(WclThickness value) =>
-        double.IsFinite(value.Left) && double.IsFinite(value.Top) &&
-        double.IsFinite(value.Right) && double.IsFinite(value.Bottom);
+    private static bool IsValidThickness(WclThickness value) => value.IsValid;
 }
 
 /// <summary>Base for elements that own an ordered collection of visual children.</summary>
@@ -307,6 +305,11 @@ public readonly record struct WclThickness(double Left, double Top, double Right
     public WclThickness(double uniform) : this(uniform, uniform, uniform, uniform) { }
     /// <summary>Creates a thickness with horizontal and vertical values shared by opposite sides.</summary>
     public WclThickness(double horizontal, double vertical) : this(horizontal, vertical, horizontal, vertical) { }
+
+    /// <summary>Returns true when every side is finite and non-negative.</summary>
+    public bool IsValid => double.IsFinite(Left) && double.IsFinite(Top) &&
+        double.IsFinite(Right) && double.IsFinite(Bottom) &&
+        Left >= 0 && Top >= 0 && Right >= 0 && Bottom >= 0;
 }
 
 /// <summary>Horizontal alignment values used by the WCL framework model.</summary>

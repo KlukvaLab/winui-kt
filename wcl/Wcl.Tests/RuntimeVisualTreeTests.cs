@@ -85,6 +85,8 @@ public sealed class RuntimeVisualTreeTests
         Assert.Equal(new WclThickness(4, 8, 4, 8), element.Margin);
         Assert.Throws<ArgumentException>(() => element.Width = -1);
         Assert.Throws<ArgumentException>(() => element.Opacity = 1.5);
+        Assert.Throws<ArgumentException>(() => element.Margin = new WclThickness(-1));
+        Assert.Throws<ArgumentException>(() => element.Margin = new WclThickness(double.NaN));
     }
 
     [Fact]
@@ -156,6 +158,26 @@ public sealed class RuntimeVisualTreeTests
 
         Assert.Equal(new WclSize(30, 14), element.DesiredSize);
         Assert.Equal(new WclRect(40, 38, 20, 10), element.ArrangedRect);
+    }
+
+
+    [Fact]
+    public void StackPanelArrangesChildrenInsideItsAlignedContentRectangle()
+    {
+        var panel = new WclStackPanel
+        {
+            Margin = new WclThickness(5),
+            HorizontalAlignment = WclHorizontalAlignment.Center,
+            VerticalAlignment = WclVerticalAlignment.Center
+        };
+        var child = new FixedElement(10, 10);
+        panel.AddChild(child);
+
+        panel.Measure(new WclSize(100, 100));
+        panel.Arrange(new WclRect(0, 0, 100, 100));
+
+        Assert.Equal(new WclRect(45, 45, 10, 10), panel.ArrangedRect);
+        Assert.Equal(new WclRect(45, 45, 10, 10), child.LayoutSlot);
     }
 
     private sealed class FixedElement(double width, double height) : FrameworkElement

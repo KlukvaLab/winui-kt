@@ -63,19 +63,20 @@ public sealed class WclStackPanel : WclPanel
     protected override void ArrangeOverride(WclSize finalSize)
     {
         var offset = 0d;
+        var origin = ArrangedRect;
         foreach (var child in Children.OfType<FrameworkElement>())
         {
             if (child.Visibility == WclVisibility.Collapsed)
             {
-                child.Arrange(new WclRect(LayoutSlot.X, LayoutSlot.Y, 0, 0));
+                child.Arrange(new WclRect(origin.X, origin.Y, 0, 0));
                 continue;
             }
 
             var mainSize = Orientation == WclOrientation.Vertical ? child.DesiredSize.Height : child.DesiredSize.Width;
             var crossSize = Orientation == WclOrientation.Vertical ? finalSize.Width : finalSize.Height;
             var slot = Orientation == WclOrientation.Vertical
-                ? new WclRect(LayoutSlot.X + Margin.Left, LayoutSlot.Y + Margin.Top + offset, crossSize, mainSize)
-                : new WclRect(LayoutSlot.X + Margin.Left + offset, LayoutSlot.Y + Margin.Top, mainSize, crossSize);
+                ? new WclRect(origin.X, origin.Y + offset, crossSize, mainSize)
+                : new WclRect(origin.X + offset, origin.Y, mainSize, crossSize);
             child.Arrange(slot);
             offset += mainSize + Spacing;
         }
