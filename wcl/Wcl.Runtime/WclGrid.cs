@@ -1,10 +1,12 @@
 namespace Wcl.Runtime;
 
-/// <summary>Framework-independent Grid with Pixel, Auto and weighted Star tracks.</summary>
+/// <summary>Framework-independent Grid with WinUI-oriented cell grouping and track sizing.</summary>
 public sealed class WclGrid : WclPanel
 {
     private List<Track> _measuredRows = new();
     private List<Track> _measuredColumns = new();
+    private double _rowSpacing;
+    private double _columnSpacing;
 
     /// <summary>Creates an empty Grid with implicit single-cell behavior.</summary>
     public WclGrid()
@@ -13,17 +15,31 @@ public sealed class WclGrid : WclPanel
         ColumnDefinitions = new WclGridDefinitionCollection<WclColumnDefinition>(InvalidateMeasure);
     }
 
-    /// <summary>Gets the ordered row definitions. An empty collection means one implicit Star row.</summary>
+    /// <summary>Gets the ordered row definitions. An empty axis has one implicit Star track.</summary>
     public WclGridDefinitionCollection<WclRowDefinition> RowDefinitions { get; }
-    /// <summary>Gets the ordered column definitions. An empty collection means one implicit Star column.</summary>
+    /// <summary>Gets the ordered column definitions. An empty axis has one implicit Star track.</summary>
     public WclGridDefinitionCollection<WclColumnDefinition> ColumnDefinitions { get; }
+
+    /// <summary>Gets or sets the gap between adjacent rows.</summary>
+    public double RowSpacing
+    {
+        get => _rowSpacing;
+        set => SetSpacing(ref _rowSpacing, value);
+    }
+
+    /// <summary>Gets or sets the gap between adjacent columns.</summary>
+    public double ColumnSpacing
+    {
+        get => _columnSpacing;
+        set => SetSpacing(ref _columnSpacing, value);
+    }
 
     /// <inheritdoc />
     protected override WclSize MeasureOverride(WclSize availableSize)
     {
+        var implicitOverlay = RowDefinitions.Count == 0 && ColumnDefinitions.Count == 0;
         var rows = CreateTracks(RowDefinitions.Select(x => x.Length).ToArray(), availableSize.Height);
         var columns = CreateTracks(ColumnDefinitions.Select(x => x.Length).ToArray(), availableSize.Width);
-        var implicitOverlay = RowDefinitions.Count == 0 && ColumnDefinitions.Count == 0;
         if (implicitOverlay)
         {
             var desiredWidth = 0d;
@@ -40,36 +56,43 @@ public sealed class WclGrid : WclPanel
             return new WclSize(desiredWidth, desiredHeight);
         }
 
-        foreach (var child in Children.OfType<FrameworkElement>())
+        var cells = Children.OfType<FrameworkElement>()
+            .Select(child => CreateCell(child, rows, columns))
+            .ToArray();
+        var group1 = cells.Where(x => x.Group == CellGroup.One).ToArray();
+        var group2 = cells.Where(x => x.Group == CellGroup.Two).ToArray();
+        var group3 = cells.Where(x => x.Group == CellGroup.Three).ToArray();
+        var group4 = cells.Where(x => x.Group == CellGroup.Four).ToArray();
+
+        MeasureGroup(group1, rows, columns);
+        var hasAutoRowStarColumnDependency = group2.Length > 0 && group3.Length > 0;
+        if (hasAutoRowStarColumnDependency)
         {
-            var placement = GetPlacement(child, rows.Count, columns.Count);
-            var width = GetMeasureConstraint(columns, placement.Column, placement.ColumnSpan, availableSize.Width);
-            var height = GetMeasureConstraint(rows, placement.Row, placement.RowSpan, availableSize.Height);
-            child.Measure(new WclSize(width, height));
-            if (child.Visibility == WclVisibility.Collapsed) continue;
-            AccumulateSingleTrack(rows, placement.Row, placement.RowSpan, child.DesiredSize.Height);
-            AccumulateSingleTrack(columns, placement.Column, placement.ColumnSpan, child.DesiredSize.Width);
+            // WinUI's bounded cycle break: first measure Group 2 with an infinite row constraint.
+            MeasureGroup(group2, rows, columns, forceRowToInfinity: true, ignoreRowContribution: true);
+            ResolveStars(columns, availableSize.Width);
+            MeasureGroup(group3, rows, columns);
+            ResolveStars(rows, availableSize.Height);
+            // The second Group 2 pass contributes row requirements, but not additional column width.
+            MeasureGroup(group2, rows, columns, ignoreColumnContribution: true);
+        }
+        else
+        {
+            ResolveStars(rows, availableSize.Height);
+            MeasureGroup(group2, rows, columns);
+            ResolveStars(columns, availableSize.Width);
+            MeasureGroup(group3, rows, columns);
         }
 
         ResolveStars(columns, availableSize.Width);
         ResolveStars(rows, availableSize.Height);
-
-        // Spanning children contribute their remaining desired size to covered tracks.
-        foreach (var child in Children.OfType<FrameworkElement>())
-        {
-            if (child.Visibility == WclVisibility.Collapsed) continue;
-            var placement = GetPlacement(child, rows.Count, columns.Count);
-            if (placement.ColumnSpan > 1)
-                DistributeSpan(columns, placement.Column, placement.ColumnSpan, child.DesiredSize.Width);
-            if (placement.RowSpan > 1)
-                DistributeSpan(rows, placement.Row, placement.RowSpan, child.DesiredSize.Height);
-        }
+        MeasureGroup(group4, rows, columns);
         ResolveStars(columns, availableSize.Width);
         ResolveStars(rows, availableSize.Height);
 
         _measuredRows = rows;
         _measuredColumns = columns;
-        return new WclSize(SumDesired(columns), SumDesired(rows));
+        return new WclSize(TotalSize(columns, ColumnSpacing), TotalSize(rows, RowSpacing));
     }
 
     /// <inheritdoc />
@@ -79,59 +102,80 @@ public sealed class WclGrid : WclPanel
         var columns = CreateTracks(ColumnDefinitions.Select(x => x.Length).ToArray(), finalSize.Width);
         if (RowDefinitions.Count == 0 && ColumnDefinitions.Count == 0)
         {
-            foreach (var child in Children.OfType<FrameworkElement>())
-                child.Arrange(ArrangedRect);
+            foreach (var child in Children.OfType<FrameworkElement>()) child.Arrange(ArrangedRect);
             return;
         }
+
         RestoreMeasuredAutoSizes(columns, _measuredColumns);
         RestoreMeasuredAutoSizes(rows, _measuredRows);
-        ResolveStars(columns, finalSize.Width);
-        ResolveStars(rows, finalSize.Height);
-        for (var i = 0; i < ColumnDefinitions.Count; i++) ColumnDefinitions[i].SetActualSize(columns[i].Size);
-        for (var i = 0; i < RowDefinitions.Count; i++) RowDefinitions[i].SetActualSize(rows[i].Size);
-        var columnOffsets = BuildOffsets(columns);
-        var rowOffsets = BuildOffsets(rows);
+        ResolveStars(columns, finalSize.Width - ColumnSpacing * Math.Max(0, columns.Count - 1));
+        ResolveStars(rows, finalSize.Height - RowSpacing * Math.Max(0, rows.Count - 1));
+        SetActualSizes(rows, columns);
+
+        var columnOffsets = BuildOffsets(columns, ColumnSpacing);
+        var rowOffsets = BuildOffsets(rows, RowSpacing);
         foreach (var child in Children.OfType<FrameworkElement>())
         {
-            var placement = GetPlacement(child, rows.Count, columns.Count);
-            var x = ArrangedRect.X + columnOffsets[placement.Column];
-            var y = ArrangedRect.Y + rowOffsets[placement.Row];
-            var width = RangeSize(columns, placement.Column, placement.ColumnSpan);
-            var height = RangeSize(rows, placement.Row, placement.RowSpan);
-            child.Arrange(new WclRect(x, y, width, height));
+            if (child.Visibility == WclVisibility.Collapsed)
+            {
+                child.Arrange(new WclRect(ArrangedRect.X, ArrangedRect.Y, 0, 0));
+                continue;
+            }
+
+            var cell = CreateCell(child, rows, columns);
+            var width = RangeSize(columns, cell.Column, cell.ColumnSpan) + ColumnSpacing * (cell.ColumnSpan - 1);
+            var height = RangeSize(rows, cell.Row, cell.RowSpan) + RowSpacing * (cell.RowSpan - 1);
+            child.Arrange(new WclRect(
+                ArrangedRect.X + columnOffsets[cell.Column],
+                ArrangedRect.Y + rowOffsets[cell.Row], width, height));
         }
     }
 
-    private static List<Track> CreateTracks(WclGridLength[] definitions, double available)
+    private void MeasureGroup(Cell[] cells, List<Track> rows, List<Track> columns,
+        bool forceRowToInfinity = false, bool ignoreRowContribution = false, bool ignoreColumnContribution = false)
     {
-        if (definitions.Length == 0) definitions = [WclGridLength.Star()];
-        var result = new List<Track>(definitions.Length);
-        foreach (var length in definitions)
+        foreach (var cell in cells)
         {
-            var effective = double.IsPositiveInfinity(available) && length.UnitType == WclGridUnitType.Star
-                ? WclGridUnitType.Auto : length.UnitType;
-            result.Add(new Track(length, effective, length.UnitType == WclGridUnitType.Pixel ? length.Value : 0));
+            if (cell.Child.Visibility == WclVisibility.Collapsed) continue;
+            var width = GetAxisConstraint(columns, cell.Column, cell.ColumnSpan);
+            var height = forceRowToInfinity
+                ? double.PositiveInfinity
+                : GetAxisConstraint(rows, cell.Row, cell.RowSpan);
+            cell.Child.Measure(new WclSize(width, height));
+            if (cell.ColumnSpan == 1 && !ignoreColumnContribution)
+                AccumulateSingleTrack(columns[cell.Column], cell.Child.DesiredSize.Width);
+            if (cell.RowSpan == 1 && !ignoreRowContribution)
+                AccumulateSingleTrack(rows[cell.Row], cell.Child.DesiredSize.Height);
         }
-        return result;
+
+        if (!ignoreColumnContribution || !ignoreRowContribution)
+            ApplySpanRequirements(cells, rows, columns, RowSpacing, ColumnSpacing,
+                ignoreRowContribution, ignoreColumnContribution);
     }
 
-    private static double GetMeasureConstraint(List<Track> tracks, int start, int span, double available)
+    private static void ApplySpanRequirements(Cell[] cells, List<Track> rows, List<Track> columns,
+        double rowSpacing, double columnSpacing, bool ignoreRows = false, bool ignoreColumns = false)
     {
-        var range = tracks.Skip(start).Take(span).ToArray();
-        if (range.Any(x => x.EffectiveType == WclGridUnitType.Auto) &&
-            range.All(x => x.EffectiveType != WclGridUnitType.Star))
-            return double.PositiveInfinity;
-        if (double.IsPositiveInfinity(available)) return double.PositiveInfinity;
-        ResolveStars(tracks, available);
-        return RangeSize(tracks, start, span);
-    }
-
-    private static void AccumulateSingleTrack(List<Track> tracks, int index, int span, double desired)
-    {
-        if (span != 1) return;
-        var track = tracks[index];
-        if (track.EffectiveType == WclGridUnitType.Auto)
-            track.Size = Math.Max(track.Size, desired);
+        if (!ignoreColumns)
+        {
+            var spans = cells.Where(x => x.ColumnSpan > 1 && x.Child.Visibility != WclVisibility.Collapsed)
+                .GroupBy(x => (x.Column, x.ColumnSpan))
+                .Select(g => (g.Key.Column, g.Key.ColumnSpan, Desired: g.Max(x => x.Child.DesiredSize.Width)))
+                .OrderBy(x => x.ColumnSpan).ThenBy(x => x.Column);
+            foreach (var span in spans)
+                DistributeSpan(columns, span.Column, span.ColumnSpan,
+                    Math.Max(0, span.Desired - columnSpacing * (span.ColumnSpan - 1)));
+        }
+        if (!ignoreRows)
+        {
+            var spans = cells.Where(x => x.RowSpan > 1 && x.Child.Visibility != WclVisibility.Collapsed)
+                .GroupBy(x => (x.Row, x.RowSpan))
+                .Select(g => (g.Key.Row, g.Key.RowSpan, Desired: g.Max(x => x.Child.DesiredSize.Height)))
+                .OrderBy(x => x.RowSpan).ThenBy(x => x.Row);
+            foreach (var span in spans)
+                DistributeSpan(rows, span.Row, span.RowSpan,
+                    Math.Max(0, span.Desired - rowSpacing * (span.RowSpan - 1)));
+        }
     }
 
     private static void DistributeSpan(List<Track> tracks, int start, int span, double desired)
@@ -139,53 +183,149 @@ public sealed class WclGrid : WclPanel
         var range = tracks.Skip(start).Take(span).ToArray();
         var deficit = desired - range.Sum(x => x.Size);
         if (deficit <= 0) return;
-        var preferred = range.Where(x => x.EffectiveType != WclGridUnitType.Auto).ToArray();
-        if (preferred.Length == 0) preferred = range;
-        var share = deficit / preferred.Length;
-        foreach (var track in preferred) track.Size += share;
+
+        // Star tracks retain span requirements as effective minimums when Star is resolved again.
+        var stars = range.Where(x => x.EffectiveType == WclGridUnitType.Star).ToArray();
+        if (stars.Length > 0)
+        {
+            var share = deficit / stars.Length;
+            foreach (var track in stars) track.Minimum = Math.Max(track.Minimum, track.Size + share);
+            return;
+        }
+
+        var autos = range.Where(x => x.EffectiveType == WclGridUnitType.Auto).ToArray();
+        if (autos.Length == 0) return;
+        var autoShare = deficit / autos.Length;
+        foreach (var track in autos) track.Size += autoShare;
     }
 
-    private static void RestoreMeasuredAutoSizes(List<Track> arranged, List<Track> measured)
+    private static void AccumulateSingleTrack(Track track, double desired)
     {
-        for (var i = 0; i < Math.Min(arranged.Count, measured.Count); i++)
-            if (arranged[i].EffectiveType == WclGridUnitType.Auto)
-                arranged[i].Size = measured[i].Size;
+        if (track.EffectiveType == WclGridUnitType.Auto)
+            track.Size = Math.Max(track.Size, desired);
+    }
+
+    private static Cell CreateCell(FrameworkElement child, List<Track> rows, List<Track> columns)
+    {
+        var row = Math.Min(child.GetValue(WclGridProperties.RowProperty), rows.Count - 1);
+        var column = Math.Min(child.GetValue(WclGridProperties.ColumnProperty), columns.Count - 1);
+        var rowSpan = Math.Min(child.GetValue(WclGridProperties.RowSpanProperty), rows.Count - row);
+        var columnSpan = Math.Min(child.GetValue(WclGridProperties.ColumnSpanProperty), columns.Count - column);
+        var rowHasStar = Contains(rows, row, rowSpan, WclGridUnitType.Star);
+        var columnHasStar = Contains(columns, column, columnSpan, WclGridUnitType.Star);
+        var rowHasAuto = Contains(rows, row, rowSpan, WclGridUnitType.Auto);
+        var columnHasAuto = Contains(columns, column, columnSpan, WclGridUnitType.Auto);
+        var group = !rowHasStar && !columnHasStar ? CellGroup.One
+            : rowHasStar && columnHasAuto && !columnHasStar ? CellGroup.Two
+            : rowHasAuto && !rowHasStar && columnHasStar ? CellGroup.Three
+            : CellGroup.Four;
+        return new Cell(child, row, column, rowSpan, columnSpan, group);
+    }
+
+    private static bool Contains(List<Track> tracks, int start, int span, WclGridUnitType type) =>
+        tracks.Skip(start).Take(span).Any(x => x.EffectiveType == type);
+
+    private static double GetAxisConstraint(List<Track> tracks, int start, int span)
+    {
+        var range = tracks.Skip(start).Take(span).ToArray();
+        if (range.Any(x => x.EffectiveType == WclGridUnitType.Auto) &&
+            range.All(x => x.EffectiveType != WclGridUnitType.Star))
+            return double.PositiveInfinity;
+        return range.Sum(x => x.Size);
+    }
+
+    private static List<Track> CreateTracks(WclGridLength[] definitions, double available)
+    {
+        if (definitions.Length == 0) definitions = [WclGridLength.Star()];
+        return definitions.Select(length => new Track(length,
+            double.IsPositiveInfinity(available) && length.UnitType == WclGridUnitType.Star
+                ? WclGridUnitType.Auto : length.UnitType,
+            length.UnitType == WclGridUnitType.Pixel ? length.Value : 0)).ToList();
     }
 
     private static void ResolveStars(List<Track> tracks, double available)
     {
         if (double.IsPositiveInfinity(available)) return;
-        var fixedSize = tracks.Where(x => x.EffectiveType != WclGridUnitType.Star).Sum(x => x.Size);
         var stars = tracks.Where(x => x.EffectiveType == WclGridUnitType.Star).ToArray();
-        var totalWeight = stars.Sum(x => x.Length.Value);
+        if (stars.Length == 0) return;
+        var fixedSize = tracks.Where(x => x.EffectiveType != WclGridUnitType.Star).Sum(x => x.Size);
         var remaining = Math.Max(0, available - fixedSize);
-        foreach (var track in stars)
-            track.Size = totalWeight > 0 ? remaining * track.Length.Value / totalWeight : 0;
+        var active = stars.ToList();
+        var assigned = new Dictionary<Track, double>();
+        while (active.Count > 0)
+        {
+            var weight = active.Sum(x => x.Length.Value);
+            var changed = false;
+            foreach (var track in active.ToArray())
+            {
+                var proposed = weight > 0 ? remaining * track.Length.Value / weight : 0;
+                if (proposed + 1e-9 < track.Minimum)
+                {
+                    assigned[track] = track.Minimum;
+                    remaining = Math.Max(0, remaining - track.Minimum);
+                    active.Remove(track);
+                    changed = true;
+                }
+            }
+            if (changed) continue;
+            foreach (var track in active)
+                assigned[track] = weight > 0 ? remaining * track.Length.Value / weight : track.Minimum;
+            break;
+        }
+        foreach (var track in stars) track.Size = Math.Max(track.Minimum, assigned.GetValueOrDefault(track));
     }
 
-    private static double SumDesired(List<Track> tracks) => tracks.Sum(x => x.Size);
-    private static double RangeSize(List<Track> tracks, int start, int span) => tracks.Skip(start).Take(span).Sum(x => x.Size);
-    private static double[] BuildOffsets(List<Track> tracks)
+    private static void RestoreMeasuredAutoSizes(List<Track> arranged, List<Track> measured)
+    {
+        for (var i = 0; i < Math.Min(arranged.Count, measured.Count); i++)
+        {
+            if (arranged[i].EffectiveType == WclGridUnitType.Auto)
+                arranged[i].Size = measured[i].Size;
+            if (arranged[i].EffectiveType == WclGridUnitType.Star)
+                arranged[i].Minimum = measured[i].Minimum;
+        }
+    }
+
+    private void SetActualSizes(List<Track> rows, List<Track> columns)
+    {
+        for (var i = 0; i < ColumnDefinitions.Count; i++) ColumnDefinitions[i].SetActualSize(columns[i].Size);
+        for (var i = 0; i < RowDefinitions.Count; i++) RowDefinitions[i].SetActualSize(rows[i].Size);
+    }
+
+    private static double TotalSize(List<Track> tracks, double spacing) =>
+        tracks.Sum(x => x.Size) + spacing * Math.Max(0, tracks.Count - 1);
+
+    private static double RangeSize(List<Track> tracks, int start, int span) =>
+        tracks.Skip(start).Take(span).Sum(x => x.Size);
+
+    private static double[] BuildOffsets(List<Track> tracks, double spacing)
     {
         var offsets = new double[tracks.Count];
         var offset = 0d;
-        for (var i = 0; i < tracks.Count; i++) { offsets[i] = offset; offset += tracks[i].Size; }
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            offsets[i] = offset;
+            offset += tracks[i].Size + spacing;
+        }
         return offsets;
     }
 
-    private static (int Row, int Column, int RowSpan, int ColumnSpan) GetPlacement(FrameworkElement child, int rowCount, int columnCount)
+    private void SetSpacing(ref double field, double value)
     {
-        var row = Math.Min(child.GetValue(WclGridProperties.RowProperty), rowCount - 1);
-        var column = Math.Min(child.GetValue(WclGridProperties.ColumnProperty), columnCount - 1);
-        var rowSpan = Math.Min(child.GetValue(WclGridProperties.RowSpanProperty), rowCount - row);
-        var columnSpan = Math.Min(child.GetValue(WclGridProperties.ColumnSpanProperty), columnCount - column);
-        return (row, column, rowSpan, columnSpan);
+        if (!double.IsFinite(value) || value < 0) throw new ArgumentOutOfRangeException(nameof(value));
+        if (field == value) return;
+        field = value;
+        InvalidateMeasure();
     }
+
+    private enum CellGroup { One, Two, Three, Four }
+    private sealed record Cell(FrameworkElement Child, int Row, int Column, int RowSpan, int ColumnSpan, CellGroup Group);
 
     private sealed class Track(WclGridLength length, WclGridUnitType effectiveType, double size)
     {
         public WclGridLength Length { get; } = length;
         public WclGridUnitType EffectiveType { get; } = effectiveType;
         public double Size { get; set; } = size;
+        public double Minimum { get; set; }
     }
 }

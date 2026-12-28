@@ -82,6 +82,101 @@ public sealed class WclGridTests
     }
 
     [Fact]
+    public void EmptyAxisGetsAnImplicitStarTrackWhenOtherAxisIsDefined()
+    {
+        var grid = new WclGrid();
+        grid.RowDefinitions.Add(new WclRowDefinition(WclGridLength.Pixel(25)));
+        var child = new ProbeElement(10, 10);
+        grid.AddChild(child);
+
+        grid.Measure(new WclSize(300, 100));
+        grid.Arrange(new WclRect(0, 0, 300, 100));
+
+        Assert.Equal(300, child.LayoutSlot.Width);
+        Assert.Equal(25, child.LayoutSlot.Height);
+    }
+
+    [Fact]
+    public void ZeroWeightStarTrackRemainsZero()
+    {
+        var grid = new WclGrid();
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Star(0)));
+        var child = new ProbeElement(10, 10);
+        grid.AddChild(child);
+
+        grid.Measure(new WclSize(200, 80));
+        grid.Arrange(new WclRect(0, 0, 200, 80));
+
+        Assert.Equal(0, grid.ColumnDefinitions[0].ActualWidth);
+        Assert.Equal(0, child.LayoutSlot.Width);
+    }
+
+    [Fact]
+    public void SameSpanRangeUsesMaximumDesiredSizeAndDistributesAcrossAutoTracks()
+    {
+        var grid = new WclGrid();
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Auto));
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Auto));
+        var first = new ProbeElement(120, 10);
+        var second = new ProbeElement(80, 10);
+        first.SetValue(WclGridProperties.ColumnSpanProperty, 2);
+        second.SetValue(WclGridProperties.ColumnSpanProperty, 2);
+        grid.AddChild(first);
+        grid.AddChild(second);
+
+        grid.Measure(new WclSize(300, 50));
+        grid.Arrange(new WclRect(0, 0, 300, 50));
+
+        Assert.Equal(60, grid.ColumnDefinitions[0].ActualWidth);
+        Assert.Equal(60, grid.ColumnDefinitions[1].ActualWidth);
+        Assert.Equal(120, first.LayoutSlot.Width);
+    }
+
+    [Fact]
+    public void SpacingContributesToDesiredSizeAndChildOffsets()
+    {
+        var grid = new WclGrid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Pixel(20)));
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Pixel(20)));
+        var first = new ProbeElement(1, 5);
+        var second = new ProbeElement(1, 5);
+        second.SetValue(WclGridProperties.ColumnProperty, 1);
+        grid.AddChild(first);
+        grid.AddChild(second);
+
+        grid.Measure(new WclSize(100, 30));
+        grid.Arrange(new WclRect(0, 0, 100, 30));
+
+        Assert.Equal(50, grid.DesiredSize.Width);
+        Assert.Equal(30, second.LayoutSlot.X);
+        Assert.Equal(20, second.LayoutSlot.Width);
+    }
+
+    [Fact]
+    public void AutoStarCycleMeasuresGroupTwoTwiceWithBoundedConstraints()
+    {
+        var grid = new WclGrid();
+        grid.RowDefinitions.Add(new WclRowDefinition(WclGridLength.Auto));
+        grid.RowDefinitions.Add(new WclRowDefinition(WclGridLength.Star()));
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Auto));
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Star()));
+        var groupTwo = new RecordingElement(20, 10);
+        groupTwo.SetValue(WclGridProperties.RowProperty, 1);
+        var groupThree = new RecordingElement(30, 15);
+        groupThree.SetValue(WclGridProperties.ColumnProperty, 1);
+        grid.AddChild(groupTwo);
+        grid.AddChild(groupThree);
+
+        grid.Measure(new WclSize(300, 200));
+
+        Assert.Equal(2, groupTwo.Constraints.Count);
+        Assert.True(double.IsPositiveInfinity(groupTwo.Constraints[0].Height));
+        Assert.True(double.IsFinite(groupTwo.Constraints[1].Height));
+        Assert.True(double.IsFinite(groupThree.Constraints.Single().Width));
+        Assert.True(double.IsPositiveInfinity(groupThree.Constraints.Single().Height));
+    }
+
+    [Fact]
     public void DefinitionAndChildChangesInvalidateLayout()
     {
         var grid = new WclGrid();
@@ -117,6 +212,16 @@ public sealed class WclGridTests
         child.Margin = new WclThickness(2);
         Assert.False(parent.IsMeasureValid);
         Assert.False(parent.IsArrangeValid);
+    }
+
+    private sealed class RecordingElement(double width, double height) : FrameworkElement
+    {
+        public List<WclSize> Constraints { get; } = new();
+        protected override WclSize MeasureOverride(WclSize availableSize)
+        {
+            Constraints.Add(availableSize);
+            return new WclSize(width, height);
+        }
     }
 
     private sealed class ProbeElement(double width, double height) : FrameworkElement
