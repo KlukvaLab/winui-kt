@@ -61,6 +61,49 @@ class DesignerSessionTest {
     }
 
     @Test
+    fun loadsExistingXamlAndSelectsItsFirstChild() {
+        val session = DesignerSession()
+        session.loadXaml(
+            """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Grid><Button Content="Open" /></Grid></Window>""",
+        )
+
+        assertEquals(listOf("Window", "Grid", "Button"), session.treeEntries().map { it.localName })
+        assertEquals("Grid", session.selectedType)
+    }
+
+    @Test
+    fun invalidXamlDoesNotReplaceTheCurrentDocument() {
+        val session = DesignerSession()
+        val before = session.toXaml()
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException::class.java,
+        ) {
+            session.loadXaml("<Window><Grid></Window>")
+        }
+
+        assertEquals(before, session.toXaml())
+        assertEquals("StackPanel", session.selectedType)
+    }
+
+    @Test
+    fun insertedElementsReuseExistingNamespacePrefixes() {
+        val session = DesignerSession()
+        session.loadXaml(
+            """<ui:Window xmlns:ui="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:markup="http://schemas.microsoft.com/winfx/2006/xaml"><ui:StackPanel /></ui:Window>""",
+        )
+
+        session.addElement("TextBlock")
+        session.applyProperties("Greeting", "Hello")
+
+        val result = session.toXaml()
+        assertTrue(result.contains("<ui:TextBlock"))
+        assertTrue(result.contains("markup:Name="))
+        assertTrue(result.contains("xmlns:ui="))
+    }
+
+
+    @Test
     fun newWindowResetsTheDocumentToAnEmptyGrid() {
         val session = DesignerSession()
         session.createNewWindow()
