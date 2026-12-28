@@ -52,6 +52,36 @@ public sealed class RuntimeVisualTreeTests
     }
 
     [Fact]
+    public void ContentControlMeasuresAndArrangesContentInsidePadding()
+    {
+        var control = new WclContentControl { Padding = new WclThickness(5, 3, 7, 9) };
+        var child = new FixedElement(20, 10);
+        control.Content = child;
+
+        control.Measure(new WclSize(100, 80));
+        control.Arrange(new WclRect(10, 20, 60, 40));
+
+        Assert.Equal(new WclSize(32, 22), control.DesiredSize);
+        Assert.Equal(new WclRect(15, 23, 48, 28), child.LayoutSlot);
+        Assert.Equal(new WclRect(15, 23, 48, 28), child.ArrangedRect);
+    }
+
+    [Fact]
+    public void ContentControlPaddingInvalidatesMeasureAndRejectsInvalidValues()
+    {
+        var control = new WclContentControl();
+        var child = new FixedElement(20, 10);
+        control.Content = child;
+        control.Measure(new WclSize(100, 80));
+        control.Arrange(new WclRect(0, 0, 100, 80));
+
+        control.Padding = new WclThickness(4);
+
+        Assert.False(control.IsMeasureValid);
+        Assert.Throws<ArgumentException>(() => control.Padding = new WclThickness(-1));
+    }
+
+    [Fact]
     public void NameScopeResolvesAndRejectsDuplicateNames()
     {
         var scope = new WclNameScope();

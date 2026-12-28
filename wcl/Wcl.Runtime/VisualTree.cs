@@ -301,7 +301,12 @@ public class WclContentControl : FrameworkElement
 {
     private UIElement? _content;
 
-    /// <summary>Gets or replaces the content element.</summary>
+    /// <summary>Identifies the inner padding dependency property.</summary>
+    public static readonly DependencyProperty<WclThickness> PaddingProperty =
+        DependencyProperty<WclThickness>.Register<WclContentControl>(
+            nameof(Padding), new PropertyMetadata<WclThickness>(default, value => value.IsValid, OnPaddingChanged));
+
+    /// <summary>Gets or replaces the single visual content element.</summary>
     public UIElement? Content
     {
         get => _content;
@@ -311,6 +316,55 @@ public class WclContentControl : FrameworkElement
             _content = value;
         }
     }
+
+    /// <summary>Gets or sets the space between the control boundary and its content.</summary>
+    public WclThickness Padding { get => GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
+
+    /// <inheritdoc />
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        if (Content is not FrameworkElement child || child.Visibility == WclVisibility.Collapsed)
+            return new WclSize(Padding.Left + Padding.Right, Padding.Top + Padding.Bottom);
+
+        var childWidth = Subtract(availableSize.Width, Padding.Left + Padding.Right);
+        var childHeight = Subtract(availableSize.Height, Padding.Top + Padding.Bottom);
+        child.Measure(new WclSize(childWidth, childHeight));
+        return new WclSize(
+            child.DesiredSize.Width + Padding.Left + Padding.Right,
+            child.DesiredSize.Height + Padding.Top + Padding.Bottom);
+    }
+
+    /// <inheritdoc />
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        if (Content is not FrameworkElement child)
+            return;
+
+        var width = Math.Max(0, finalSize.Width - Padding.Left - Padding.Right);
+        var height = Math.Max(0, finalSize.Height - Padding.Top - Padding.Bottom);
+        child.Arrange(new WclRect(
+            ArrangedRect.X + Padding.Left,
+            ArrangedRect.Y + Padding.Top,
+            width,
+            height));
+    }
+
+    private static double Subtract(double value, double amount) =>
+        double.IsPositiveInfinity(value) ? value : Math.Max(0, value - amount);
+
+    private static void OnPaddingChanged(DependencyObject target, WclThickness oldValue, WclThickness newValue)
+    {
+        var control = (WclContentControl)target;
+        control.InvalidateMeasure();
+        control.NotifyContentStateChanged();
+    }
+
+    private void NotifyContentStateChanged() => NotifyStateChanged();
+}
+
+/// <summary>A single-child container with backend-neutral content ownership and layout.</summary>
+public class WclBorder : WclContentControl
+{
 }
 
 /// <summary>A scoped name registry for resolving named elements.</summary>
