@@ -55,14 +55,18 @@ public readonly record struct WclGridLength
 /// <summary>Base definition for a row or column track.</summary>
 public abstract class WclGridDefinition
 {
-    /// <summary>Creates a definition with the supplied initial length.</summary>
-    protected WclGridDefinition(WclGridLength length) => Length = length;
-
-    /// <summary>Gets or sets the declared track length.</summary>
     private WclGridLength _length;
-    internal object? Owner { get; set; }
-    /// <summary>Gets the size assigned by the most recent successful Grid Arrange.</summary>
+    private double _minimum;
+    private double _maximum = double.PositiveInfinity;
+
+    /// <summary>Creates a definition with the supplied initial length.</summary>
+    protected WclGridDefinition(WclGridLength length) => _length = ValidateLength(length);
+
+    /// <summary>Gets the calculated size after the owning Grid's most recent Arrange.</summary>
     public double ActualSize { get; private set; }
+    internal double Minimum => _minimum;
+    internal double Maximum => Math.Max(_maximum, _minimum);
+    internal object? Owner { get; set; }
     internal void SetActualSize(double value) => ActualSize = value;
 
     /// <summary>Gets or sets the declared track length and invalidates its owning Grid on change.</summary>
@@ -71,13 +75,52 @@ public abstract class WclGridDefinition
         get => _length;
         set
         {
-            if (!Enum.IsDefined(value.UnitType) || !double.IsFinite(value.Value) || value.Value < 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
+            value = ValidateLength(value);
             if (_length == value) return;
             _length = value;
-            if (Owner is WclGridDefinitionCollection<WclRowDefinition> rows) rows.NotifyChanged();
-            else if (Owner is WclGridDefinitionCollection<WclColumnDefinition> columns) columns.NotifyChanged();
+            NotifyOwner();
         }
+    }
+
+    /// <summary>Gets or sets the minimum size of this definition.</summary>
+    protected double MinimumSize
+    {
+        get => _minimum;
+        set
+        {
+            if (!double.IsFinite(value) || value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), "Minimum track size must be finite and non-negative.");
+            if (_minimum == value) return;
+            _minimum = value;
+            NotifyOwner();
+        }
+    }
+
+    /// <summary>Gets or sets the maximum size of this definition.</summary>
+    protected double MaximumSize
+    {
+        get => _maximum;
+        set
+        {
+            if (double.IsNaN(value) || double.IsNegativeInfinity(value) || value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), "Maximum track size must be non-negative and finite or positive infinity.");
+            if (_maximum == value) return;
+            _maximum = value;
+            NotifyOwner();
+        }
+    }
+
+    private void NotifyOwner()
+    {
+        if (Owner is WclGridDefinitionCollection<WclRowDefinition> rows) rows.NotifyChanged();
+        else if (Owner is WclGridDefinitionCollection<WclColumnDefinition> columns) columns.NotifyChanged();
+    }
+
+    private static WclGridLength ValidateLength(WclGridLength value)
+    {
+        if (!Enum.IsDefined(value.UnitType) || !double.IsFinite(value.Value) || value.Value < 0)
+            throw new ArgumentOutOfRangeException(nameof(value));
+        return value;
     }
 }
 
@@ -92,6 +135,10 @@ public sealed class WclRowDefinition : WclGridDefinition
 
     /// <summary>Gets or sets the row height.</summary>
     public WclGridLength Height { get => Length; set => Length = value; }
+    /// <summary>Gets or sets the minimum row height.</summary>
+    public double MinHeight { get => MinimumSize; set => MinimumSize = value; }
+    /// <summary>Gets or sets the maximum row height.</summary>
+    public double MaxHeight { get => MaximumSize; set => MaximumSize = value; }
     /// <summary>Gets the calculated row height after Arrange.</summary>
     public double ActualHeight => ActualSize;
 }
@@ -107,6 +154,10 @@ public sealed class WclColumnDefinition : WclGridDefinition
 
     /// <summary>Gets or sets the column width.</summary>
     public WclGridLength Width { get => Length; set => Length = value; }
+    /// <summary>Gets or sets the minimum column width.</summary>
+    public double MinWidth { get => MinimumSize; set => MinimumSize = value; }
+    /// <summary>Gets or sets the maximum column width.</summary>
+    public double MaxWidth { get => MaximumSize; set => MaximumSize = value; }
     /// <summary>Gets the calculated column width after Arrange.</summary>
     public double ActualWidth => ActualSize;
 }

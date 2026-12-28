@@ -133,6 +133,25 @@ public sealed class WclGridTests
     }
 
     [Fact]
+    public void SpanPrefersPixelTrackBeforeGrowingAutoTrack()
+    {
+        var grid = new WclGrid();
+        var pixel = new WclColumnDefinition(WclGridLength.Pixel(40));
+        var auto = new WclColumnDefinition(WclGridLength.Auto);
+        grid.ColumnDefinitions.Add(pixel);
+        grid.ColumnDefinitions.Add(auto);
+        var spanning = new ProbeElement(150, 10);
+        spanning.SetValue(WclGridProperties.ColumnSpanProperty, 2);
+        grid.AddChild(spanning);
+
+        grid.Measure(new WclSize(300, 50));
+        grid.Arrange(new WclRect(0, 0, 300, 50));
+
+        Assert.Equal(150, pixel.ActualWidth);
+        Assert.Equal(0, auto.ActualWidth);
+    }
+
+    [Fact]
     public void SpacingContributesToDesiredSizeAndChildOffsets()
     {
         var grid = new WclGrid { ColumnSpacing = 10 };
@@ -174,6 +193,66 @@ public sealed class WclGridTests
         Assert.True(double.IsFinite(groupTwo.Constraints[1].Height));
         Assert.True(double.IsFinite(groupThree.Constraints.Single().Width));
         Assert.True(double.IsPositiveInfinity(groupThree.Constraints.Single().Height));
+    }
+
+    [Fact]
+    public void AutoDefinitionHonorsMinimumAndMaximum()
+    {
+        var minGrid = new WclGrid();
+        var minColumn = new WclColumnDefinition(WclGridLength.Auto) { MinWidth = 100 };
+        minGrid.ColumnDefinitions.Add(minColumn);
+        minGrid.Measure(new WclSize(300, 50));
+        minGrid.Arrange(new WclRect(0, 0, 300, 50));
+        Assert.Equal(100, minColumn.ActualWidth);
+
+        var maxGrid = new WclGrid();
+        var maxColumn = new WclColumnDefinition(WclGridLength.Auto) { MaxWidth = 50 };
+        maxGrid.ColumnDefinitions.Add(maxColumn);
+        maxGrid.AddChild(new ProbeElement(120, 10));
+        maxGrid.Measure(new WclSize(300, 50));
+        maxGrid.Arrange(new WclRect(0, 0, 300, 50));
+        Assert.Equal(50, maxColumn.ActualWidth);
+        Assert.Equal(50, maxGrid.DesiredSize.Width);
+    }
+
+    [Fact]
+    public void StarMaximumRedistributesRemainingSpaceToOtherStars()
+    {
+        var grid = new WclGrid();
+        var capped = new WclColumnDefinition(WclGridLength.Star()) { MaxWidth = 100 };
+        var flexible = new WclColumnDefinition(WclGridLength.Star());
+        grid.ColumnDefinitions.Add(capped);
+        grid.ColumnDefinitions.Add(flexible);
+
+        grid.Measure(new WclSize(400, 50));
+        grid.Arrange(new WclRect(0, 0, 400, 50));
+
+        Assert.Equal(100, capped.ActualWidth);
+        Assert.Equal(300, flexible.ActualWidth);
+    }
+
+    [Fact]
+    public void MinimumGreaterThanMaximumUsesMinimumAsEffectiveMaximum()
+    {
+        var grid = new WclGrid();
+        var column = new WclColumnDefinition(WclGridLength.Auto) { MinWidth = 80, MaxWidth = 40 };
+        grid.ColumnDefinitions.Add(column);
+        grid.Measure(new WclSize(200, 50));
+        grid.Arrange(new WclRect(0, 0, 200, 50));
+        Assert.Equal(80, column.ActualWidth);
+    }
+
+    [Fact]
+    public void DefinitionMinMaxChangesInvalidateMeasure()
+    {
+        var grid = new WclGrid();
+        var column = new WclColumnDefinition(WclGridLength.Auto);
+        grid.ColumnDefinitions.Add(column);
+        grid.Measure(new WclSize(100, 50));
+        grid.Arrange(new WclRect(0, 0, 100, 50));
+        column.MinWidth = 25;
+        Assert.False(grid.IsMeasureValid);
+        Assert.False(grid.IsArrangeValid);
     }
 
     [Fact]
