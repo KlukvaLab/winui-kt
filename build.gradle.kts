@@ -6,7 +6,8 @@ group = "io.github.klukvalab.winui"
 version = "0.1.0-SNAPSHOT"
 tasks.register("test") {
     group = "verification"
-    description = "Runs tests for all project modules."
+    description = "Runs tests for platform-independent modules."
     dependsOn(":xaml-core:test")
+    dependsOn(":designer-core:test")
 }
 tasks.named("check") { dependsOn("test") }

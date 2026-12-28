@@ -29,5 +29,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.0'
-      - name: Run tests
+      - name: Run platform-independent tests
         run: gradle --no-daemon clean test
+      - name: Compile WinUI 3 designer (Windows)
+        if: runner.os == 'Windows'
+        run: gradle --no-daemon :designer-app:compileKotlinJvm
