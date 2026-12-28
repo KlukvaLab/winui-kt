@@ -133,6 +133,21 @@ public sealed class WclGridTests
     }
 
     [Fact]
+    public void SpanningChildMeasureConstraintIncludesInterTrackSpacing()
+    {
+        var grid = new WclGrid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Pixel(20)));
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Pixel(20)));
+        var child = new ProbeElement(10, 10);
+        child.SetValue(WclGridProperties.ColumnSpanProperty, 2);
+        grid.AddChild(child);
+
+        grid.Measure(new WclSize(100, 50));
+
+        Assert.Equal(50, child.LastConstraint.Width);
+    }
+
+    [Fact]
     public void SpanPrefersPixelTrackBeforeGrowingAutoTrack()
     {
         var grid = new WclGrid();

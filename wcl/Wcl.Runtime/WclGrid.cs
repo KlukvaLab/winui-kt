@@ -137,10 +137,10 @@ public sealed class WclGrid : WclPanel
         foreach (var cell in cells)
         {
             if (cell.Child.Visibility == WclVisibility.Collapsed) continue;
-            var width = GetAxisConstraint(columns, cell.Column, cell.ColumnSpan);
+            var width = GetAxisConstraint(columns, cell.Column, cell.ColumnSpan, ColumnSpacing);
             var height = forceRowToInfinity
                 ? double.PositiveInfinity
-                : GetAxisConstraint(rows, cell.Row, cell.RowSpan);
+                : GetAxisConstraint(rows, cell.Row, cell.RowSpan, RowSpacing);
             cell.Child.Measure(new WclSize(width, height));
             if (cell.ColumnSpan == 1 && !ignoreColumnContribution)
                 AccumulateSingleTrack(columns[cell.Column], cell.Child.DesiredSize.Width);
@@ -248,13 +248,13 @@ public sealed class WclGrid : WclPanel
     private static bool Contains(List<Track> tracks, int start, int span, WclGridUnitType type) =>
         tracks.Skip(start).Take(span).Any(x => x.EffectiveType == type);
 
-    private static double GetAxisConstraint(List<Track> tracks, int start, int span)
+    private static double GetAxisConstraint(List<Track> tracks, int start, int span, double spacing)
     {
         var range = tracks.Skip(start).Take(span).ToArray();
         if (range.Any(x => x.EffectiveType == WclGridUnitType.Auto) &&
             range.All(x => x.EffectiveType != WclGridUnitType.Star))
             return double.PositiveInfinity;
-        return range.Sum(x => x.Size);
+        return range.Sum(x => x.Size) + spacing * Math.Max(0, span - 1);
     }
 
     private static List<Track> CreateTracks(IEnumerable<WclGridDefinition> definitions, double available)
