@@ -1,28 +1,54 @@
 namespace Wcl.Runtime;
 
-/// <summary>
-/// Presents one visual content element without adding padding or control chrome.
-/// Content ownership and child layout remain independent of the rendering backend.
-/// </summary>
+/// <summary>A reusable backend-neutral factory for turning a data item into a visual element.</summary>
+public sealed class WclDataTemplate
+{
+    private readonly Func<object?, UIElement> _factory;
+
+    /// <summary>Creates a template from a factory that receives the content item.</summary>
+    public WclDataTemplate(Func<object?, UIElement> factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        _factory = factory;
+    }
+
+    /// <summary>Creates one visual instance for the supplied content item.</summary>
+    public UIElement Build(object? content) =>
+        _factory(content) ?? throw new InvalidOperationException("A WCL data template must return a visual element.");
+}
+
+/// <summary>Presents arbitrary data or a visual element through an optional data template.</summary>
 public class WclContentPresenter : FrameworkElement
 {
-    private UIElement? _content;
+    /// <summary>Identifies the data or visual content value.</summary>
+    public static readonly DependencyProperty<object?> ContentProperty =
+        DependencyProperty<object?>.Register<WclContentPresenter>(
+            nameof(Content), new PropertyMetadata<object?>(null, propertyChanged: OnContentChanged));
 
-    /// <summary>Gets or replaces the single visual element being presented.</summary>
-    public UIElement? Content
+    /// <summary>Identifies the optional data template used to create the presented visual.</summary>
+    public static readonly DependencyProperty<WclDataTemplate?> ContentTemplateProperty =
+        DependencyProperty<WclDataTemplate?>.Register<WclContentPresenter>(
+            nameof(ContentTemplate), new PropertyMetadata<WclDataTemplate?>(null, propertyChanged: OnContentTemplateChanged));
+
+    private UIElement? _presentedContent;
+
+    /// <summary>Gets or sets the arbitrary data item or direct visual content.</summary>
+    public object? Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
+
+    /// <summary>Gets or sets the optional template used to create the visual content.</summary>
+    public WclDataTemplate? ContentTemplate
     {
-        get => _content;
-        set
-        {
-            ReplaceVisualChild(_content, value);
-            _content = value;
-        }
+        get => GetValue(ContentTemplateProperty);
+        set => SetValue(ContentTemplateProperty, value);
     }
+
+    /// <summary>Gets the visual element currently generated from Content and ContentTemplate.</summary>
+    public UIElement? PresentedContent => _presentedContent;
 
     /// <inheritdoc />
     protected override WclSize MeasureOverride(WclSize availableSize)
     {
-        if (Content is not FrameworkElement child || child.Visibility == WclVisibility.Collapsed)
+        if (PresentedContent is not FrameworkElement child || child.Visibility == WclVisibility.Collapsed)
             return WclSize.Zero;
 
         child.Measure(availableSize);
@@ -32,13 +58,33 @@ public class WclContentPresenter : FrameworkElement
     /// <inheritdoc />
     protected override void ArrangeOverride(WclSize finalSize)
     {
-        if (Content is not FrameworkElement child)
+        if (PresentedContent is not FrameworkElement child)
             return;
 
-        child.Arrange(new WclRect(
-            ArrangedRect.X,
-            ArrangedRect.Y,
-            finalSize.Width,
-            finalSize.Height));
+        child.Arrange(new WclRect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+
+    private static void OnContentChanged(DependencyObject target, object? oldValue, object? newValue) =>
+        ((WclContentPresenter)target).UpdatePresentedContent();
+
+    private static void OnContentTemplateChanged(
+        DependencyObject target, WclDataTemplate? oldValue, WclDataTemplate? newValue) =>
+        ((WclContentPresenter)target).UpdatePresentedContent();
+
+    private void UpdatePresentedContent()
+    {
+        UIElement? next = ContentTemplate is not null
+            ? ContentTemplate.Build(Content)
+            : Content switch
+            {
+                null => null,
+                UIElement visual => visual,
+                _ => new WclTextBlock { Text = Content.ToString() ?? string.Empty }
+            };
+
+        ReplaceVisualChild(_presentedContent, next);
+        _presentedContent = next;
+        InvalidateMeasure();
+        NotifyStateChanged();
     }
 }

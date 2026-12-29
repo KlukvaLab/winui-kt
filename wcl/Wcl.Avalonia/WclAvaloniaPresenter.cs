@@ -85,15 +85,19 @@ internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeCon
     protected override WclSize MeasureOverride(WclSize availableSize)
     {
         NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        _ = base.MeasureOverride(availableSize);
         return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
     }
 
-    protected override void ArrangeOverride(WclSize finalSize) =>
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        base.ArrangeOverride(finalSize);
         NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
 
     private void SyncToNative()
     {
-        NativeControl.Content = Content;
+        NativeControl.Content = WclAvaloniaControlSync.GetNativeContent(PresentedContent);
         NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }
@@ -184,7 +188,8 @@ internal sealed class WclAvaloniaBorderProxy : WclBorder, IWclAvaloniaRuntimeCon
     protected override WclSize MeasureOverride(WclSize availableSize)
     {
         NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
-        return base.MeasureOverride(availableSize);
+        _ = base.MeasureOverride(availableSize);
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
     }
 
     protected override void ArrangeOverride(WclSize finalSize)
@@ -196,6 +201,7 @@ internal sealed class WclAvaloniaBorderProxy : WclBorder, IWclAvaloniaRuntimeCon
     private void SyncToNative()
     {
         NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
+        NativeControl.Child = WclAvaloniaControlSync.GetNativeContent(PresentedContent);
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }
 }
@@ -205,7 +211,7 @@ internal sealed class WclAvaloniaContentPresenterProxy : WclContentPresenter, IW
     public WclAvaloniaContentPresenterProxy(Border nativeControl)
     {
         NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
-        StateChanged += (_, _) => WclAvaloniaControlSync.Sync(this, NativeControl);
+        StateChanged += (_, _) => SyncToNative();
         LayoutInvalidated += (_, args) =>
         {
             if (args.Kind == WclLayoutInvalidationKind.Measure)
@@ -222,7 +228,8 @@ internal sealed class WclAvaloniaContentPresenterProxy : WclContentPresenter, IW
     protected override WclSize MeasureOverride(WclSize availableSize)
     {
         NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
-        return base.MeasureOverride(availableSize);
+        _ = base.MeasureOverride(availableSize);
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
     }
 
     protected override void ArrangeOverride(WclSize finalSize)
@@ -230,15 +237,56 @@ internal sealed class WclAvaloniaContentPresenterProxy : WclContentPresenter, IW
         base.ArrangeOverride(finalSize);
         NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
     }
+
+    private void SyncToNative()
+    {
+        NativeControl.Child = WclAvaloniaControlSync.GetNativeContent(PresentedContent);
+        WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
 }
 
 
 internal static class WclAvaloniaControlSync
 {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIElement, NativeControlHolder> NativeControls = new();
+
+    public static void RegisterNativeControl(UIElement source, Control target)
+    {
+        NativeControls.Remove(source);
+        NativeControls.Add(source, new NativeControlHolder(target));
+    }
+
+    public static Control? GetNativeContent(UIElement? source)
+    {
+        if (source is null)
+            return null;
+        if (source is IWclAvaloniaRuntimeControl runtimeControl)
+            return runtimeControl.NativeControl;
+        if (NativeControls.TryGetValue(source, out var holder))
+            return holder.Control;
+
+        if (source is WclTextBlock textBlock)
+        {
+            var nativeText = new TextBlock { Text = textBlock.Text };
+            Sync(textBlock, nativeText);
+            textBlock.StateChanged += (_, _) =>
+            {
+                nativeText.Text = textBlock.Text;
+                Sync(textBlock, nativeText);
+            };
+            RegisterNativeControl(textBlock, nativeText);
+            return nativeText;
+        }
+
+        return null;
+    }
+
     public static void Sync(FrameworkElement source, Control target)
     {
         target.IsEnabled = source.IsEnabled;
         target.Opacity = source.Opacity;
         target.IsVisible = source.Visibility == WclVisibility.Visible;
     }
+
+    private sealed record NativeControlHolder(Control Control);
 }

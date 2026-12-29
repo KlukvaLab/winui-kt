@@ -100,7 +100,18 @@ public sealed class WclAvaloniaBuilder
         {
             var runtimeButton = new WclAvaloniaButtonProxy(new Wcl.Controls.WclButton());
             if (!string.IsNullOrWhiteSpace(element.Name)) runtimeButton.NativeControl.Name = element.Name;
+            if (element.Children.Count > 1)
+                throw new WclException("Button can contain at most one child element.", element.Source);
+            if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
+                throw new WclException("Button Content cannot be set both as an attribute and as a child element.", element.Source);
+
             ApplyRuntimeLeafProperties(runtimeButton, element);
+            if (element.Children.Count == 1)
+            {
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
+                runtimeButton.Content = runtimeChild;
+            }
             WireRuntimeEvents(runtimeButton, element);
             return runtimeButton;
         }
@@ -159,15 +170,9 @@ public sealed class WclAvaloniaBuilder
 
             if (element.Children.Count == 1)
             {
-                var builtChild = BuildRuntimeControl(element.Children[0]);
-                var runtimeChild = builtChild switch
-                {
-                    WclAvaloniaPresenter nestedPresenter => nestedPresenter.RuntimeRoot,
-                    FrameworkElement frameworkElement => frameworkElement,
-                    _ => new WclAvaloniaElementProxy(GetNativeControl(builtChild))
-                };
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
                 runtimeBorder.Content = runtimeChild;
-                nativeBorder.Child = GetNativeControl(builtChild);
             }
             return runtimeBorder;
         }
@@ -178,19 +183,15 @@ public sealed class WclAvaloniaBuilder
             if (!string.IsNullOrWhiteSpace(element.Name)) nativeHost.Name = element.Name;
             if (element.Children.Count > 1)
                 throw new WclException("ContentPresenter can contain only one child element.", element.Source);
+            if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
+                throw new WclException("ContentPresenter Content cannot be set both as an attribute and as a child element.", element.Source);
 
-            ApplyRuntimeFrameworkProperties(runtimePresenter, element);
+            ApplyRuntimeLeafProperties(runtimePresenter, element);
             if (element.Children.Count == 1)
             {
-                var builtChild = BuildRuntimeControl(element.Children[0]);
-                var runtimeChild = builtChild switch
-                {
-                    WclAvaloniaPresenter nestedPresenter => nestedPresenter.RuntimeRoot,
-                    FrameworkElement frameworkElement => frameworkElement,
-                    _ => new WclAvaloniaElementProxy(GetNativeControl(builtChild))
-                };
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
                 runtimePresenter.Content = runtimeChild;
-                nativeHost.Child = GetNativeControl(builtChild);
             }
             return runtimePresenter;
         }
@@ -225,19 +226,12 @@ public sealed class WclAvaloniaBuilder
                 RejectGridAttachedPropertiesOutsideGrid(childElement, element.TypeName);
 
             var builtChild = BuildRuntimeControl(childElement);
-            FrameworkElement runtimeChild;
-            if (builtChild is IWclAvaloniaRuntimeControl runtimeControl)
-            {
-                runtimeChild = (FrameworkElement)builtChild;
-                nativeControls.Add(runtimeControl.NativeControl);
-            }
-            else
-            {
-                var nativeControl = GetNativeControl(builtChild);
-                var proxy = new WclAvaloniaElementProxy(nativeControl);
-                runtimeChild = proxy;
-                nativeControls.Add(nativeControl);
-            }
+            var nativeControl = GetNativeControl(builtChild);
+            FrameworkElement runtimeChild = builtChild is IWclAvaloniaRuntimeControl
+                ? (FrameworkElement)builtChild
+                : new WclAvaloniaElementProxy(nativeControl);
+            WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeControl);
+            nativeControls.Add(nativeControl);
 
             if (runtimeRoot is WclGrid)
             {
@@ -250,6 +244,18 @@ public sealed class WclAvaloniaBuilder
         }
 
         return new WclAvaloniaPresenter(runtimeRoot, nativeControls);
+    }
+
+    private FrameworkElement BuildRuntimeChild(WclElement element, out Control nativeControl)
+    {
+        var builtChild = BuildRuntimeControl(element);
+        nativeControl = GetNativeControl(builtChild);
+        return builtChild switch
+        {
+            WclAvaloniaPresenter nestedPresenter => nestedPresenter.RuntimeRoot,
+            FrameworkElement frameworkElement => frameworkElement,
+            _ => new WclAvaloniaElementProxy(nativeControl)
+        };
     }
 
     private static Control GetNativeControl(object builtControl) => builtControl switch
@@ -295,8 +301,8 @@ public sealed class WclAvaloniaBuilder
             {
                 switch (property.Name)
                 {
-                    case "Content" when runtimeElement is Wcl.Runtime.WclButton button:
-                        button.Content = property.Value;
+                    case "Content" when runtimeElement is WclContentPresenter contentPresenter:
+                        contentPresenter.Content = property.Value;
                         break;
                     case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
                         textBox.Text = property.Value;

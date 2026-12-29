@@ -43,7 +43,7 @@ public static class WclCompatibilityRegistry
                 new[] { "Width", "Height", "Margin", "Padding", "Background",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["ContentPresenter"] = Create("ContentPresenter", "WCL.ContentPresenter", WclControlKind.ContentPresenter,
-                new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment",
+                new[] { "Width", "Height", "Margin", "Content", "HorizontalAlignment", "VerticalAlignment",
                     "IsEnabled", "Opacity", "Visibility" }),
             ["TextBlock"] = Create("TextBlock", "WCL.TextBlock", WclControlKind.TextBlock,
                 new[] { "Width", "Height", "Margin", "Foreground", "Text", "Content",

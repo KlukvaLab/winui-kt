@@ -232,7 +232,7 @@ public sealed class AvaloniaBuilderTests
 
         runtimeButton.Content = "Updated";
         runtimeButton.Padding = new WclThickness(7);
-        Assert.Equal("Updated", nativeButton.Content);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
         Assert.Equal(new Thickness(7), nativeButton.Padding);
 
         runtimeTextBox.Text = "Runtime update";
@@ -345,6 +345,58 @@ public sealed class AvaloniaBuilderTests
         presenter.Arrange(new Rect(0, 0, 240, 120));
         runtimeText.Text = "Updated";
         Assert.Equal("Updated", nativeText.Text);
+    }
+
+    [Fact]
+    public void RuntimeButtonCanPresentVisualXamlContent()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Padding="8">
+                        <TextBlock Text="Nested button content" />
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(button.PresentedContent);
+        var nativeText = Assert.IsType<TextBlock>(nativeButton.Content);
+
+        Assert.Same(button, runtimeText.Parent);
+        Assert.Equal("Nested button content", nativeText.Text);
+        runtimeText.Text = "Updated child";
+        Assert.Equal("Updated child", nativeText.Text);
+
+        button.ContentTemplate = new WclDataTemplate(value =>
+            new WclTextBlock { Text = $"Template: {value}" });
+        button.Content = "template data";
+        Assert.Equal("Template: template data", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
+    public void RuntimeContentPresenterRendersDataContentAndUpdatesIt()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <ContentPresenter Content="Data item" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeContent = Assert.IsAssignableFrom<WclContentPresenter>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeHost = Assert.IsType<Border>(presenter.Children[0]);
+        Assert.Equal("Data item", Assert.IsType<TextBlock>(nativeHost.Child).Text);
+
+        runtimeContent.Content = 123;
+        Assert.Equal("123", Assert.IsType<TextBlock>(nativeHost.Child).Text);
     }
 
     [Fact]
