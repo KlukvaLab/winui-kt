@@ -28,6 +28,9 @@ public class UIElement : DependencyObject
     /// <summary>Raised when this element or one of its descendants invalidates layout.</summary>
     public event EventHandler<WclLayoutInvalidatedEventArgs>? LayoutInvalidated;
 
+    /// <summary>Raised on an element and its descendants when an ancestor relationship changes.</summary>
+    public event EventHandler? VisualTreeChanged;
+
     /// <summary>Marks this element's measure and arrange results as stale.</summary>
     public void InvalidateMeasure()
     {
@@ -69,6 +72,7 @@ public class UIElement : DependencyObject
         child.Parent = this;
         _visualChildren.Add(child);
         child.OnVisualParentChanged();
+        child.NotifyVisualTreeChangedRecursively();
         OnVisualChildrenChanged();
     }
 
@@ -81,6 +85,7 @@ public class UIElement : DependencyObject
 
         child.Parent = null;
         child.OnVisualParentChanged();
+        child.NotifyVisualTreeChangedRecursively();
         OnVisualChildrenChanged();
         return true;
     }
@@ -116,7 +121,9 @@ public class UIElement : DependencyObject
             newChild.Parent = this;
         }
         oldChild?.OnVisualParentChanged();
+        oldChild?.NotifyVisualTreeChangedRecursively();
         newChild?.OnVisualParentChanged();
+        newChild?.NotifyVisualTreeChangedRecursively();
         OnVisualChildrenChanged();
     }
 
@@ -194,6 +201,13 @@ public class UIElement : DependencyObject
     }
 
     protected virtual void OnVisualParentChanged() { }
+
+    private void NotifyVisualTreeChangedRecursively()
+    {
+        VisualTreeChanged?.Invoke(this, EventArgs.Empty);
+        foreach (var child in _visualChildren.ToArray())
+            child.NotifyVisualTreeChangedRecursively();
+    }
 
     /// <summary>Called after this element's visual-child collection changes.</summary>
     protected virtual void OnVisualChildrenChanged()
@@ -442,6 +456,9 @@ public sealed class WclNameScope
 {
     private readonly Dictionary<string, UIElement> _elements = new(StringComparer.Ordinal);
 
+    /// <summary>Raised whenever a name becomes available or is removed.</summary>
+    public event EventHandler? Changed;
+
     /// <summary>Registers a name. Duplicate names are rejected.</summary>
     public void Register(string name, UIElement element)
     {
@@ -453,6 +470,7 @@ public sealed class WclNameScope
                 WclDiagnosticSeverity.Error,
                 $"An element named '{name}' is already registered in this namescope.",
                 name));
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Creates a namescope containing every named FrameworkElement in a visual subtree.</summary>
@@ -489,7 +507,14 @@ public sealed class WclNameScope
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(element);
         return _elements.TryGetValue(name, out var current) &&
-               ReferenceEquals(current, element) && _elements.Remove(name);
+               ReferenceEquals(current, element) && RemoveRegisteredName(name);
+    }
+
+    private bool RemoveRegisteredName(string name)
+    {
+        var removed = _elements.Remove(name);
+        if (removed) Changed?.Invoke(this, EventArgs.Empty);
+        return removed;
     }
 }
 

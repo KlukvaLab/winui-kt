@@ -25,7 +25,12 @@ public sealed record WclProperty(
 }
 
 /// <summary>A restricted data-only Binding path.</summary>
-public sealed record WclBindingReference(string Path);
+public sealed record WclBindingReference(string Path)
+{
+    public string? ElementName { get; init; }
+    public string? AncestorType { get; init; }
+    public int AncestorLevel { get; init; } = 1;
+}
 
 /// <summary>A restricted TemplateBinding reference to a templated control property.</summary>
 public sealed record WclTemplateBindingReference(string Path);

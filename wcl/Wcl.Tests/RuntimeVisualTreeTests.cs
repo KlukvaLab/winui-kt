@@ -169,6 +169,48 @@ public sealed class RuntimeVisualTreeTests
         a.AddChild(child);Assert.Same(ca,child.DataContext);a.RemoveChild(child);b.AddChild(child);Assert.Same(cb,child.DataContext);
     }
     [Fact]
+    public void ElementNameBindingTracksFrameworkElementDataContextReplacement()
+    {
+        var scope = new WclNameScope();
+        var source = new WclTextBlock { DataContext = new BindingData("first") };
+        scope.Register("Source", source);
+        var target = new WclTextBlock();
+        using var binding = WclBindingExpression.BindElementName(target, scope, "Source", "DataContext.Title",
+            value => target.Text = value?.ToString() ?? string.Empty);
+
+        Assert.Equal("first", target.Text);
+        source.DataContext = new BindingData("second");
+        Assert.Equal("second", target.Text);
+        source.ClearDataContext();
+        Assert.Equal(string.Empty, target.Text);
+    }
+
+    [Fact]
+    public void RelativeSourceBindingReResolvesWhenTargetSubtreeIsReparented()
+    {
+        var firstGrid = new WclGrid { Opacity = 0.2 };
+        var secondGrid = new WclGrid { Opacity = 0.8 };
+        var panel = new TestPanel();
+        var target = new WclTextBlock();
+        panel.AddChild(target);
+        _ = WclBindingExpression.BindRelativeSource(target, "Grid", 1, "Opacity",
+            value => target.Text = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
+
+        firstGrid.AddChild(panel);
+        Assert.Equal("0.2", target.Text);
+        firstGrid.Opacity = 0.4;
+        Assert.Equal("0.4", target.Text);
+
+        Assert.True(firstGrid.RemoveChild(panel));
+        secondGrid.AddChild(panel);
+        Assert.Equal("0.8", target.Text);
+        firstGrid.Opacity = 0.6;
+        Assert.Equal("0.8", target.Text);
+        secondGrid.Opacity = 0.9;
+        Assert.Equal("0.9", target.Text);
+    }
+
+    [Fact]
     public void NameScopeResolvesAndRejectsDuplicateNames()
     {
         var scope = new WclNameScope();
@@ -298,6 +340,8 @@ public sealed class RuntimeVisualTreeTests
         Assert.Equal(new WclRect(45, 45, 10, 10), panel.ArrangedRect);
         Assert.Equal(new WclRect(45, 45, 10, 10), child.LayoutSlot);
     }
+
+    private sealed record BindingData(string Title);
 
     private sealed class FixedElement(double width, double height) : FrameworkElement
     {

@@ -503,14 +503,84 @@ public static class WclXamlParser
         const string prefix = "{Binding";
         if (!expression.StartsWith(prefix, StringComparison.Ordinal)) return null;
         if (expression.Length > prefix.Length && !char.IsWhiteSpace(expression[prefix.Length]) && expression[prefix.Length] != '}') return null;
-        if (!expression.EndsWith("}", StringComparison.Ordinal)) throw new WclException("Binding markup extension must end with '}'.", source);
-        var body = expression[1..^1].Trim();
-        var path = body["Binding".Length..].Trim();
-        if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('[') || path.Contains(']') || path.Contains('{') || path.Contains('}') ||
-            path.Split('.').Any(segment => segment.Length == 0 || !(char.IsLetter(segment[0]) || segment[0] == '_') || segment.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_'))))
+        if (!expression.EndsWith("}", StringComparison.Ordinal))
+            throw new WclException("Binding markup extension must end with '}'.", source);
+
+        var body = expression[1..^1].Trim()["Binding".Length..].Trim();
+        var parts = SplitBindingArguments(body);
+        if (parts.Count == 0)
+            throw new WclException("Binding markup extension contains malformed nested options.", source);
+        var path = parts[0].Trim();
+        if (!IsBindingPath(path))
             throw new WclException("Binding supports dot-separated public property paths (for example {Binding Customer.Name}).", source);
-        return new WclBindingReference(path);
+
+        string? elementName = null;
+        string? ancestorType = null;
+        var ancestorLevel = 1;
+        foreach (var part in parts.Skip(1))
+        {
+            var separator = part.IndexOf('=');
+            if (separator <= 0) throw new WclException("Binding options must use Name=Value syntax.", source);
+            var key = part[..separator].Trim();
+            var option = part[(separator + 1)..].Trim();
+            if (key == "ElementName" && elementName is null && IsSimpleIdentifier(option))
+                elementName = option;
+            else if (key == "RelativeSource" && ancestorType is null &&
+                     option.StartsWith("{RelativeSource", StringComparison.Ordinal) && option.EndsWith("}", StringComparison.Ordinal))
+            {
+                var relativeBody = option[1..^1].Trim()["RelativeSource".Length..].Trim();
+                var relativeParts = SplitBindingArguments(relativeBody);
+                if (relativeParts.Count == 0 || relativeParts[0].Trim() != "FindAncestor")
+                    throw new WclException("RelativeSource supports only FindAncestor.", source);
+                foreach (var relativePart in relativeParts.Skip(1))
+                {
+                    var relativeSeparator = relativePart.IndexOf('=');
+                    if (relativeSeparator <= 0) throw new WclException("RelativeSource options must use Name=Value syntax.", source);
+                    var relativeKey = relativePart[..relativeSeparator].Trim();
+                    var relativeValue = relativePart[(relativeSeparator + 1)..].Trim();
+                    if (relativeKey == "AncestorType" && ancestorType is null && IsSimpleTypeName(relativeValue))
+                        ancestorType = relativeValue;
+                    else if (relativeKey == "AncestorLevel" && int.TryParse(relativeValue, out var parsedLevel) && parsedLevel > 0)
+                        ancestorLevel = parsedLevel;
+                    else throw new WclException($"Unsupported RelativeSource option '{relativeKey}'.", source);
+                }
+                if (ancestorType is null) throw new WclException("RelativeSource FindAncestor requires AncestorType.", source);
+            }
+            else throw new WclException($"Unsupported or duplicate Binding option '{key}'.", source);
+        }
+        if (elementName is not null && ancestorType is not null)
+            throw new WclException("Binding cannot combine ElementName and RelativeSource.", source);
+        return new WclBindingReference(path) { ElementName = elementName, AncestorType = ancestorType, AncestorLevel = ancestorLevel };
     }
+
+    private static List<string> SplitBindingArguments(string value)
+    {
+        var result = new List<string>();
+        var depth = 0;
+        var start = 0;
+        for (var index = 0; index < value.Length; index++)
+        {
+            if (value[index] == '{') depth++;
+            else if (value[index] == '}') depth--;
+            else if (value[index] == ',' && depth == 0)
+            { result.Add(value[start..index].Trim()); start = index + 1; }
+            if (depth < 0) return new List<string>();
+        }
+        if (depth != 0) return new List<string>();
+        result.Add(value[start..].Trim());
+        return result;
+    }
+
+    private static bool IsBindingPath(string path) =>
+        !string.IsNullOrEmpty(path) && !path.Any(char.IsWhiteSpace) && !path.Contains('[') && !path.Contains(']') &&
+        path.Split('.').All(IsSimpleIdentifier);
+
+    private static bool IsSimpleIdentifier(string value) =>
+        value.Length > 0 && (char.IsLetter(value[0]) || value[0] == '_') &&
+        value.Skip(1).All(character => char.IsLetterOrDigit(character) || character == '_');
+
+    private static bool IsSimpleTypeName(string value) =>
+        value.Length > 0 && value.Split('.').All(IsSimpleIdentifier);
 
     private static WclTemplateBindingReference? ParseTemplateBindingReference(string value, WclSourceLocation source)
     {
