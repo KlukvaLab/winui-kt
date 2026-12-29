@@ -59,3 +59,8 @@ Every FrameworkElement owns a Resources dictionary. TryFindResource / FindResour
 `FrameworkElement.BindDynamicResource<T>` creates a disposable typed expression. It resolves through the element's current visual resource scope and effective `ActualTheme`, and refreshes when an observed dictionary changes, the effective theme changes, or the element/subtree is reparented. A missing resource at initial binding and a resource with the wrong type are errors. If a resource is later removed, the last successfully applied value is retained until a replacement appears. The last value is recorded only after the apply callback succeeds, so a failed callback can be retried on a later notification. Disposing the expression detaches all dictionary and theme subscriptions; recursive binding cleanup also disposes it.
 
 This remains a backend-neutral programmatic API. XAML `{DynamicResource ...}` parsing/materialization and application-level theme selection remain follow-up work.
+
+
+## Data binding paths
+
+The current one-way `{Binding ...}` subset supports dot-separated public property paths, for example `{Binding Customer.DisplayName}`. Each object along the path may implement `INotifyPropertyChanged`; WCL subscribes to the relevant segment, refreshes downstream subscriptions when an intermediate property changes, and safely produces a null target value when an intermediate object is null or a segment cannot be resolved. Replacing the `DataContext` rebuilds the entire path subscription chain. Indexers, collection views, converters, binding modes, `ElementName`, and `RelativeSource` are not part of this subset yet.
