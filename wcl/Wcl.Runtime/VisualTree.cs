@@ -200,6 +200,30 @@ public partial class FrameworkElement : UIElement
     /// <summary>Raised when a framework property changes and a backend should refresh its native element.</summary>
     public event EventHandler? StateChanged;
 
+    /// <summary>Gets the resources declared directly on this element.</summary>
+    public WclResourceDictionary Resources { get; } = new();
+
+    /// <summary>Searches this element's resources and then each visual ancestor's resources.</summary>
+    public bool TryFindResource(string key, out object? value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        for (UIElement? current = this; current is not null; current = current.Parent)
+        {
+            if (current is FrameworkElement frameworkElement &&
+                frameworkElement.Resources.TryGetValue(key, out value))
+                return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    /// <summary>Finds a resource in this element or its ancestors, or throws when it is missing.</summary>
+    public object FindResource(string key) =>
+        TryFindResource(key, out var value)
+            ? value!
+            : throw new KeyNotFoundException($"Resource '{key}' was not found in the element resource scope.");
+
     /// <summary>Notifies backend adapters that framework state changed.</summary>
     protected void NotifyStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
 

@@ -34,3 +34,10 @@ The runtime remains independent of Avalonia and the XAML IR. `Wcl.Avalonia` adap
 dotnet build Wcl.Runtime/Wcl.Runtime.csproj
 dotnet test Wcl.Tests/Wcl.Tests.csproj
 ```
+
+
+## Resource dictionaries and scoped lookup
+
+WclResourceDictionary stores non-null objects under ordinal string keys. Duplicate keys are rejected by Add; Set explicitly replaces a local value. AddMergedDictionary composes dictionaries without copying entries, rejects cycles, and notifies listeners when a merged dictionary changes. Lookup checks local entries first, then merged dictionaries in reverse declaration order, so later merged dictionaries take precedence.
+
+Every FrameworkElement owns a Resources dictionary. TryFindResource / FindResource search the element's local dictionary and then walk its visual ancestors. This is the initial runtime scope contract; application-level resources, theme dictionaries, resource expressions, and XAML StaticResource resolution are not implemented yet. Resource values are data supplied by trusted runtime code; XAML parsing still does not activate arbitrary CLR types.
