@@ -195,6 +195,10 @@ public sealed class WclAvaloniaBuilder
                         case "IsEnabled": runtimeBorder.IsEnabled = bool.Parse(value); break;
                         case "Opacity": runtimeBorder.Opacity = double.Parse(value, CultureInfo.InvariantCulture); break;
                         case "Visibility": runtimeBorder.Visibility = Enum.Parse<WclVisibility>(value, true); break;
+                        case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan":
+                            // Grid owns attached-property placement; the parent Grid applies it
+                            // after the child has been constructed.
+                            break;
                         default: throw new WclException($"The WCL Runtime Border does not support property '{property.Name}'.", property.Source);
                     }
                 }
