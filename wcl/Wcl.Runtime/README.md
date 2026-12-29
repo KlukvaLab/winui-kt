@@ -20,7 +20,7 @@
 - A template root receives an ordered group collection through `WclVisualStateManager.GetVisualStateGroups(root)`; group names are unique within that collection.
 - `WclVisualStateManager.GoToState(control, stateName)` searches the currently instantiated template root by state name and changes only the containing group. Different groups remain independently active.
 - Unknown states return `false` without changing current states. State changes do not rebuild template visuals or invoke `OnApplyTemplate`.
-- This milestone is a programmatic model only. XAML parsing/materialization of VisualStateGroups, Setter application, transitions, triggers, and storyboards are not implemented yet.
+- `WclVisualStateManager.Setter<TTarget, TValue>` creates a typed, allow-listed setter targeting a named template element and a registered dependency property. `GoToState` preflights target lookup, target type, and property validation before switching the group; the group's prior overlay is then cleared and the new state's setters are applied. Switching away reveals the latest local value. Different groups retain independent source tokens. Setter application is programmatic only; XAML parsing/materialization, transitions, triggers, and storyboards are not implemented yet.
 
 ## Explicitly deferred
 
