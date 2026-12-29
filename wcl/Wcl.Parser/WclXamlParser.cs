@@ -80,7 +80,11 @@ public static class WclXamlParser
     private static WclElement ParseElement(XElement element, bool isResource = false)
     {
         var location = GetLocation(element);
-        if (!string.Equals(
+        var isDoubleResource = isResource &&
+            string.Equals(element.Name.NamespaceName, XamlLanguageNamespace, StringComparison.Ordinal) &&
+            string.Equals(element.Name.LocalName, "Double", StringComparison.Ordinal);
+        if (!isDoubleResource &&
+            !string.Equals(
                 element.Name.NamespaceName,
                 PresentationNamespace,
                 StringComparison.Ordinal))
@@ -218,6 +222,7 @@ public static class WclXamlParser
                 "TextBlock" => "Text",
                 "Button" => "Content",
                 "Thickness" when isResource => "Value",
+                "Double" when isDoubleResource => "Value",
                 _ => null
             };
 

@@ -121,6 +121,27 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesXamlDoubleResourceAsTypedTextValue()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <x:Double x:Key="ControlWidth">240.5</x:Double>
+                </Window.Resources>
+                <Button Content="Run" />
+            </Window>
+            """;
+
+        var resource = Assert.Single(WclXamlParser.Parse(xaml).Root.PropertyElements).Items[0];
+
+        Assert.Equal("Double", resource.TypeName);
+        Assert.Equal(WclXamlParser.XamlLanguageNamespace, resource.NamespaceUri);
+        Assert.Equal("ControlWidth", resource.ResourceKey);
+        Assert.Equal("240.5", resource.FindProperty("Value")?.Value);
+    }
+
+    [Fact]
     public void PreservesThicknessResourceTextAsValueProperty()
     {
         const string xaml = """
