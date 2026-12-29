@@ -1,0 +1,262 @@
+using System.ComponentModel;
+using Wcl.Runtime;
+using Xunit;
+
+namespace Wcl.Tests;
+
+public sealed class WclBindingLifecycleTests
+{
+    [Fact]
+    public void DisposeDetachesEveryObservableSegmentAndStopsUpdates()
+    {
+        var nested = new ObservableValue("first");
+        var source = new ObservablePath(nested);
+        var target = new WclTextBlock { DataContext = source };
+        var applied = new List<string?>();
+        var binding = WclBindingExpression.Bind(target, "Nested.Value", value =>
+        {
+            var text = value?.ToString();
+            applied.Add(text);
+            target.Text = text ?? string.Empty;
+        });
+
+        Assert.Equal("first", target.Text);
+        Assert.Equal(1, source.ActiveSubscriptions);
+        Assert.Equal(1, nested.ActiveSubscriptions);
+
+        binding.Dispose();
+        binding.Dispose();
+
+        Assert.Equal(0, source.ActiveSubscriptions);
+        Assert.Equal(0, nested.ActiveSubscriptions);
+        nested.Value = "after-dispose";
+        source.Nested = new ObservableValue("replacement");
+        target.DataContext = new ObservablePath(new ObservableValue("new-context"));
+
+        Assert.Equal("first", target.Text);
+        Assert.Equal(new[] { "first" }, applied);
+    }
+
+    [Fact]
+    public void DisposeBindingsRecursivelyReleasesDescendantBindings()
+    {
+        var root = new TestPanel();
+        var child = new WclTextBlock();
+        var source = new ObservableValue("attached");
+        child.DataContext = source;
+        root.AddChild(child);
+        _ = WclBindingExpression.Bind(child, "Value", value => child.Text = value?.ToString() ?? string.Empty);
+
+        Assert.Equal("attached", child.Text);
+        Assert.Equal(1, source.ActiveSubscriptions);
+
+        root.DisposeBindings();
+        Assert.Equal(0, source.ActiveSubscriptions);
+
+        source.Value = "detached";
+        Assert.Equal("attached", child.Text);
+    }
+
+    [Fact]
+    public void DisposeDetachesElementNameAndVisualTreeResolutionSubscriptions()
+    {
+        var scope = new WclNameScope();
+        var source = new WclTextBlock { DataContext = new BindingData("first") };
+        scope.Register("Source", source);
+        var target = new WclTextBlock();
+        var binding = WclBindingExpression.BindElementName(target, scope, "Source", "DataContext.Title",
+            value => target.Text = value?.ToString() ?? string.Empty);
+
+        Assert.Equal("first", target.Text);
+        binding.Dispose();
+        source.DataContext = new BindingData("after-dispose");
+        scope.Unregister("Source", source);
+        scope.Register("Source", new WclTextBlock { DataContext = new BindingData("replacement") });
+        Assert.Equal("first", target.Text);
+
+        var firstGrid = new WclGrid { Opacity = 0.25 };
+        var secondGrid = new WclGrid { Opacity = 0.75 };
+        var subtree = new TestPanel();
+        var relativeTarget = new WclTextBlock();
+        subtree.AddChild(relativeTarget);
+        firstGrid.AddChild(subtree);
+        var relative = WclBindingExpression.BindRelativeSource(relativeTarget, "Grid", 1, "Opacity",
+            value => relativeTarget.Text = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
+
+        Assert.Equal("0.25", relativeTarget.Text);
+        relative.Dispose();
+        firstGrid.RemoveChild(subtree);
+        secondGrid.AddChild(subtree);
+        secondGrid.Opacity = 0.9;
+        Assert.Equal("0.25", relativeTarget.Text);
+    }
+
+    [Fact]
+    public void ReplacingDataTemplateContentDisposesBindingsFromPreviousVisual()
+    {
+        var template = new WclDataTemplate(item =>
+        {
+            var text = new WclTextBlock { DataContext = item };
+            _ = WclBindingExpression.Bind(text, "Value", value => text.Text = value?.ToString() ?? string.Empty);
+            return text;
+        });
+        var presenter = new WclContentPresenter { ContentTemplate = template };
+        var first = new ObservableValue("first item");
+        var second = new ObservableValue("second item");
+
+        presenter.Content = first;
+        var firstVisual = Assert.IsType<WclTextBlock>(presenter.PresentedContent);
+        Assert.Equal("first item", firstVisual.Text);
+        Assert.Equal(1, first.ActiveSubscriptions);
+
+        presenter.Content = second;
+        var secondVisual = Assert.IsType<WclTextBlock>(presenter.PresentedContent);
+        Assert.Equal("second item", secondVisual.Text);
+        Assert.Equal(0, first.ActiveSubscriptions);
+        Assert.Equal(1, second.ActiveSubscriptions);
+
+        first.Value = "detached update";
+        Assert.Equal("first item", firstVisual.Text);
+        Assert.Equal("second item", secondVisual.Text);
+    }
+
+    [Fact]
+    public void OneTimeBindingDoesNotSubscribeToObservableSource()
+    {
+        var source = new ObservableValue("snapshot");
+        var target = new WclTextBlock { DataContext = source };
+        var binding = WclBindingExpression.Bind(target, "Value",
+            value => target.Text = value?.ToString() ?? string.Empty, oneTime: true);
+
+        Assert.Equal("snapshot", target.Text);
+        Assert.Equal(0, source.ActiveSubscriptions);
+        source.Value = "later";
+        Assert.Equal("snapshot", target.Text);
+
+        binding.Dispose();
+    }
+
+    [Fact]
+    public void FailedTwoWayInitializationCleansUpTargetAndSourceSubscriptions()
+    {
+        var source = new ThrowingGetterModel();
+        var target = new WclTextBox { DataContext = source };
+
+        Assert.Throws<System.Reflection.TargetInvocationException>(() =>
+            WclBindingExpression.Bind(target, "Value", value => target.Text = value?.ToString() ?? string.Empty, twoWay: true));
+
+        Assert.Equal(0, source.ActiveSubscriptions);
+        var exception = Record.Exception(() => target.UpdateTextFromPlatform("must-not-write"));
+        Assert.Null(exception);
+        Assert.Equal("initial", source.StoredValue);
+    }
+
+    [Fact]
+    public void FailedInitialApplyCleansUpSourceSubscription()
+    {
+        var source = new ObservableValue("initial");
+        var target = new WclTextBlock { DataContext = source };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            WclBindingExpression.Bind(target, "Value", _ => throw new InvalidOperationException("target apply failed")));
+
+        Assert.Equal(0, source.ActiveSubscriptions);
+        source.Value = "after-failure";
+    }
+
+    private sealed class ObservableValue(string value) : INotifyPropertyChanged
+    {
+        private string _value = value;
+        private PropertyChangedEventHandler? _propertyChanged;
+
+        public int ActiveSubscriptions { get; private set; }
+
+        public string Value
+        {
+            get => _value;
+            set
+            {
+                if (_value == value) return;
+                _value = value;
+                _propertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add
+            {
+                _propertyChanged += value;
+                ActiveSubscriptions++;
+            }
+            remove
+            {
+                _propertyChanged -= value;
+                ActiveSubscriptions--;
+            }
+        }
+    }
+
+    private sealed class ObservablePath(ObservableValue nested) : INotifyPropertyChanged
+    {
+        private ObservableValue _nested = nested;
+        private PropertyChangedEventHandler? _propertyChanged;
+
+        public int ActiveSubscriptions { get; private set; }
+
+        public ObservableValue Nested
+        {
+            get => _nested;
+            set
+            {
+                if (ReferenceEquals(_nested, value)) return;
+                _nested = value;
+                _propertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Nested)));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add
+            {
+                _propertyChanged += value;
+                ActiveSubscriptions++;
+            }
+            remove
+            {
+                _propertyChanged -= value;
+                ActiveSubscriptions--;
+            }
+        }
+    }
+
+    private sealed class ThrowingGetterModel : INotifyPropertyChanged
+    {
+        private PropertyChangedEventHandler? _propertyChanged;
+        public int ActiveSubscriptions { get; private set; }
+        public string StoredValue { get; private set; } = "initial";
+        public string Value
+        {
+            get => throw new InvalidOperationException("getter failed");
+            set => StoredValue = value;
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add
+            {
+                _propertyChanged += value;
+                ActiveSubscriptions++;
+            }
+            remove
+            {
+                _propertyChanged -= value;
+                ActiveSubscriptions--;
+            }
+        }
+    }
+
+    private sealed record BindingData(string Title);
+
+    private sealed class TestPanel : WclPanel { }
+}

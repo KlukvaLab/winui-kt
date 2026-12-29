@@ -103,7 +103,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add inherited runtime DataContext with local override/clear behavior and change notifications.
 - [x] Parse a data-only single-property Binding path and resolve it for TextBlock.Text / TextBox.Text in the Avalonia runtime builder.
 - [x] Add `Binding Mode=OneTime` as a deferred snapshot after initial tree/namescope/DataContext assembly, without source, DataContext, namescope or visual-tree subscriptions; preserve FallbackValue and TargetNullValue. It is materialized across the currently supported runtime binding targets.
-- [ ] Extend Binding validation, disposal/error lifecycle coverage, and TwoWay targets beyond TextBox.Text. Explicit/default OneWay, scalar FallbackValue/TargetNullValue, and constrained TwoWay TextBox.Text are already represented and materialized. OneWay targets include common FrameworkElement properties (Width, Height, Margin, alignments, IsEnabled, Opacity, Visibility), including panel and Border paths with native alignment synchronization.
+- [x] Add binding disposal/error lifecycle guarantees: Dispose is idempotent, recursive subtree cleanup detaches every observable path segment, generated content replacement cleans its old subtree, Window close cleans the runtime root, and failed initial path/apply operations roll back any subscriptions. OneTime adds no source subscriptions.
+- [ ] Extend Binding validation and TwoWay targets beyond TextBox.Text. Explicit/default OneWay, scalar FallbackValue/TargetNullValue, and constrained TwoWay TextBox.Text are already represented and materialized. OneWay targets include common FrameworkElement properties (Width, Height, Margin, alignments, IsEnabled, Opacity, Visibility), including panel and Border paths with native alignment synchronization.
 - [x] Add one-way `ElementName` bindings through active namescopes and `RelativeSource FindAncestor` with `AncestorType` / `AncestorLevel`; re-resolve on name registration and visual-tree reparenting. The current Avalonia builder materializes these sources for `TextBlock.Text`, `TextBox.Text`, and `Content` on Button, Border, and ContentPresenter.
 - [ ] Research `x:Bind` separately; it requires compile-time code generation and is not part of the initial runtime subset.
 - [ ] Define a versioned Designer ↔ WCL request/response contract and preview update lifecycle before IPC work.
@@ -133,7 +134,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 1. Finish responsive layout hardening: Grid Auto/Pixel/Star edge cases now cover zero/infinite constraints, spacing-adjusted Star allocation, spans, empty axes, collapsed children and Min/Max behavior. Continue with narrow-window clipping/overflow and the `ResponsiveLayout.xaml` manual regression case.
 2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
 3. Validate Tab / Shift+Tab and assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping now exists; full WinUI focus and accessibility parity remains open.
-4. Extend Binding validation and disposal/error lifecycle coverage; OneTime snapshot mode is now implemented. TwoWay target expansion remains deferred.
+4. Extend Binding validation and TwoWay targets beyond TextBox.Text. OneTime snapshot mode and subscription/disposal/error cleanup now have regression coverage.
 
 ## Verification commands
 

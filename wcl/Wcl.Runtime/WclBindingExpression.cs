@@ -40,22 +40,34 @@ public sealed class WclBindingExpression : IDisposable
         _oneTime = oneTime;
         if (twoWay && oneTime)
             throw new ArgumentException("OneTime and TwoWay binding modes are mutually exclusive.");
-        if (twoWay)
-        {
-            if (target is not WclTextBox textBox) throw new ArgumentException("TwoWay binding currently requires a TextBox target.", nameof(target));
-            textBox.TextEdited += OnTargetTextEdited;
-        }
         if (ReferenceEquals(sourceResolver, null)) throw new ArgumentNullException(nameof(sourceResolver));
-        if (!_oneTime)
+        if (twoWay && target is not WclTextBox)
+            throw new ArgumentException("TwoWay binding currently requires a TextBox target.", nameof(target));
+
+        try
         {
-            if (nameScope is not null) nameScope.Changed += OnSourceScopeChanged;
-            if (trackVisualTree) target.VisualTreeChanged += OnVisualTreeChanged;
-            if (nameScope is null && !trackVisualTree) target.DataContextChanged += OnDataContextChanged;
-            RefreshPath();
+            if (!_oneTime)
+            {
+                if (nameScope is not null) nameScope.Changed += OnSourceScopeChanged;
+                if (trackVisualTree) target.VisualTreeChanged += OnVisualTreeChanged;
+                if (nameScope is null && !trackVisualTree) target.DataContextChanged += OnDataContextChanged;
+                RefreshPath();
+            }
+            else
+            {
+                ApplyOneTimeSnapshot();
+            }
+
+            if (_twoWay && target is WclTextBox textBox)
+                textBox.TextEdited += OnTargetTextEdited;
         }
-        else
+        catch
         {
-            ApplyOneTimeSnapshot();
+            // Construction can fail while reading a source property or applying the
+            // initial value. Do not leave external subscriptions on an expression
+            // that will never be registered with its target.
+            Dispose();
+            throw;
         }
     }
 

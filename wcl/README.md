@@ -164,3 +164,6 @@ The initial input metadata subset accepts literal `Focusable` and `TabIndex` on 
 
 
 Grid's weighted Star tracks account for `RowSpacing` and `ColumnSpacing` during both Measure and Arrange; child measure constraints now match the corresponding final cell sizes. Regression cases cover zero and infinite available sizes, Pixel/Auto/Star mixtures, zero-weight and min/max-bounded Star tracks, empty axes, row and column spans, collapsed children, narrow host sizes and repeated resizes. Per-element clipping and exact WinUI span/min-max prioritization are still outside the current compatibility claim.
+
+
+Binding lifecycle is explicitly disposable: `DisposeBindings()` walks a FrameworkElement subtree, generated DataTemplate visuals are cleaned up when replaced, and `BuildRuntimeWindow` disposes the runtime root when the native Window closes. A failed initial path read or target apply rolls back any subscriptions established while constructing the binding; TwoWay TextBox edit subscriptions are added only after the initial source value succeeds.
