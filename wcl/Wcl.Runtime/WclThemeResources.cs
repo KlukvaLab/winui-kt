@@ -7,7 +7,7 @@ public partial class FrameworkElement
     private WclThemeVariant? _requestedThemeVariant;
     private WclThemeVariant _lastEffectiveThemeVariant = WclThemeVariant.Light;
     private FrameworkElement? _themeParent;
-    private readonly List<WclDynamicResourceExpression> _dynamicResourceExpressions = new();
+    private readonly List<IDynamicResourceExpression> _dynamicResourceExpressions = new();
 
     public event EventHandler? EffectiveThemeChanged;
 
@@ -42,7 +42,19 @@ public partial class FrameworkElement
         _themeParent = Parent as FrameworkElement;
         if (_themeParent is not null) _themeParent.EffectiveThemeChanged += OnThemeParentChanged;
         NotifyEffectiveThemeChanged(oldTheme);
-        foreach (var expression in _dynamicResourceExpressions.ToArray()) expression.RefreshScope();
+        RefreshDynamicResourceScopesRecursively(this);
+    }
+
+    private void RefreshDynamicResourceScopesRecursively(UIElement element)
+    {
+        if (element is FrameworkElement frameworkElement)
+        {
+            foreach (var expression in frameworkElement._dynamicResourceExpressions.ToArray())
+                expression.RefreshScope();
+        }
+
+        foreach (var child in element.VisualChildren)
+            RefreshDynamicResourceScopesRecursively(child);
     }
 
     private void OnThemeParentChanged(object? sender, EventArgs args) => NotifyEffectiveThemeChanged(_lastEffectiveThemeVariant);
@@ -56,7 +68,13 @@ public partial class FrameworkElement
         foreach (var expression in _dynamicResourceExpressions.ToArray()) expression.Refresh(false);
     }
 
-    private sealed class WclDynamicResourceExpression<T> : IDisposable
+    private interface IDynamicResourceExpression : IDisposable
+    {
+        void RefreshScope();
+        void Refresh(bool requireValue);
+    }
+
+    private sealed class WclDynamicResourceExpression<T> : IDynamicResourceExpression
     {
         private readonly FrameworkElement _owner;
         private readonly string _key;
@@ -92,7 +110,9 @@ public partial class FrameworkElement
             }
             if (raw is not T typed) throw new InvalidOperationException($"Dynamic resource {_key} has type {raw.GetType().Name}; expected {typeof(T).Name}.");
             if (_hasValue && EqualityComparer<T>.Default.Equals(_lastValue!, typed)) return;
-            _lastValue = typed; _hasValue = true; _apply(typed);
+            _apply(typed);
+            _lastValue = typed;
+            _hasValue = true;
         }
 
         private void OnThemeChanged(object? sender, EventArgs args) => Refresh(false);

@@ -159,4 +159,63 @@ public sealed class ThemeResourceTests
         var observed = new List<string>(); using var binding = child.BindDynamicResource<string>("Accent", observed.Add);
         Assert.Equal("first", observed[^1]); firstRoot.RemoveChild(child); secondRoot.AddChild(child); Assert.Equal("second", observed[^1]);
     }
+    [Fact]
+    public void ThemeDictionariesExposeOnlyAReadOnlyView()
+    {
+        var resources = new WclResourceDictionary();
+        var dictionary = new WclResourceDictionary();
+
+        Assert.IsNotType<Dictionary<WclThemeVariant, WclResourceDictionary>>(resources.ThemeDictionaries);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<WclThemeVariant, WclResourceDictionary>)resources.ThemeDictionaries)
+                .Add(WclThemeVariant.Dark, dictionary));
+        Assert.False(resources.TryGetValue("Missing", WclThemeVariant.Dark, out _));
+    }
+
+    [Fact]
+    public void DynamicResourceDescendantsRefreshWhenAnAncestorSubtreeIsReparented()
+    {
+        var firstRoot = new WclStackPanel();
+        var secondRoot = new WclStackPanel();
+        var subtree = new WclStackPanel();
+        var child = new WclTextBlock();
+        firstRoot.Resources.Add("Accent", "first");
+        secondRoot.Resources.Add("Accent", "second");
+        subtree.AddChild(child);
+        firstRoot.AddChild(subtree);
+
+        var observed = new List<string>();
+        using var binding = child.BindDynamicResource<string>("Accent", observed.Add);
+        Assert.Equal("first", observed[^1]);
+
+        firstRoot.RemoveChild(subtree);
+        secondRoot.AddChild(subtree);
+
+        Assert.Equal("second", observed[^1]);
+        Assert.Equal(new[] { "first", "second" }, observed);
+    }
+
+    [Fact]
+    public void DynamicResourceRetriesSameResolvedValueAfterApplyCallbackThrows()
+    {
+        var root = new WclStackPanel();
+        var resources = root.Resources;
+        resources.Add("Accent", "initial");
+        var attempts = 0;
+        var observed = new List<string>();
+        using var binding = root.BindDynamicResource<string>("Accent", value =>
+        {
+            attempts++;
+            if (value == "next" && attempts == 2)
+                throw new InvalidOperationException("Synthetic apply failure.");
+            observed.Add(value);
+        });
+
+        Assert.Throws<InvalidOperationException>(() => resources.Set("Accent", new string("next".ToCharArray())));
+        resources.Set("Accent", new string("next".ToCharArray()));
+
+        Assert.Equal(3, attempts);
+        Assert.Equal(new[] { "initial", "next" }, observed);
+    }
+
 }
