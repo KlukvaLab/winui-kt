@@ -14,9 +14,9 @@ The following behaviors are part of the compatibility target:
 2. A group name is metadata for the group. `GoToState` is requested with a **state name**, not a group name.
 3. Group names and named VisualState names must each be unique across one ControlTemplate, not merely within an individual group.
 4. A group should normally have one state representing its neutral/default appearance.
-4. `VisualState` can contain `Setter` values, a `Storyboard`, and `StateTriggers`. Setters express discrete property values; storyboards express time-based behavior.
-5. A `VisualTransition` can constrain a transition by `From` and/or `To`. `GeneratedDuration` is not a generic interpolation rule for two Setter-only values; generated animation applies to supported animated property values in a Storyboard transition. Without an applicable transition, a Setter-only state change is instantaneous.
-6. `CurrentStateChanging` and `CurrentStateChanged` belong to a group. A state change does not reapply the control template; `OnApplyTemplate` and visual-state changes are separate lifecycle operations.
+5. `VisualState` can contain `Setter` values, a `Storyboard`, and `StateTriggers`. Setters express discrete property values; storyboards express time-based behavior.
+6. A `VisualTransition` can constrain a transition by `From` and/or `To`. `GeneratedDuration` is not a generic interpolation rule for two Setter-only values; generated animation applies to supported animated property values in a Storyboard transition. Without an applicable transition, a Setter-only state change is instantaneous.
+7. `CurrentStateChanging` and `CurrentStateChanged` belong to a group. A state change does not reapply the control template; `OnApplyTemplate` and visual-state changes are separate lifecycle operations.
 
 When a VisualState contains a Setter, its `Target` identifies both a named element and a property. The `Setter.Property` form is for styles, not for the VisualState target path. A Setter must provide both its target and value.
 

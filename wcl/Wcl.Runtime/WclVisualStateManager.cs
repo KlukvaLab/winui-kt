@@ -171,8 +171,6 @@ public sealed class WclVisualStateGroup
             throw new InvalidOperationException("The control has no instantiated template root.");
 
         var transition = new WclVisualStateChangedEventArgs(CurrentState, state);
-        CurrentStateChanging?.Invoke(this, transition);
-
         var resolved = new List<(UIElement Target, WclVisualStateSetter Setter)>();
         foreach (var setter in state.Setters)
         {
@@ -181,6 +179,9 @@ public sealed class WclVisualStateGroup
             setter.Validate(target);
             resolved.Add((target, setter));
         }
+
+        // Validate the entire target state before notifying listeners or mutating either value layer.
+        CurrentStateChanging?.Invoke(this, transition);
 
         // All target names and target types are checked before the old state is removed.
         if (CurrentState is not null && _applied.TryGetValue(CurrentState, out var previous))
