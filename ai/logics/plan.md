@@ -55,7 +55,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 ### Phase 4 — Resources, styles, and templates
 
 - [x] Preserve element-level resource dictionary entries and `x:Key` in the parser IR.
-- [ ] Add runtime resource dictionaries, merged dictionaries, and scoped lookup.
+- [x] Add backend-neutral runtime resource dictionaries, merged dictionaries, and visual-ancestor scoped lookup.
 - [ ] Resolve `StaticResource` references in supported properties, then add theme-aware lookup.
 - [ ] Add styles/setters and explicit target-type validation.
 - [ ] Add control/data template subset and visual states.
@@ -102,9 +102,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add backend-neutral resource dictionary and scoped lookup semantics in `Wcl.Runtime`.
-2. Resolve a safe `StaticResource` subset through the Avalonia adapter, with source-aware failures.
-3. Add XAML `DataTemplate` parsing and runtime materialization after resources and lookup are stable.
+1. Resolve a safe `StaticResource` subset through the Avalonia adapter, with source-aware failures.
+2. Add XAML `DataTemplate` parsing and runtime materialization after resources and lookup are stable.
+3. Expand runtime resource scopes to application/theme dictionaries once the basic lookup path is exercised by XAML.
 
 ## Verification commands
 
