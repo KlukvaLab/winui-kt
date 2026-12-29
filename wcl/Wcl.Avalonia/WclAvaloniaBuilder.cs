@@ -256,6 +256,11 @@ public sealed class WclAvaloniaBuilder
                     continue;
                 if (TryApplyRuntimeTemplateBinding(runtimeBorder, element, property))
                     continue;
+                if (property.BindingReference is not null && property.Name != "Content")
+                {
+                    ApplyRuntimeFrameworkBinding(runtimeBorder, element, property);
+                    continue;
+                }
                 if (property.Name == "Content" && property.BindingReference is { } binding)
                 {
                     if (binding.Mode == WclBindingMode.TwoWay)
@@ -787,6 +792,35 @@ public sealed class WclAvaloniaBuilder
         }
     }
 
+    private void ApplyRuntimeFrameworkBinding(FrameworkElement runtimeElement, WclElement element, WclProperty property)
+    {
+        var binding = property.BindingReference ?? throw new InvalidOperationException("Binding reference is missing.");
+        if (binding.Mode == WclBindingMode.TwoWay)
+            throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
+        Action<object?> apply = property.Name switch
+        {
+            "Width" => x => runtimeElement.Width = BindingSize(x, property),
+            "Height" => x => runtimeElement.Height = BindingSize(x, property),
+            "Margin" => x => runtimeElement.Margin = BindingThickness(x, property),
+            "HorizontalAlignment" => x => runtimeElement.HorizontalAlignment = BindingEnum<WclHorizontalAlignment>(x, property),
+            "VerticalAlignment" => x => runtimeElement.VerticalAlignment = BindingEnum<WclVerticalAlignment>(x, property),
+            "IsEnabled" => x => runtimeElement.IsEnabled = BindingBoolean(x, property),
+            "Opacity" => x => runtimeElement.Opacity = BindingDouble(x, property),
+            "Visibility" => x => runtimeElement.Visibility = BindingEnum<WclVisibility>(x, property),
+            _ => throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source)
+        };
+        if (binding.ElementName is { } elementName)
+        {
+            if (!bindingNameScopes.TryPeek(out var scope))
+                throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
+            _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+        }
+        else if (binding.AncestorType is { } ancestorType)
+            _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+        else
+            _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+    }
+
     private void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
     {
         foreach (var property in element.Properties)
@@ -797,6 +831,11 @@ public sealed class WclAvaloniaBuilder
                 continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
                 continue;
+            if (property.BindingReference is not null)
+            {
+                ApplyRuntimeFrameworkBinding(runtimeElement, element, property);
+                continue;
+            }
             try
             {
                 switch (property.Name)
@@ -819,6 +858,49 @@ public sealed class WclAvaloniaBuilder
         }
     }
 
+    private static double BindingSize(object? value, WclProperty property)
+    {
+        if (value is null) return double.NaN;
+        if (value is double number && (double.IsNaN(number) || double.IsFinite(number))) return number;
+        var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+        try { return ParseSize(text); }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        { return double.NaN; }
+    }
+
+    private static WclThickness BindingThickness(object? value, WclProperty property)
+    {
+        if (value is WclThickness thickness) return thickness;
+        var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? "0";
+        try { return ParseRuntimeThickness(text, property.Source); }
+        catch (WclException) { return default; }
+    }
+
+    private static double BindingDouble(object? value, WclProperty property)
+    {
+        try
+        {
+            var number = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+            if (double.IsFinite(number)) return number;
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidCastException or OverflowException) { }
+        return 1d;
+    }
+
+    private static bool BindingBoolean(object? value, WclProperty property)
+    {
+        if (value is bool boolean) return boolean;
+        if (bool.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var parsed)) return parsed;
+        return false;
+    }
+
+    private static TEnum BindingEnum<TEnum>(object? value, WclProperty property) where TEnum : struct, Enum
+    {
+        if (value is TEnum typed) return typed;
+        if (Enum.TryParse<TEnum>(Convert.ToString(value, CultureInfo.InvariantCulture), true, out var parsed) && Enum.IsDefined(parsed)) return parsed;
+        return default;
+    }
+
     private void ApplyRuntimeLeafProperties(FrameworkElement runtimeElement, WclElement element)
     {
         foreach (var property in element.Properties)
@@ -836,6 +918,14 @@ public sealed class WclAvaloniaBuilder
                     "Text" when runtimeElement is WclTextBlock textBlock => x => textBlock.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox => x => textBox.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Content" when runtimeElement is WclContentPresenter contentPresenter => x => contentPresenter.Content = x,
+                    "Width" => x => runtimeElement.Width = BindingSize(x, property),
+                    "Height" => x => runtimeElement.Height = BindingSize(x, property),
+                    "Margin" => x => runtimeElement.Margin = BindingThickness(x, property),
+                    "HorizontalAlignment" => x => runtimeElement.HorizontalAlignment = BindingEnum<WclHorizontalAlignment>(x, property),
+                    "VerticalAlignment" => x => runtimeElement.VerticalAlignment = BindingEnum<WclVerticalAlignment>(x, property),
+                    "IsEnabled" => x => runtimeElement.IsEnabled = BindingBoolean(x, property),
+                    "Opacity" => x => runtimeElement.Opacity = BindingDouble(x, property),
+                    "Visibility" => x => runtimeElement.Visibility = BindingEnum<WclVisibility>(x, property),
                     _ => null
                 };
                 if (apply is null)
@@ -1110,8 +1200,8 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
-            if (property.DynamicResourceReference is not null)
-                continue; // Runtime FrameworkElement binding was queued by the WCL property pass.
+            if (property.DynamicResourceReference is not null || property.BindingReference is not null)
+                continue; // Runtime FrameworkElement values were materialized by the WCL property pass.
 
             try
             {

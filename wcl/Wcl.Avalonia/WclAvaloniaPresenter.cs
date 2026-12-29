@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Wcl.Runtime;
 
 namespace Wcl.Avalonia;
@@ -349,6 +350,20 @@ internal static class WclAvaloniaControlSync
         target.Width = source.Width;
         target.Height = source.Height;
         target.Margin = new Thickness(source.Margin.Left, source.Margin.Top, source.Margin.Right, source.Margin.Bottom);
+        target.HorizontalAlignment = source.HorizontalAlignment switch
+        {
+            WclHorizontalAlignment.Left => HorizontalAlignment.Left,
+            WclHorizontalAlignment.Center => HorizontalAlignment.Center,
+            WclHorizontalAlignment.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Stretch
+        };
+        target.VerticalAlignment = source.VerticalAlignment switch
+        {
+            WclVerticalAlignment.Top => VerticalAlignment.Top,
+            WclVerticalAlignment.Center => VerticalAlignment.Center,
+            WclVerticalAlignment.Bottom => VerticalAlignment.Bottom,
+            _ => VerticalAlignment.Stretch
+        };
     }
 
     private sealed record NativeControlHolder(Control Control);
