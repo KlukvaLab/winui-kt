@@ -8,7 +8,6 @@ public sealed class VisualStateManagerTests
     private sealed class TestControl : WclControl
     {
         public int ApplyCount { get; private set; }
-
         protected override void OnApplyTemplate() => ApplyCount++;
     }
 
@@ -27,8 +26,7 @@ public sealed class VisualStateManagerTests
 
         Assert.True(WclVisualStateManager.GoToState(control, "PointerOver"));
         Assert.Same(pointerOver, common.CurrentState);
-        Assert.Null(WclVisualStateManager.GetVisualStateGroups(root).Groups[0].States[0] == normal
-            ? null : common.CurrentState is null ? null : null);
+        Assert.Same(normal, common.States[0]);
         Assert.Equal(1, control.ApplyCount);
     }
 
