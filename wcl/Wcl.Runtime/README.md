@@ -52,3 +52,12 @@ dotnet test Wcl.Tests/Wcl.Tests.csproj
 WclResourceDictionary stores non-null objects under ordinal string keys. Duplicate keys are rejected by Add; Set explicitly replaces a local value. AddMergedDictionary composes dictionaries without copying entries, rejects cycles, and notifies listeners when a merged dictionary changes. Lookup checks local entries first, then merged dictionaries in reverse declaration order, so later merged dictionaries take precedence.
 
 Every FrameworkElement owns a Resources dictionary. TryFindResource / FindResource search the element's local dictionary and then walk its visual ancestors. This is the initial runtime scope contract; application-level resources and theme dictionaries are not implemented yet. The Avalonia runtime builder materializes only keyed SolidColorBrush, Thickness and finite non-negative Double resources into backend-neutral WclSolidColorBrush / WclThickness values or finite non-negative System.Double values. StaticResource is resolved for Background, Foreground, Padding, Margin, Width, Height and Opacity through the current element and parent scopes. Resource expressions remain static at build time: later dictionary mutations do not reapply already-resolved properties. XAML parsing and resource materialization never activate arbitrary CLR types.
+
+
+## Theme-aware and dynamic resources
+
+`WclResourceDictionary` supports programmatic `Default`, `Light`, `Dark`, and `HighContrast` theme dictionaries through `SetThemeDictionary`. Lookup checks local entries, the selected theme dictionary, its Default fallback, then merged dictionaries (last merged first). Changes in theme dictionaries propagate through the owner dictionary's `Changed` event.
+
+`FrameworkElement.RequestedThemeVariant` optionally overrides the inherited theme; otherwise the nearest visual ancestor supplies it, with Light as the root default. `BindDynamicResource<T>` provides a disposable, typed runtime expression that refreshes when a resource dictionary changes, the element is reparented, or its effective theme changes. A missing resource at initial binding and a resource with the wrong type are errors. If a resource is later removed, the last applied value is retained until a replacement appears.
+
+This is a backend-neutral programmatic API. XAML `{DynamicResource ...}` parsing/materialization, application-level theme selection, and full WinUI `RequestedTheme` semantics remain follow-up work.

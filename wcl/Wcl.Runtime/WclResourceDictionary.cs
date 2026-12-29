@@ -5,6 +5,7 @@ public sealed class WclResourceDictionary
 {
     private readonly Dictionary<string, object> _entries = new(StringComparer.Ordinal);
     private readonly List<WclResourceDictionary> _merged = new();
+    private readonly Dictionary<WclThemeVariant, WclResourceDictionary> _themeDictionaries = new();
 
     /// <summary>Raised after an entry or merged-dictionary collection changes.</summary>
     public event EventHandler? Changed;
@@ -14,6 +15,9 @@ public sealed class WclResourceDictionary
 
     /// <summary>Gets merged dictionaries in declaration order.</summary>
     public IReadOnlyList<WclResourceDictionary> MergedDictionaries => _merged.AsReadOnly();
+
+    /// <summary>Gets theme dictionaries keyed by theme variant.</summary>
+    public IReadOnlyDictionary<WclThemeVariant, WclResourceDictionary> ThemeDictionaries => _themeDictionaries;
 
     /// <summary>Adds a new local resource. Duplicate keys are rejected.</summary>
     public void Add(string key, object value)
@@ -43,24 +47,48 @@ public sealed class WclResourceDictionary
         return true;
     }
 
-    /// <summary>Looks up a key locally, then in merged dictionaries from last to first.</summary>
-    public bool TryGetValue(string key, out object? value)
+    /// <summary>Looks up a key using the Default theme.</summary>
+    public bool TryGetValue(string key, out object? value) => TryGetValue(key, WclThemeVariant.Default, out value);
+
+    /// <summary>Looks up local, selected-theme, Default-theme, then merged resources.</summary>
+    public bool TryGetValue(string key, WclThemeVariant theme, out object? value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        if (_entries.TryGetValue(key, out var local))
-        {
-            value = local;
-            return true;
-        }
-
+        if (_entries.TryGetValue(key, out var local)) { value = local; return true; }
+        if (theme != WclThemeVariant.Default && _themeDictionaries.TryGetValue(theme, out var themed) && themed.TryGetValue(key, theme, out value)) return true;
+        if (_themeDictionaries.TryGetValue(WclThemeVariant.Default, out var fallback) && fallback.TryGetValue(key, WclThemeVariant.Default, out value)) return true;
         for (var index = _merged.Count - 1; index >= 0; index--)
-        {
-            if (_merged[index].TryGetValue(key, out value))
-                return true;
-        }
-
+            if (_merged[index].TryGetValue(key, theme, out value)) return true;
         value = null;
         return false;
+    }
+
+    /// <summary>Adds or replaces the dictionary for a theme variant.</summary>
+    public void SetThemeDictionary(WclThemeVariant theme, WclResourceDictionary dictionary)
+    {
+        if (!Enum.IsDefined(theme)) throw new ArgumentOutOfRangeException(nameof(theme));
+        ArgumentNullException.ThrowIfNull(dictionary);
+        if (ReferenceEquals(dictionary, this) || dictionary.ContainsDictionary(this, new HashSet<WclResourceDictionary>(ReferenceEqualityComparer.Instance)))
+            throw new InvalidOperationException("Adding this theme dictionary would create a resource lookup cycle.");
+        if (_themeDictionaries.TryGetValue(theme, out var previous))
+        {
+            if (ReferenceEquals(previous, dictionary)) return;
+            previous.Changed -= OnMergedDictionaryChanged;
+        }
+        else if (_merged.Any(candidate => ReferenceEquals(candidate, dictionary)) || _themeDictionaries.Values.Any(candidate => ReferenceEquals(candidate, dictionary)))
+            throw new InvalidOperationException("A resource dictionary instance cannot be attached more than once.");
+        _themeDictionaries[theme] = dictionary;
+        dictionary.Changed += OnMergedDictionaryChanged;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Removes the dictionary associated with a theme variant.</summary>
+    public bool RemoveThemeDictionary(WclThemeVariant theme)
+    {
+        if (!_themeDictionaries.Remove(theme, out var dictionary)) return false;
+        dictionary.Changed -= OnMergedDictionaryChanged;
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     /// <summary>Looks up a resource or throws when the key is not present.</summary>
@@ -73,8 +101,8 @@ public sealed class WclResourceDictionary
     public void AddMergedDictionary(WclResourceDictionary dictionary)
     {
         ArgumentNullException.ThrowIfNull(dictionary);
-        if (_merged.Any(candidate => ReferenceEquals(candidate, dictionary)))
-            throw new InvalidOperationException("The same resource dictionary cannot be merged more than once.");
+        if (_merged.Any(candidate => ReferenceEquals(candidate, dictionary)) || _themeDictionaries.Values.Any(candidate => ReferenceEquals(candidate, dictionary)))
+            throw new InvalidOperationException("The same resource dictionary cannot be attached more than once.");
         if (ReferenceEquals(dictionary, this) ||
             dictionary.ContainsDictionary(this, new HashSet<WclResourceDictionary>(ReferenceEqualityComparer.Instance)))
             throw new InvalidOperationException("Merging this dictionary would create a resource lookup cycle.");
@@ -101,9 +129,9 @@ public sealed class WclResourceDictionary
     {
         if (!visited.Add(this))
             return false;
-        if (_merged.Any(candidate => ReferenceEquals(candidate, target)))
+        if (_merged.Any(candidate => ReferenceEquals(candidate, target)) || _themeDictionaries.Values.Any(candidate => ReferenceEquals(candidate, target)))
             return true;
-        return _merged.Any(candidate => candidate.ContainsDictionary(target, visited));
+        return _merged.Concat(_themeDictionaries.Values).Any(candidate => candidate.ContainsDictionary(target, visited));
     }
 
     private static void ValidateKeyAndValue(string key, object value)

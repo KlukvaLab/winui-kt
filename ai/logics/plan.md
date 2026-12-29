@@ -58,7 +58,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Resolve a safe `StaticResource` subset for `Background` / `Foreground` in the Avalonia runtime builder, including local and parent scopes.
 - [x] Add `Thickness` resource materialization and resolve `Padding` / `Margin` references.
 - [x] Add finite non-negative `x:Double` resource materialization and resolve `Width`, `Height` and `Opacity` references.
-- [ ] Add theme-aware lookup and dynamic resource updates.
+- [x] Add backend-neutral theme dictionaries (Default/Light/Dark/HighContrast), inherited requested theme, and disposable typed dynamic-resource expressions; XAML DynamicResource materialization remains deferred.
 - [ ] Add styles/setters and explicit target-type validation.
 - [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
 - [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
