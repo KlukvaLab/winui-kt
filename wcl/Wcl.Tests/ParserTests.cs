@@ -121,6 +121,54 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesStaticResourceAsTypedDataOnlyReference()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Text="{StaticResource AccentBrush}" />
+            </Window>
+            """;
+
+        var property = Assert.Single(WclXamlParser.Parse(xaml).Root.Children[0].Properties);
+
+        Assert.Equal("{StaticResource AccentBrush}", property.Value);
+        Assert.Equal("AccentBrush", property.StaticResourceReference?.Key);
+    }
+
+    [Theory]
+    [InlineData("{StaticResource}")]
+    [InlineData("{StaticResource   }")]
+    [InlineData("{StaticResource Accent Brush}")]
+    [InlineData("{StaticResource AccentBrush")]
+    public void RejectsMalformedStaticResourceExpressions(string expression)
+    {
+        var xaml = $"""
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Text="{expression}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("StaticResource", exception.Message, StringComparison.Ordinal);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
+    public void LeavesOtherMarkupExtensionTextUnexecuted()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Text="{Binding Title}" />
+            </Window>
+            """;
+
+        var property = Assert.Single(WclXamlParser.Parse(xaml).Root.Children[0].Properties);
+
+        Assert.Equal("{Binding Title}", property.Value);
+        Assert.Null(property.StaticResourceReference);
+    }
+
+    [Fact]
     public void RejectsResourceEntriesWithoutKeys()
     {
         const string xaml = """
