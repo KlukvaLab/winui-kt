@@ -47,7 +47,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial backend-neutral `Measure` / `Arrange` contract and geometry types.
 - [x] Define direct/tunnel/bubble routed-event dispatch, class-handler ordering, handled state, and handled-events-too semantics independent of Avalonia.
 - [x] Implement initial vertical/horizontal StackPanel measure/arrange algorithms, spacing, collapsed-child exclusion, margin consumption, and alignment geometry.
-- [ ] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
+- [x] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
 - [ ] Define focus, enabled-state inheritance, padding, clipping, and transforms behavior.
 
 ### Phase 4 — Resources, styles, and templates

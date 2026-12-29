@@ -99,9 +99,9 @@ You can also pass the XAML path as the first positional argument.
 ## Explicit limitations
 
 This prototype does not implement full Microsoft.UI.Xaml, WinUI binary compatibility,
-COM/WinRT, full DependencyProperty precedence/inheritance, bindings, general markup-extension
+COM/WinRT, full DependencyProperty precedence/inheritance, a full binding engine, general markup-extension
 execution, arbitrary resource instantiation/resolution, styles from XAML, attached properties beyond the listed Grid
-placement subset, template instantiation,
+placement subset, the full WinUI template lifecycle,
 Composition, VisualTransition, StateTriggers, Storyboard/keyframe animation,
 code-behind compilation, navigation or arbitrary CLR
 type activation. It does not execute markup extensions or instantiate types named by
