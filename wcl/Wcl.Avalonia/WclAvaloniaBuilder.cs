@@ -528,12 +528,23 @@ public sealed class WclAvaloniaBuilder
                     var target = FindRuntimeNamedElement(root, targetName);
                     if (target is null || WclAvaloniaControlSync.GetNativeContent(target) is not Control nativeTarget)
                         throw new WclException($"Visual-transition target '{targetName}' was not found or has no Avalonia control.", groupDefinition.Source);
-                    nativeTarget.Transitions ??= new Transitions();
-                    nativeTarget.Transitions.Add(new DoubleTransition
+                    var key = (nativeTarget, global::Avalonia.Visual.OpacityProperty);
+                    if (!transitionsByTarget.TryGetValue(key, out var transition))
                     {
-                        Property = global::Avalonia.Visual.OpacityProperty,
-                        Duration = duration
-                    });
+                        transition = new DoubleTransition
+                        {
+                            Property = global::Avalonia.Visual.OpacityProperty,
+                            Duration = duration
+                        };
+                        transitionsByTarget.Add(key, transition);
+                        nativeTarget.Transitions ??= new Transitions();
+                        nativeTarget.Transitions.Add(transition);
+                    }
+
+                    // Avalonia has one transition per property. Select this group's
+                    // duration immediately before its WCL setters change the value.
+                    var groupTransition = transition;
+                    group.CurrentStateChanging += (_, _) => groupTransition.Duration = duration;
                 }
             }
         }
