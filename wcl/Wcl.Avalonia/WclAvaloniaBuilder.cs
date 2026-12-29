@@ -1051,6 +1051,8 @@ public sealed class WclAvaloniaBuilder
                 continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
                 continue;
+            if (TryApplyRuntimeAccessibilityBinding(runtimeElement, property))
+                continue;
             if (TryApplyInputAccessibilityProperty(
                 WclAvaloniaControlSync.TryGetRegisteredNativeControl(runtimeElement)
                     ?? throw new InvalidOperationException($"No native control is registered for '{runtimeElement.GetType().Name}'."), property))
@@ -1143,6 +1145,8 @@ public sealed class WclAvaloniaBuilder
             if (TryQueueDynamicResource(runtimeElement, property))
                 continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
+                continue;
+            if (TryApplyRuntimeAccessibilityBinding(runtimeElement, property))
                 continue;
             if (TryApplyInputAccessibilityProperty(GetNativeControl(runtimeElement), property))
                 continue;
@@ -1862,6 +1866,34 @@ public sealed class WclAvaloniaBuilder
                 xamlEvent.Source);
         }
     }
+
+    private bool TryApplyRuntimeAccessibilityBinding(FrameworkElement runtimeElement, WclProperty property)
+    {
+        if (property.BindingReference is not { } binding)
+            return false;
+
+        var nativeControl = runtimeElement is IWclAvaloniaRuntimeControl proxy
+            ? proxy.NativeControl
+            : WclAvaloniaControlSync.TryGetRegisteredNativeControl(runtimeElement);
+        if (nativeControl is null)
+            throw new WclException("AutomationProperties binding requires a native Avalonia control.", property.Source);
+
+        Action<object?>? apply = property.Name switch
+        {
+            "AutomationProperties.Name" => value => AutomationProperties.SetName(nativeControl, BindingString(value)),
+            "AutomationProperties.HelpText" => value => AutomationProperties.SetHelpText(nativeControl, BindingString(value)),
+            "AutomationProperties.AutomationId" => value => AutomationProperties.SetAutomationId(nativeControl, BindingString(value)),
+            _ => null
+        };
+        if (apply is null)
+            return false;
+
+        BindRuntimeValue(runtimeElement, property, binding, apply);
+        return true;
+    }
+
+    private static string? BindingString(object? value) =>
+        value is null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
 
     private static bool TryApplyInputAccessibilityProperty(Control control, WclProperty property)
     {

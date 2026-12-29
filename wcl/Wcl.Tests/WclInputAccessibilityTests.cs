@@ -67,6 +67,46 @@ public sealed class WclInputAccessibilityTests
     }
 
     [Fact]
+    public void RuntimeAutomationPropertiesSupportLiveAndOneTimeBindingsOnNativeControls()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel AutomationProperties.Name="{Binding GroupName}">
+                    <Button Content="Save"
+                            AutomationProperties.Name="{Binding ButtonName}"
+                            AutomationProperties.HelpText="{Binding ButtonHelpText}"
+                            AutomationProperties.AutomationId="{Binding ButtonId, Mode=OneTime}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new AutomationMetadataModel
+        {
+            GroupName = "Initial group",
+            ButtonName = "Initial button",
+            ButtonHelpText = "Initial help",
+            ButtonId = "save-action"
+        };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+
+        Assert.Equal("Initial group", AutomationProperties.GetName(presenter));
+        Assert.Equal("Initial button", AutomationProperties.GetName(button));
+        Assert.Equal("Initial help", AutomationProperties.GetHelpText(button));
+        Assert.Equal("save-action", AutomationProperties.GetAutomationId(button));
+
+        model.GroupName = "Updated group";
+        model.ButtonName = "Updated button";
+        model.ButtonHelpText = "Updated help";
+        model.ButtonId = "updated-action";
+
+        Assert.Equal("Updated group", AutomationProperties.GetName(presenter));
+        Assert.Equal("Updated button", AutomationProperties.GetName(button));
+        Assert.Equal("Updated help", AutomationProperties.GetHelpText(button));
+        Assert.Equal("save-action", AutomationProperties.GetAutomationId(button));
+    }
+
+    [Fact]
     public void DirectBuilderAppliesFocusableAndAutomationMetadata()
     {
         const string xaml = """
@@ -84,6 +124,28 @@ public sealed class WclInputAccessibilityTests
         Assert.Equal(4, button.TabIndex);
         Assert.Equal("Continue action", AutomationProperties.GetName(button));
         Assert.Equal("continue", AutomationProperties.GetAutomationId(button));
+    }
+
+    private sealed class AutomationMetadataModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _groupName = string.Empty;
+        private string _buttonName = string.Empty;
+        private string _buttonHelpText = string.Empty;
+        private string _buttonId = string.Empty;
+
+        public string GroupName { get => _groupName; set => Set(ref _groupName, value); }
+        public string ButtonName { get => _buttonName; set => Set(ref _buttonName, value); }
+        public string ButtonHelpText { get => _buttonHelpText; set => Set(ref _buttonHelpText, value); }
+        public string ButtonId { get => _buttonId; set => Set(ref _buttonId, value); }
+
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+        private void Set(ref string field, string value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(propertyName));
+        }
     }
 
     [Fact]
