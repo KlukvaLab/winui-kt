@@ -54,6 +54,77 @@ public sealed class DependencyPropertyTests
             target.GetValue(SampleOwner.CountProperty));
     }
 
+    [Fact]
+    public void VisualStateValueOverridesLocalValueAndRevealsLatestLocalValueWhenCleared()
+    {
+        var owner = new SampleOwner();
+        var group = new object();
+        owner.SetValue(SampleOwner.CountProperty, 5);
+
+        owner.SetValueFromVisualState(SampleOwner.CountProperty, group, 20);
+        Assert.Equal(20, owner.GetValue(SampleOwner.CountProperty));
+        Assert.True(owner.HasLocalValue(SampleOwner.CountProperty));
+        Assert.True(owner.HasVisualStateValue(SampleOwner.CountProperty, group));
+        Assert.Equal((5, 20), owner.LastChange);
+
+        owner.SetValue(SampleOwner.CountProperty, 15);
+        Assert.Equal(20, owner.GetValue(SampleOwner.CountProperty));
+        Assert.Equal((5, 20), owner.LastChange);
+
+        Assert.True(owner.ClearValueFromVisualState(SampleOwner.CountProperty, group));
+        Assert.Equal(15, owner.GetValue(SampleOwner.CountProperty));
+        Assert.False(owner.HasVisualStateValue(SampleOwner.CountProperty, group));
+        Assert.Equal((20, 15), owner.LastChange);
+    }
+
+    [Fact]
+    public void ClearingLocalValueWhileVisualStateIsActiveRevealsMetadataDefaultAfterOverlayEnds()
+    {
+        var owner = new SampleOwner();
+        var group = new object();
+        owner.SetValue(SampleOwner.CountProperty, 7);
+        owner.SetValueFromVisualState(SampleOwner.CountProperty, group, 30);
+
+        owner.ClearValue(SampleOwner.CountProperty);
+        Assert.Equal(30, owner.GetValue(SampleOwner.CountProperty));
+        Assert.False(owner.HasLocalValue(SampleOwner.CountProperty));
+
+        owner.ClearValueFromVisualState(SampleOwner.CountProperty, group);
+        Assert.Equal(12, owner.GetValue(SampleOwner.CountProperty));
+    }
+
+    [Fact]
+    public void MultipleVisualStateSourcesUseMostRecentlyAppliedOverlay()
+    {
+        var owner = new SampleOwner();
+        var firstGroup = new object();
+        var secondGroup = new object();
+        owner.SetValueFromVisualState(SampleOwner.CountProperty, firstGroup, 10);
+        owner.SetValueFromVisualState(SampleOwner.CountProperty, secondGroup, 20);
+        Assert.Equal(20, owner.GetValue(SampleOwner.CountProperty));
+
+        owner.SetValueFromVisualState(SampleOwner.CountProperty, firstGroup, 15);
+        Assert.Equal(15, owner.GetValue(SampleOwner.CountProperty));
+
+        owner.ClearValueFromVisualState(SampleOwner.CountProperty, firstGroup);
+        Assert.Equal(20, owner.GetValue(SampleOwner.CountProperty));
+        owner.ClearValueFromVisualState(SampleOwner.CountProperty, secondGroup);
+        Assert.Equal(12, owner.GetValue(SampleOwner.CountProperty));
+    }
+
+    [Fact]
+    public void InvalidVisualStateValueIsRejectedWithoutCreatingAnOverlay()
+    {
+        var owner = new SampleOwner();
+        var group = new object();
+
+        Assert.Throws<ArgumentException>(() =>
+            owner.SetValueFromVisualState(SampleOwner.CountProperty, group, -1));
+
+        Assert.False(owner.HasVisualStateValue(SampleOwner.CountProperty, group));
+        Assert.Equal(12, owner.GetValue(SampleOwner.CountProperty));
+    }
+
     private sealed class SampleOwner : DependencyObject
     {
         public (int OldValue, int NewValue)? LastChange { get; private set; }

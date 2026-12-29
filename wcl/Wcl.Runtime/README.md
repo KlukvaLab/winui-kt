@@ -7,14 +7,16 @@
 - Typed descriptors are registered against an owner type and property name.
 - Non-attached properties can be read/written only on instances of the registered owner type (including derived types).
 - Attached properties can be stored on any `DependencyObject`.
-- A metadata default is returned when no local value exists.
-- `SetValue` validates before storing and invokes the metadata callback only when the effective value changes.
-- `ClearValue` removes the local value and restores the metadata default, invoking the callback if that changes the effective value.
-- A descriptor instance is the identity key for the value stored on an object.
+- Effective values currently resolve in this order: visual-state overlays, local values, then the metadata default.
+- `SetValue` updates the local value without replacing an active visual-state overlay. Change callbacks run only when the effective value changes.
+- `ClearValue` removes the local value and reveals the active visual-state value or metadata default.
+- `SetValueFromVisualState` / `ClearValueFromVisualState` manage temporary values keyed by a stable source token. Visual-state values override local values; multiple sources use most-recently-applied order as the current deterministic WCL policy.
+- Clearing a visual-state source reveals the latest local value, including local changes made while the overlay was active.
+- All sources use the registered property's validation predicate before mutating state. A descriptor instance is the identity key for the value stored on an object.
 
 ## Explicitly deferred
 
-This is not yet full WinUI `DependencyProperty` compatibility. Value-source precedence, inherited values, metadata overrides, coercion, read-only keys, property change reentrancy rules, animation and binding expressions are deferred. The current API supports one local value source plus a metadata default only.
+This is not yet full WinUI `DependencyProperty` compatibility. Style values, inherited values, metadata overrides, coercion, read-only keys, property change reentrancy rules, animation and binding expressions are deferred. The visual-state overlay is a narrow prerequisite for VisualStateManager setters; the current most-recently-applied conflict rule across multiple overlays is a WCL policy and is not claimed to match WinUI.
 
 ## Initial visual-tree and layout primitives
 

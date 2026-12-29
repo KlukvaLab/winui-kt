@@ -16,7 +16,7 @@ public sealed class PropertyMetadata<T>
             throw new ArgumentException("The default value does not pass property validation.", nameof(defaultValue));
     }
 
-    /// <summary>Value returned when no local value is set.</summary>
+    /// <summary>Value returned when no value source is active.</summary>
     public T DefaultValue { get; }
     /// <summary>Optional predicate applied before a value is stored.</summary>
     public Func<T, bool>? ValidateValue { get; }
@@ -92,51 +92,56 @@ public static class DependencyPropertyRegistry
 }
 
 /// <summary>
-/// Base for WCL runtime objects. This initial implementation supports defaults and local
-/// values only; precedence, inheritance, animation and binding value sources are deferred.
+/// Base for WCL runtime objects. Effective values currently resolve in this order:
+/// visual-state overlays, local values, then the metadata default. Style, inherited,
+/// binding, and animation sources are not implemented yet.
 /// </summary>
 public class DependencyObject
 {
     private readonly Dictionary<object, object?> _localValues = new();
+    private readonly Dictionary<object, Dictionary<object, ValueEntry>> _visualStateValues = new();
+    private long _valueSequence;
 
-    /// <summary>Gets the local value or the metadata default.</summary>
+    /// <summary>Gets the effective value from the highest-priority active source.</summary>
     public T GetValue<T>(DependencyProperty<T> property)
     {
         ValidateTarget(property);
+        if (_visualStateValues.TryGetValue(property, out var sources))
+        {
+            ValueEntry? winningEntry = null;
+            foreach (var entry in sources.Values)
+            {
+                if (winningEntry is null || entry.Sequence > winningEntry.Sequence)
+                    winningEntry = entry;
+            }
+
+            if (winningEntry is not null)
+                return (T)winningEntry.Value!;
+        }
+
         return _localValues.TryGetValue(property, out var value)
             ? (T)value!
             : property.Metadata.DefaultValue;
     }
 
-    /// <summary>Validates and stores a local property value.</summary>
+    /// <summary>Validates and stores a local property value without replacing active visual-state values.</summary>
     public void SetValue<T>(DependencyProperty<T> property, T value)
     {
-        ValidateTarget(property);
-        if (property.Metadata.ValidateValue is not null && !property.Metadata.ValidateValue(value))
-            throw new ArgumentException($"Value is invalid for dependency property '{property.Name}'.", nameof(value));
-
+        ValidateAndValidateValue(property, value);
         var oldValue = GetValue(property);
-        if (EqualityComparer<T>.Default.Equals(oldValue, value))
-        {
-            _localValues[property] = value;
-            return;
-        }
-
         _localValues[property] = value;
-        property.Metadata.PropertyChanged?.Invoke(this, oldValue, value);
+        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
     }
 
-    /// <summary>Removes the local value and restores the metadata default.</summary>
+    /// <summary>Removes the local value and reveals the next active source or metadata default.</summary>
     public void ClearValue<T>(DependencyProperty<T> property)
     {
         ValidateTarget(property);
-        if (!_localValues.Remove(property, out var oldObject))
+        var oldValue = GetValue(property);
+        if (!_localValues.Remove(property))
             return;
 
-        var oldValue = (T)oldObject!;
-        var newValue = property.Metadata.DefaultValue;
-        if (!EqualityComparer<T>.Default.Equals(oldValue, newValue))
-            property.Metadata.PropertyChanged?.Invoke(this, oldValue, newValue);
+        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
     }
 
     /// <summary>Returns whether this object currently has a local value for the property.</summary>
@@ -146,6 +151,71 @@ public class DependencyObject
         return _localValues.ContainsKey(property);
     }
 
+    /// <summary>
+    /// Sets a temporary visual-state value. The source token should be a stable object
+    /// identifying the group that owns the value. Visual-state values override local values;
+    /// the local value is retained and becomes effective again when the overlay is cleared.
+    /// </summary>
+    public void SetValueFromVisualState<T>(
+        DependencyProperty<T> property,
+        object source,
+        T value)
+    {
+        ValidateAndValidateValue(property, value);
+        ArgumentNullException.ThrowIfNull(source);
+
+        var oldValue = GetValue(property);
+        if (!_visualStateValues.TryGetValue(property, out var sources))
+        {
+            sources = new Dictionary<object, ValueEntry>(ReferenceEqualityComparer.Instance);
+            _visualStateValues.Add(property, sources);
+        }
+
+        sources[source] = new ValueEntry(value, ++_valueSequence);
+        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+    }
+
+    /// <summary>Removes one source's visual-state value and reveals the next effective value.</summary>
+    public bool ClearValueFromVisualState<T>(DependencyProperty<T> property, object source)
+    {
+        ValidateTarget(property);
+        ArgumentNullException.ThrowIfNull(source);
+        if (!_visualStateValues.TryGetValue(property, out var sources) || !sources.ContainsKey(source))
+            return false;
+
+        var oldValue = GetValue(property);
+        sources.Remove(source);
+        if (sources.Count == 0)
+            _visualStateValues.Remove(property);
+
+        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        return true;
+    }
+
+    /// <summary>Returns whether the specified source currently contributes a visual-state value.</summary>
+    public bool HasVisualStateValue<T>(DependencyProperty<T> property, object source)
+    {
+        ValidateTarget(property);
+        ArgumentNullException.ThrowIfNull(source);
+        return _visualStateValues.TryGetValue(property, out var sources) && sources.ContainsKey(source);
+    }
+
+    private void ValidateAndValidateValue<T>(DependencyProperty<T> property, T value)
+    {
+        ValidateTarget(property);
+        if (property.Metadata.ValidateValue is not null && !property.Metadata.ValidateValue(value))
+            throw new ArgumentException($"Value is invalid for dependency property '{property.Name}'.", nameof(value));
+    }
+
+    private void NotifyIfEffectiveValueChanged<T>(
+        DependencyProperty<T> property,
+        T oldValue,
+        T newValue)
+    {
+        if (!EqualityComparer<T>.Default.Equals(oldValue, newValue))
+            property.Metadata.PropertyChanged?.Invoke(this, oldValue, newValue);
+    }
+
     private void ValidateTarget<T>(DependencyProperty<T> property)
     {
         ArgumentNullException.ThrowIfNull(property);
@@ -153,4 +223,6 @@ public class DependencyObject
             throw new InvalidOperationException(
                 $"Dependency property '{property.OwnerType.Name}.{property.Name}' cannot be used on '{GetType().Name}'.");
     }
+
+    private sealed record ValueEntry(object? Value, long Sequence);
 }
