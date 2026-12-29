@@ -268,10 +268,13 @@ public static class WclXamlParser
             throw new WclException("StaticResource markup extension must end with '}'.", source);
 
         var body = expression[1..^1].Trim();
-        if (!body.StartsWith("StaticResource", StringComparison.Ordinal))
+        const string extensionName = "StaticResource";
+        if (!body.StartsWith(extensionName, StringComparison.Ordinal))
+            return null;
+        if (body.Length > extensionName.Length && !char.IsWhiteSpace(body[extensionName.Length]))
             return null;
 
-        var key = body["StaticResource".Length..].Trim();
+        var key = body[extensionName.Length..].Trim();
         if (key.Length == 0 ||
             key.Any(char.IsWhiteSpace) ||
             key.Contains('{') ||
