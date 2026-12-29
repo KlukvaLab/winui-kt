@@ -112,6 +112,34 @@ public sealed class WclListViewTests
     }
 
     [Fact]
+    public void RuntimeListViewSynchronizesTwoWaySelectedIndexBindingInBothDirections()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <ListView SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}">
+                        <ListViewItem Content="A" />
+                        <ListViewItem Content="B" />
+                    </ListView>
+                </StackPanel>
+            </Window>
+            """;
+        var model = new ListViewBindingModel { SelectedIndex = 0 };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclListView>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclListView>(Assert.Single(presenter.Children));
+
+        native.SelectedIndex = 1;
+        Assert.Equal(1, runtime.SelectedIndex);
+        Assert.Equal(1, model.SelectedIndex);
+
+        model.SelectedIndex = 0;
+        Assert.Equal(0, runtime.SelectedIndex);
+        Assert.Equal(0, native.SelectedIndex);
+    }
+
+    [Fact]
     public void RuntimeListViewSupportsImplicitSelectedIndexStyleSetter()
     {
         const string xaml = """

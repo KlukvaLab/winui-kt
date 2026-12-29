@@ -121,6 +121,29 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void DisposeDetachesGenericTwoWayTargetValueSubscription()
+    {
+        var source = new ObservableBoolean(true);
+        var target = new WclCheckBox { DataContext = source };
+        var binding = WclBindingExpression.Bind(target, "Value",
+            value => target.IsChecked = value is true,
+            twoWay: true,
+            twoWayTargetPropertyName: nameof(WclCheckBox.IsChecked));
+
+        Assert.True(target.IsChecked);
+        Assert.Equal(1, source.ActiveSubscriptions);
+
+        target.UpdateIsCheckedFromPlatform(false);
+        Assert.False(source.Value);
+        Assert.False(target.IsChecked);
+
+        binding.Dispose();
+        Assert.Equal(0, source.ActiveSubscriptions);
+        target.UpdateIsCheckedFromPlatform(true);
+        Assert.False(source.Value);
+    }
+
+    [Fact]
     public void OneTimeBindingDoesNotSubscribeToObservableSource()
     {
         var source = new ObservableValue("snapshot");
@@ -227,6 +250,28 @@ public sealed class WclBindingLifecycleTests
                 _propertyChanged -= value;
                 ActiveSubscriptions--;
             }
+        }
+    }
+
+    private sealed class ObservableBoolean(bool value) : INotifyPropertyChanged
+    {
+        private bool _value = value;
+        private PropertyChangedEventHandler? _propertyChanged;
+        public int ActiveSubscriptions { get; private set; }
+        public bool Value
+        {
+            get => _value;
+            set
+            {
+                if (_value == value) return;
+                _value = value;
+                _propertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+            }
+        }
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add { _propertyChanged += value; ActiveSubscriptions++; }
+            remove { _propertyChanged -= value; ActiveSubscriptions--; }
         }
     }
 

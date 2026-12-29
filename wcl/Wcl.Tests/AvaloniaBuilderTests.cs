@@ -887,6 +887,25 @@ public sealed class AvaloniaBuilderTests
         presenter.RuntimeRoot.DataContext=new BindingTestModel("Replacement context");Assert.Equal("Replacement context",nativeText.Text);
     }
     [Fact]
+    public void RuntimeBuilderTwoWayTextBindingWritesEmptyTextToNullableSourceAsNull()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <TextBox Text="{Binding OptionalNumber, Mode=TwoWay}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new NullableBindingModel { OptionalNumber = 42 };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var textBox = Assert.IsType<Wcl.Controls.WclTextBox>(presenter.Children[0]);
+
+        textBox.Text = string.Empty;
+        Assert.Null(model.OptionalNumber);
+    }
+
+    [Fact]
     public void RuntimeBuilderOneTimeBindingCapturesInitialDataContextValue()
     {
         const string xaml = """
@@ -1241,7 +1260,8 @@ public sealed class AvaloniaBuilderTests
         const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Name, Mode=TwoWay}" /></Window>""";
         var exception = Assert.Throws<WclException>(() =>
             new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), new TwoWayBindingModel("Initial")));
-        Assert.Contains("TextBox.Text", exception.Message);
+        Assert.Contains("Text", exception.Message);
+        Assert.Contains("TextBlock", exception.Message);
     }
 
     [Fact]
@@ -1330,6 +1350,22 @@ public sealed class AvaloniaBuilderTests
         public bool Enabled { get => _enabled; set { if (_enabled == value) return; _enabled = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Enabled))); } }
         public double Fade { get => _fade; set { if (_fade == value) return; _fade = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Fade))); } }
         public double ButtonWidth { get => _buttonWidth; set { if (_buttonWidth == value) return; _buttonWidth = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(ButtonWidth))); } }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private sealed class NullableBindingModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private int? _optionalNumber;
+        public int? OptionalNumber
+        {
+            get => _optionalNumber;
+            set
+            {
+                if (_optionalNumber == value) return;
+                _optionalNumber = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(OptionalNumber)));
+            }
+        }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
 

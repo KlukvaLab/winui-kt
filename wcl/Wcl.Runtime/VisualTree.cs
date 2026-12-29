@@ -220,11 +220,21 @@ public class UIElement : DependencyObject
         bool HandledEventsToo);
 }
 
+/// <summary>Describes a value changed by native platform/user interaction.</summary>
+public sealed class WclBindingTargetValueChangedEventArgs(string propertyName, object? value) : EventArgs
+{
+    public string PropertyName { get; } = propertyName;
+    public object? Value { get; } = value;
+}
+
 /// <summary>Base for WCL elements with shared layout and presentation properties.</summary>
 public partial class FrameworkElement : UIElement
 {
     /// <summary>Raised when a framework property changes and a backend should refresh its native element.</summary>
     public event EventHandler? StateChanged;
+
+    /// <summary>Raised only for values changed by user/platform interaction, not by binding application.</summary>
+    public event EventHandler<WclBindingTargetValueChangedEventArgs>? BindingTargetValueChanged;
 
     private FrameworkElement? _dataContextParent;
     private object? _localDataContext;
@@ -275,6 +285,13 @@ public partial class FrameworkElement : UIElement
 
     /// <summary>Notifies backend adapters that framework state changed.</summary>
     protected void NotifyStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Reports a value changed by platform/user interaction to active TwoWay bindings.</summary>
+    protected internal void NotifyBindingTargetValueChanged(string propertyName, object? value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(propertyName);
+        BindingTargetValueChanged?.Invoke(this, new WclBindingTargetValueChangedEventArgs(propertyName, value));
+    }
     protected override void OnVisualParentChanged()
     {
         if (_dataContextParent is not null) _dataContextParent.DataContextChanged -= OnDataContextParentChanged;

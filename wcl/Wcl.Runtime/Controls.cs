@@ -148,6 +148,14 @@ public class WclCheckBox : WclControl
     /// <summary>Gets or sets whether the checkbox is checked. Indeterminate state is not supported yet.</summary>
     public bool IsChecked { get => GetValue(IsCheckedProperty); set => SetValue(IsCheckedProperty, value); }
 
+    /// <summary>Updates the value from native user interaction and notifies TwoWay bindings.</summary>
+    public void UpdateIsCheckedFromPlatform(bool value)
+    {
+        if (IsChecked == value) return;
+        IsChecked = value;
+        NotifyBindingTargetValueChanged(nameof(IsChecked), value);
+    }
+
     private static void OnIsCheckedChanged(DependencyObject target, bool oldValue, bool newValue)
     {
         var checkBox = (WclCheckBox)target;
@@ -198,6 +206,14 @@ public class WclListView : WclControl
 
     /// <summary>Gets or sets the selected item index, or -1 when no item is selected.</summary>
     public int SelectedIndex { get => GetValue(SelectedIndexProperty); set => SetValue(SelectedIndexProperty, value); }
+
+    /// <summary>Updates the selection from native user interaction and notifies TwoWay bindings.</summary>
+    public void UpdateSelectedIndexFromPlatform(int value)
+    {
+        if (SelectedIndex == value) return;
+        SelectedIndex = value;
+        NotifyBindingTargetValueChanged(nameof(SelectedIndex), value);
+    }
 
     /// <summary>Gets the selected item, or null when no item is selected.</summary>
     public WclListViewItemData? SelectedItem =>
@@ -307,6 +323,14 @@ public class WclComboBox : WclControl
 
     /// <summary>Gets or sets the zero-based selected item index, or -1 when no item is selected.</summary>
     public int SelectedIndex { get => GetValue(SelectedIndexProperty); set => SetValue(SelectedIndexProperty, value); }
+
+    /// <summary>Updates the selection from native user interaction and notifies TwoWay bindings.</summary>
+    public void UpdateSelectedIndexFromPlatform(int value)
+    {
+        if (SelectedIndex == value) return;
+        SelectedIndex = value;
+        NotifyBindingTargetValueChanged(nameof(SelectedIndex), value);
+    }
 
     /// <summary>Gets the selected item, or null when SelectedIndex is -1.</summary>
     public WclComboBoxItemData? SelectedItem =>
@@ -428,6 +452,7 @@ public class WclTextBox : FrameworkElement
         var normalized = text ?? string.Empty;
         if (string.Equals(Text, normalized, StringComparison.Ordinal)) return;
         Text = normalized;
+        NotifyBindingTargetValueChanged(nameof(Text), normalized);
         TextEdited?.Invoke(this, EventArgs.Empty);
     }
 

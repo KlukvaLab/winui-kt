@@ -88,7 +88,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ### Phase 5 — Controls and input
 
-- [x] Add an initial two-state CheckBox with a WCL-owned indicator template, IsChecked state/OneWay Binding, and Click/Checked/Unchecked event paths. IsThreeState, indeterminate state, TwoWay Binding and complete focus/accessibility semantics remain deferred.
+- [x] Add an initial two-state CheckBox with a WCL-owned indicator template, IsChecked state/OneWay Binding, and Click/Checked/Unchecked event paths. IsThreeState and indeterminate state plus complete focus/accessibility semantics remain deferred; TwoWay `IsChecked` is supported for writable source properties.
 - [x] Add an initial ScrollViewer wrapper with single content, scrollbar visibility and bring-into-view settings, delegating viewport/offset/scrollbar mechanics to Avalonia.
 - [x] Add an initial ComboBox subset with static ComboBoxItem strings, backend-neutral SelectedIndex, OneWay Binding/Style setters, and routed SelectionChanged; Avalonia supplies popup and keyboard interaction.
 - [x] Add an initial ItemsControl subset with immutable static string items declared by TextBlock children; Avalonia supplies the default vertical item presentation. ItemsSource, templates, binding, selection and virtualization remain deferred.
@@ -104,7 +104,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Parse a data-only single-property Binding path and resolve it for TextBlock.Text / TextBox.Text in the Avalonia runtime builder.
 - [x] Add `Binding Mode=OneTime` as a deferred snapshot after initial tree/namescope/DataContext assembly, without source, DataContext, namescope or visual-tree subscriptions; preserve FallbackValue and TargetNullValue. It is materialized across the currently supported runtime binding targets.
 - [x] Add binding disposal/error lifecycle guarantees: Dispose is idempotent, recursive subtree cleanup detaches every observable path segment, generated content replacement cleans its old subtree, Window close cleans the runtime root, and failed initial path/apply operations roll back any subscriptions. OneTime adds no source subscriptions.
-- [ ] Extend Binding validation and TwoWay targets beyond TextBox.Text. Explicit/default OneWay, scalar FallbackValue/TargetNullValue, and constrained TwoWay TextBox.Text are already represented and materialized. OneWay targets include common FrameworkElement properties (Width, Height, Margin, alignments, IsEnabled, Opacity, Visibility), including panel and Border paths with native alignment synchronization.
+- [x] Extend TwoWay Binding to `CheckBox.IsChecked`, `ComboBox.SelectedIndex`, and `ListView.SelectedIndex` through explicit platform-origin target changes, without binding-application echo loops. `TextBox.Text` retains scalar and nullable write-back behavior; all TwoWay paths require a public source setter.
+- [ ] Extend Binding validation and target coverage further. Explicit/default OneWay, OneTime, scalar FallbackValue/TargetNullValue, and the current constrained TwoWay targets are materialized. OneWay targets include common FrameworkElement properties (Width, Height, Margin, alignments, IsEnabled, Opacity, Visibility), including panel and Border paths with native alignment synchronization.
 - [x] Add one-way `ElementName` bindings through active namescopes and `RelativeSource FindAncestor` with `AncestorType` / `AncestorLevel`; re-resolve on name registration and visual-tree reparenting. The current Avalonia builder materializes these sources for `TextBlock.Text`, `TextBox.Text`, and `Content` on Button, Border, and ContentPresenter.
 - [ ] Research `x:Bind` separately; it requires compile-time code generation and is not part of the initial runtime subset.
 - [ ] Define a versioned Designer ↔ WCL request/response contract and preview update lifecycle before IPC work.
@@ -134,7 +135,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 1. Finish responsive layout hardening: Grid Auto/Pixel/Star edge cases now cover zero/infinite constraints, spacing-adjusted Star allocation, spans, empty axes, collapsed children and Min/Max behavior. Continue with narrow-window clipping/overflow and the `ResponsiveLayout.xaml` manual regression case.
 2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
 3. Validate Tab / Shift+Tab and assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping now exists; full WinUI focus and accessibility parity remains open.
-4. Extend Binding validation and TwoWay targets beyond TextBox.Text. OneTime snapshot mode and subscription/disposal/error cleanup now have regression coverage.
+4. Extend Binding validation and target coverage beyond the current OneWay/OneTime/TwoWay subset. OneTime snapshots, transactional initialization and subscription/disposal cleanup are already regression-tested.
 
 ## Verification commands
 

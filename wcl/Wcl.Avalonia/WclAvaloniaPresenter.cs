@@ -179,7 +179,7 @@ internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntim
         NativeControl.PropertyChanged += (_, args) =>
         {
             if (args.Property == global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)
-                IsChecked = NativeControl.IsChecked == true;
+                UpdateIsCheckedFromPlatform(NativeControl.IsChecked == true);
         };
         NativeControl.Click += (_, _) => RaiseClick();
         NativeControl.GotFocus += (_, _) => UpdateFocusState(true);
@@ -226,7 +226,7 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
         NativeControl.SelectionChanged += (_, _) =>
         {
             if (!_syncing)
-                SelectedIndex = NativeControl.SelectedIndex;
+                UpdateSelectedIndexFromPlatform(NativeControl.SelectedIndex);
         };
         SyncToNative();
     }
@@ -328,7 +328,7 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
         NativeControl.SelectionChanged += (_, _) =>
         {
             if (!_syncing)
-                SelectedIndex = NativeControl.SelectedIndex;
+                UpdateSelectedIndexFromPlatform(NativeControl.SelectedIndex);
         };
         SyncToNative();
     }

@@ -354,8 +354,6 @@ public sealed class WclAvaloniaBuilder
                 }
                 if (property.Name == "Content" && property.BindingReference is { } binding)
                 {
-                    if (binding.Mode == WclBindingMode.TwoWay)
-                        throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
                     Action<object?> apply = content => runtimeBorder.Content = content;
                     BindRuntimeValue(runtimeBorder, property, binding, apply);
                     continue;
@@ -975,12 +973,21 @@ public sealed class WclAvaloniaBuilder
         }
     }
 
+    private static bool SupportsTwoWayBindingTarget(FrameworkElement target, string propertyName) =>
+        (propertyName == "Text" && target is Wcl.Runtime.WclTextBox) ||
+        (propertyName == "IsChecked" && target is Wcl.Runtime.WclCheckBox) ||
+        (propertyName == "SelectedIndex" && target is Wcl.Runtime.WclComboBox) ||
+        (propertyName == "SelectedIndex" && target is Wcl.Runtime.WclListView);
+
     private void BindRuntimeValue(
         FrameworkElement runtimeElement,
         WclProperty property,
         WclBindingReference binding,
         Action<object?> apply)
     {
+        if (binding.Mode == WclBindingMode.TwoWay && !SupportsTwoWayBindingTarget(runtimeElement, property.Name))
+            throw new WclException($"TwoWay binding is not supported for target property '{property.Name}' on '{runtimeElement.GetType().Name}'.", property.Source);
+
         WclNameScope? nameScope = null;
         if (binding.ElementName is { } elementName && !bindingNameScopes.TryPeek(out nameScope))
             throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
@@ -993,19 +1000,19 @@ public sealed class WclAvaloniaBuilder
             {
                 _ = WclBindingExpression.BindElementName(runtimeElement, nameScope!, name, binding.Path, apply,
                     binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
-                    twoWay, oneTime);
+                    twoWay, oneTime, twoWay ? property.Name : null);
             }
             else if (binding.AncestorType is { } ancestorType)
             {
                 _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply,
                     binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
-                    twoWay, oneTime);
+                    twoWay, oneTime, twoWay ? property.Name : null);
             }
             else
             {
                 _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply,
                     binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
-                    twoWay, oneTime);
+                    twoWay, oneTime, twoWay ? property.Name : null);
             }
         }
 
@@ -1018,8 +1025,6 @@ public sealed class WclAvaloniaBuilder
     private void ApplyRuntimeFrameworkBinding(FrameworkElement runtimeElement, WclElement element, WclProperty property)
     {
         var binding = property.BindingReference ?? throw new InvalidOperationException("Binding reference is missing.");
-        if (binding.Mode == WclBindingMode.TwoWay)
-            throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
         Action<object?> apply = property.Name switch
         {
             "Width" => x => runtimeElement.Width = BindingSize(x, property),
@@ -1171,9 +1176,6 @@ public sealed class WclAvaloniaBuilder
                 };
                 if (apply is null)
                     throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
-                if (binding.Mode == WclBindingMode.TwoWay &&
-                    (property.Name != "Text" || runtimeElement is not Wcl.Runtime.WclTextBox))
-                    throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
                 BindRuntimeValue(runtimeElement, property, binding, apply);
                 continue;
             }

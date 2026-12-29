@@ -64,6 +64,8 @@ public sealed class WclCheckBoxTests
 
         Assert.False(runtime.IsChecked);
         Assert.False(native.IsChecked);
+        native.IsChecked = true;
+        Assert.False(model.Selected);
         model.Selected = true;
         Assert.True(runtime.IsChecked);
         Assert.True(native.IsChecked);
@@ -83,6 +85,47 @@ public sealed class WclCheckBoxTests
         Assert.True(checkBox.IsChecked);
     }
 
+
+    [Fact]
+    public void RuntimeCheckBoxSynchronizesTwoWayIsCheckedBindingInBothDirections()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <CheckBox Content="Bound choice" IsChecked="{Binding Selected, Mode=TwoWay}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new CheckBoxBindingModel();
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclCheckBox>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclCheckBox>(Assert.Single(presenter.Children));
+
+        native.IsChecked = true;
+        Assert.True(runtime.IsChecked);
+        Assert.True(model.Selected);
+
+        model.Selected = false;
+        Assert.False(runtime.IsChecked);
+        Assert.False(native.IsChecked);
+    }
+
+    [Fact]
+    public void RuntimeCheckBoxTwoWayBindingRejectsReadOnlySourceProperty()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" />
+                </StackPanel>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), new ReadOnlyCheckBoxModel()));
+        Assert.Contains("public writable property", exception.Message);
+    }
 
     [Fact]
     public void RuntimeCheckBoxSupportsIsCheckedStyleSetter()
@@ -139,6 +182,11 @@ public sealed class WclCheckBoxTests
 
         public EventHandler<RoutedEventArgs> ResolveUnchecked(string handlerName, WclElement source) =>
             (_, _) => InvokedHandlers.Add(handlerName);
+    }
+
+    private sealed class ReadOnlyCheckBoxModel
+    {
+        public bool Selected => true;
     }
 
     private sealed class CheckBoxBindingModel : INotifyPropertyChanged

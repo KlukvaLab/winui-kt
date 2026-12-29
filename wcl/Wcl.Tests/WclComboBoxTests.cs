@@ -111,6 +111,34 @@ public sealed class WclComboBoxTests
     }
 
     [Fact]
+    public void RuntimeComboBoxSynchronizesTwoWaySelectedIndexBindingInBothDirections()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <ComboBox SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}">
+                        <ComboBoxItem Content="A" />
+                        <ComboBoxItem Content="B" />
+                    </ComboBox>
+                </StackPanel>
+            </Window>
+            """;
+        var model = new ComboBoxBindingModel { SelectedIndex = 0 };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclComboBox>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclComboBox>(Assert.Single(presenter.Children));
+
+        native.SelectedIndex = 1;
+        Assert.Equal(1, runtime.SelectedIndex);
+        Assert.Equal(1, model.SelectedIndex);
+
+        model.SelectedIndex = 0;
+        Assert.Equal(0, runtime.SelectedIndex);
+        Assert.Equal(0, native.SelectedIndex);
+    }
+
+    [Fact]
     public void RuntimeComboBoxSupportsImplicitSelectedIndexStyleSetter()
     {
         const string xaml = """
