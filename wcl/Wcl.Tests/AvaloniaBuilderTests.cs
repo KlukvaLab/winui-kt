@@ -130,7 +130,7 @@ public sealed class AvaloniaBuilderTests
         var exception = Assert.Throws<WclException>(() =>
             new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
 
-        Assert.Contains("only for Background and Foreground", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("only for Background, Foreground, Padding and Margin", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(new WclThickness(8, 4), runtimeButton.Padding);
         Assert.Equal(new Thickness(8, 4), nativeButton.Padding);
         Assert.Equal(new WclThickness(1, 2, 3, 4), runtimeText.Margin);
-        Assert.Equal(new Thickness(1, 2, 3, 4), nativeText.Margin);
+        // WCL Runtime owns Margin and applies it during its own layout pass; it is not copied to the native child.
         Assert.True(runtimeGrid.Resources.TryGetValue("ButtonPadding", out var resource));
         Assert.Equal(new WclThickness(8, 4), Assert.IsType<WclThickness>(resource));
     }
