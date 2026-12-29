@@ -444,20 +444,23 @@ public sealed class AvaloniaBuilderTests
     {
         const string xaml = """
             <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-                <Button Content="Original">
-                    <Button.Template>
-                        <ControlTemplate>
-                            <Border Padding="2" Background="#FF336699">
-                                <ContentPresenter Content="{TemplateBinding Content}" />
-                            </Border>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
+                <Grid>
+                    <Button Content="Original">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border Padding="2" Background="#FF336699">
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
             </Window>
             """;
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
-        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(window.Content);
-        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
         var firstBorder = Assert.IsType<Border>(nativeButton.Content);
         var firstContentHost = Assert.IsType<Border>(firstBorder.Child);
         Assert.Equal("Original", Assert.IsType<TextBlock>(firstContentHost.Child).Text);
