@@ -114,30 +114,30 @@ public sealed class ThemeResourceTests
     {
         var resources = new WclResourceDictionary(); var defaults = new WclResourceDictionary(); var dark = new WclResourceDictionary();
         defaults.Add("Accent", "default"); dark.Add("Accent", "dark");
-        resources.SetThemeDictionary(WclThemeVariant.Default, defaults); resources.SetThemeDictionary(WclThemeVariant.Dark, dark);
-        Assert.Equal("dark", resources.Get("Accent", WclThemeVariant.Dark));
-        Assert.Equal("default", resources.Get("Accent", WclThemeVariant.Light));
-        resources.Add("Accent", "local"); Assert.Equal("local", resources.Get("Accent", WclThemeVariant.Dark));
+        resources.SetThemeDictionary(WclTheme.Default, defaults); resources.SetThemeDictionary(WclTheme.Dark, dark);
+        Assert.Equal("dark", resources.Get("Accent", WclTheme.Dark));
+        Assert.Equal("default", resources.Get("Accent", WclTheme.Light));
+        resources.Add("Accent", "local"); Assert.Equal("local", resources.Get("Accent", WclTheme.Dark));
     }
 
     [Fact]
     public void ThemeDictionaryChangesPropagateAndRejectCycles()
     {
-        var theme = new WclResourceDictionary(); var owner = new WclResourceDictionary(); owner.SetThemeDictionary(WclThemeVariant.Dark, theme);
+        var theme = new WclResourceDictionary(); var owner = new WclResourceDictionary(); owner.SetThemeDictionary(WclTheme.Dark, theme);
         var changes = 0; owner.Changed += (_, _) => changes++;
         theme.Add("Accent", "dark"); Assert.Equal(1, changes);
         Assert.Throws<InvalidOperationException>(() => theme.AddMergedDictionary(owner));
-        Assert.True(owner.RemoveThemeDictionary(WclThemeVariant.Dark)); theme.Set("Accent", "updated"); Assert.Equal(2, changes);
+        Assert.True(owner.RemoveThemeDictionary(WclTheme.Dark)); theme.Set("Accent", "updated"); Assert.Equal(2, changes);
     }
 
     [Fact]
     public void RequestedThemeIsInheritedAndCanBeOverriddenLocally()
     {
-        var root = new WclStackPanel { RequestedThemeVariant = WclThemeVariant.Dark }; var child = new WclTextBlock(); root.AddChild(child);
-        Assert.Equal(WclThemeVariant.Dark, child.EffectiveThemeVariant);
-        child.RequestedThemeVariant = WclThemeVariant.Light; Assert.Equal(WclThemeVariant.Light, child.EffectiveThemeVariant);
-        root.RequestedThemeVariant = WclThemeVariant.Light; Assert.Equal(WclThemeVariant.Light, child.EffectiveThemeVariant);
-        child.RequestedThemeVariant = null; Assert.Equal(WclThemeVariant.Light, child.EffectiveThemeVariant);
+        var root = new WclStackPanel { RequestedTheme = WclTheme.Dark }; var child = new WclTextBlock(); root.AddChild(child);
+        Assert.Equal(WclTheme.Dark, child.ActualTheme);
+        child.RequestedTheme = WclTheme.Light; Assert.Equal(WclTheme.Light, child.ActualTheme);
+        root.RequestedTheme = WclTheme.Light; Assert.Equal(WclTheme.Light, child.ActualTheme);
+        child.RequestedTheme = WclTheme.Default; Assert.Equal(WclTheme.Light, child.ActualTheme);
     }
 
     [Fact]
@@ -145,9 +145,9 @@ public sealed class ThemeResourceTests
     {
         var root = new WclStackPanel(); var child = new WclTextBlock(); var light = new WclResourceDictionary(); var dark = new WclResourceDictionary();
         light.Add("Accent", "light-1"); dark.Add("Accent", "dark-1");
-        root.Resources.SetThemeDictionary(WclThemeVariant.Light, light); root.Resources.SetThemeDictionary(WclThemeVariant.Dark, dark); root.AddChild(child);
+        root.Resources.SetThemeDictionary(WclTheme.Light, light); root.Resources.SetThemeDictionary(WclTheme.Dark, dark); root.AddChild(child);
         var observed = new List<string>(); using var binding = child.BindDynamicResource<string>("Accent", observed.Add);
-        light.Set("Accent", "light-2"); root.RequestedThemeVariant = WclThemeVariant.Dark; dark.Set("Accent", "dark-2");
+        light.Set("Accent", "light-2"); root.RequestedTheme = WclTheme.Dark; dark.Set("Accent", "dark-2");
         Assert.Equal(new[] { "light-1", "light-2", "dark-1", "dark-2" }, observed);
     }
 
@@ -165,11 +165,11 @@ public sealed class ThemeResourceTests
         var resources = new WclResourceDictionary();
         var dictionary = new WclResourceDictionary();
 
-        Assert.IsNotType<Dictionary<WclThemeVariant, WclResourceDictionary>>(resources.ThemeDictionaries);
+        Assert.IsNotType<Dictionary<WclTheme, WclResourceDictionary>>(resources.ThemeDictionaries);
         Assert.Throws<NotSupportedException>(() =>
-            ((IDictionary<WclThemeVariant, WclResourceDictionary>)resources.ThemeDictionaries)
-                .Add(WclThemeVariant.Dark, dictionary));
-        Assert.False(resources.TryGetValue("Missing", WclThemeVariant.Dark, out _));
+            ((IDictionary<WclTheme, WclResourceDictionary>)resources.ThemeDictionaries)
+                .Add(WclTheme.Dark, dictionary));
+        Assert.False(resources.TryGetValue("Missing", WclTheme.Dark, out _));
     }
 
     [Fact]
@@ -216,6 +216,103 @@ public sealed class ThemeResourceTests
 
         Assert.Equal(3, attempts);
         Assert.Equal(new[] { "initial", "next" }, observed);
+    }
+
+}
+
+public sealed class ThemeLookupRegressionTests
+{
+    [Fact]
+    public void ThemeLookupUsesLocalThenMatchingThemeThenDefaultThenMerged()
+    {
+        var resources = new WclResourceDictionary();
+        var merged = new WclResourceDictionary();
+        var light = new WclResourceDictionary();
+        var dark = new WclResourceDictionary();
+        var fallback = new WclResourceDictionary();
+        var mergedValue = new object();
+        var lightValue = new object();
+        var darkValue = new object();
+        var fallbackValue = new object();
+        var localValue = new object();
+
+        merged.Add("Shared", mergedValue);
+        light.Add("Shared", lightValue);
+        dark.Add("Shared", darkValue);
+        fallback.Add("FallbackOnly", fallbackValue);
+        resources.AddMergedDictionary(merged);
+        resources.SetThemeDictionary(WclTheme.Light, light);
+        resources.SetThemeDictionary(WclTheme.Dark, dark);
+        resources.SetThemeDictionary(WclTheme.Default, fallback);
+
+        Assert.Same(lightValue, resources.Get("Shared", WclTheme.Light));
+        Assert.Same(darkValue, resources.Get("Shared", WclTheme.Dark));
+        Assert.Same(fallbackValue, resources.Get("FallbackOnly", WclTheme.Dark));
+        Assert.Same(mergedValue, resources.Get("Shared", WclTheme.Default));
+
+        resources.Add("Shared", localValue);
+        Assert.Same(localValue, resources.Get("Shared", WclTheme.Dark));
+    }
+
+    [Fact]
+    public void ThemeDictionaryChangesPropagateAndCanBeDetached()
+    {
+        var theme = new WclResourceDictionary();
+        var owner = new WclResourceDictionary();
+        owner.SetThemeDictionary(WclTheme.Dark, theme);
+        var changes = 0;
+        owner.Changed += (_, _) => changes++;
+
+        theme.Add("Accent", new object());
+        Assert.Equal(1, changes);
+        Assert.True(owner.TryGetValue("Accent", WclTheme.Dark, out _));
+
+        Assert.True(owner.RemoveThemeDictionary(WclTheme.Dark));
+        theme.Add("Detached", new object());
+        Assert.Equal(2, changes);
+        Assert.False(owner.TryGetValue("Detached", WclTheme.Dark, out _));
+    }
+
+    [Fact]
+    public void ThemeDictionariesRejectDuplicateInstancesAndCycles()
+    {
+        var owner = new WclResourceDictionary();
+        var nested = new WclResourceDictionary();
+        owner.SetThemeDictionary(WclTheme.Dark, nested);
+        Assert.Throws<InvalidOperationException>(() => owner.AddMergedDictionary(nested));
+        Assert.Throws<InvalidOperationException>(() => nested.SetThemeDictionary(WclTheme.Light, owner));
+    }
+
+    [Fact]
+    public void FrameworkElementsInheritThemeAndUseItForResourceLookup()
+    {
+        var root = new WclStackPanel();
+        var child = new WclTextBlock();
+        var dark = new WclResourceDictionary();
+        var light = new WclResourceDictionary();
+        var darkValue = new object();
+        var lightValue = new object();
+        dark.Add("Accent", darkValue);
+        light.Add("Accent", lightValue);
+        root.Resources.SetThemeDictionary(WclTheme.Dark, dark);
+        root.Resources.SetThemeDictionary(WclTheme.Light, light);
+        root.RequestedTheme = WclTheme.Dark;
+        root.AddChild(child);
+
+        Assert.Equal(WclTheme.Dark, child.ActualTheme);
+        Assert.Same(darkValue, child.FindResource("Accent"));
+
+        child.RequestedTheme = WclTheme.Light;
+        Assert.Equal(WclTheme.Light, child.ActualTheme);
+        Assert.Same(lightValue, child.FindResource("Accent"));
+
+        child.RequestedTheme = WclTheme.Default;
+        root.RequestedTheme = WclTheme.Light;
+        Assert.Equal(WclTheme.Light, child.ActualTheme);
+        Assert.Same(lightValue, child.FindResource("Accent"));
+
+        root.RemoveChild(child);
+        Assert.Equal(WclTheme.Light, child.ActualTheme);
     }
 
 }

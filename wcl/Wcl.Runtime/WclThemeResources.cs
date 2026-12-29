@@ -1,30 +1,11 @@
 namespace Wcl.Runtime;
 
-public enum WclThemeVariant { Default, Light, Dark, HighContrast }
-
+/// <summary>Live, typed DynamicResource expressions and their visual-scope subscriptions.</summary>
 public partial class FrameworkElement
 {
-    private WclThemeVariant? _requestedThemeVariant;
-    private WclThemeVariant _lastEffectiveThemeVariant = WclThemeVariant.Light;
-    private FrameworkElement? _themeParent;
     private readonly List<IDynamicResourceExpression> _dynamicResourceExpressions = new();
 
-    public event EventHandler? EffectiveThemeChanged;
-
-    public WclThemeVariant? RequestedThemeVariant
-    {
-        get => _requestedThemeVariant;
-        set
-        {
-            if (value is { } theme && !Enum.IsDefined(theme)) throw new ArgumentOutOfRangeException(nameof(value));
-            var oldTheme = EffectiveThemeVariant;
-            _requestedThemeVariant = value;
-            NotifyEffectiveThemeChanged(oldTheme);
-        }
-    }
-
-    public WclThemeVariant EffectiveThemeVariant => _requestedThemeVariant ?? _themeParent?.EffectiveThemeVariant ?? WclThemeVariant.Light;
-
+    /// <summary>Creates a disposable expression that reapplies a resource when its value or scope changes.</summary>
     public IDisposable BindDynamicResource<T>(string key, Action<T> apply)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
@@ -32,20 +13,24 @@ public partial class FrameworkElement
         var expression = new WclDynamicResourceExpression<T>(this, key, apply);
         _dynamicResourceExpressions.Add(expression);
         RegisterBinding(expression);
-        try { expression.RefreshScope(); expression.Refresh(true); return expression; }
-        catch { _dynamicResourceExpressions.Remove(expression); UnregisterBinding(expression); expression.Dispose(); throw; }
+        try
+        {
+            expression.RefreshScope();
+            expression.Refresh(true);
+            return expression;
+        }
+        catch
+        {
+            _dynamicResourceExpressions.Remove(expression);
+            UnregisterBinding(expression);
+            expression.Dispose();
+            throw;
+        }
     }
 
-    private void OnWclResourceParentChanged(WclThemeVariant oldTheme)
-    {
-        if (_themeParent is not null) _themeParent.EffectiveThemeChanged -= OnThemeParentChanged;
-        _themeParent = Parent as FrameworkElement;
-        if (_themeParent is not null) _themeParent.EffectiveThemeChanged += OnThemeParentChanged;
-        NotifyEffectiveThemeChanged(oldTheme);
-        RefreshDynamicResourceScopesRecursively(this);
-    }
+    private void OnWclResourceParentChanged() => RefreshDynamicResourceScopesRecursively(this);
 
-    private void RefreshDynamicResourceScopesRecursively(UIElement element)
+    private static void RefreshDynamicResourceScopesRecursively(UIElement element)
     {
         if (element is FrameworkElement frameworkElement)
         {
@@ -55,17 +40,6 @@ public partial class FrameworkElement
 
         foreach (var child in element.VisualChildren)
             RefreshDynamicResourceScopesRecursively(child);
-    }
-
-    private void OnThemeParentChanged(object? sender, EventArgs args) => NotifyEffectiveThemeChanged(_lastEffectiveThemeVariant);
-
-    private void NotifyEffectiveThemeChanged(WclThemeVariant oldTheme)
-    {
-        var current = EffectiveThemeVariant;
-        if (oldTheme == current) return;
-        _lastEffectiveThemeVariant = current;
-        EffectiveThemeChanged?.Invoke(this, EventArgs.Empty);
-        foreach (var expression in _dynamicResourceExpressions.ToArray()) expression.Refresh(false);
     }
 
     private interface IDynamicResourceExpression : IDisposable
@@ -86,8 +60,10 @@ public partial class FrameworkElement
 
         public WclDynamicResourceExpression(FrameworkElement owner, string key, Action<T> apply)
         {
-            _owner = owner; _key = key; _apply = apply;
-            _owner.EffectiveThemeChanged += OnThemeChanged;
+            _owner = owner;
+            _key = key;
+            _apply = apply;
+            _owner.ActualThemeChanged += OnThemeChanged;
         }
 
         public void RefreshScope()
@@ -96,7 +72,13 @@ public partial class FrameworkElement
             foreach (var dictionary in _observed) dictionary.Changed -= OnDictionaryChanged;
             _observed.Clear();
             for (UIElement? current = _owner; current is not null; current = current.Parent)
-                if (current is FrameworkElement element) { _observed.Add(element.Resources); element.Resources.Changed += OnDictionaryChanged; }
+            {
+                if (current is FrameworkElement element)
+                {
+                    _observed.Add(element.Resources);
+                    element.Resources.Changed += OnDictionaryChanged;
+                }
+            }
             Refresh(false);
         }
 
@@ -105,24 +87,26 @@ public partial class FrameworkElement
             if (_disposed) return;
             if (!_owner.TryFindResource(_key, out var raw))
             {
-                if (requireValue || !_hasValue) throw new KeyNotFoundException($"Dynamic resource {_key} was not found.");
+                if (requireValue || !_hasValue)
+                    throw new KeyNotFoundException($"Dynamic resource '{_key}' was not found.");
                 return;
             }
-            if (raw is not T typed) throw new InvalidOperationException($"Dynamic resource {_key} has type {raw?.GetType().Name ?? "null"}; expected {typeof(T).Name}.");
+            if (raw is not T typed)
+                throw new InvalidOperationException($"Dynamic resource '{_key}' has type {raw?.GetType().Name ?? "null"}; expected {typeof(T).Name}.");
             if (_hasValue && EqualityComparer<T>.Default.Equals(_lastValue!, typed)) return;
             _apply(typed);
             _lastValue = typed;
             _hasValue = true;
         }
 
-        private void OnThemeChanged(object? sender, EventArgs args) => Refresh(false);
+        private void OnThemeChanged(object? sender, WclThemeChangedEventArgs args) => Refresh(false);
         private void OnDictionaryChanged(object? sender, EventArgs args) => Refresh(false);
 
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
-            _owner.EffectiveThemeChanged -= OnThemeChanged;
+            _owner.ActualThemeChanged -= OnThemeChanged;
             foreach (var dictionary in _observed) dictionary.Changed -= OnDictionaryChanged;
             _observed.Clear();
             _owner._dynamicResourceExpressions.Remove(this);

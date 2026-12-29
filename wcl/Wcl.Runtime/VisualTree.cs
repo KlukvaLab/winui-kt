@@ -245,7 +245,7 @@ public partial class FrameworkElement : UIElement
         for (UIElement? current = this; current is not null; current = current.Parent)
         {
             if (current is FrameworkElement frameworkElement &&
-                frameworkElement.Resources.TryGetValue(key, EffectiveThemeVariant, out value))
+                frameworkElement.Resources.TryGetValue(key, ActualTheme, out value))
                 return true;
         }
 
@@ -263,12 +263,12 @@ public partial class FrameworkElement : UIElement
     protected void NotifyStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
     protected override void OnVisualParentChanged()
     {
-        var oldTheme = EffectiveThemeVariant;
         if (_dataContextParent is not null) _dataContextParent.DataContextChanged -= OnDataContextParentChanged;
         _dataContextParent = Parent as FrameworkElement;
         if (_dataContextParent is not null) _dataContextParent.DataContextChanged += OnDataContextParentChanged;
-        OnWclResourceParentChanged(oldTheme);
         RaiseDataContextChanged(DataContext);
+        OnThemeVisualParentChanged();
+        OnWclResourceParentChanged();
     }
     private void OnDataContextParentChanged(object? sender, WclDataContextChangedEventArgs args) => RaiseDataContextChanged(DataContext);
     private void RaiseDataContextChanged(object? value)

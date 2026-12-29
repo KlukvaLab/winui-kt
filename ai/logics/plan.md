@@ -58,7 +58,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Resolve a safe `StaticResource` subset for `Background` / `Foreground` in the Avalonia runtime builder, including local and parent scopes.
 - [x] Add `Thickness` resource materialization and resolve `Padding` / `Margin` references.
 - [x] Add finite non-negative `x:Double` resource materialization and resolve `Width`, `Height` and `Opacity` references.
-- [x] Add backend-neutral theme dictionaries (Default/Light/Dark/HighContrast), inherited requested theme, and disposable typed dynamic-resource expressions; XAML DynamicResource materialization remains deferred.
+- [x] Add backend-neutral theme dictionaries (Default/Light/Dark/HighContrast), inherited RequestedTheme / ActualTheme, visual-scope theme-aware lookup, and disposable typed DynamicResource expressions that refresh on dictionary, theme, and reparenting changes; XAML DynamicResource materialization remains deferred.
 - [ ] Add styles/setters and explicit target-type validation.
 - [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
 - [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
@@ -73,7 +73,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Drive Button CommonStates / FocusStates from Avalonia pointer, capture, focus and effective inherited enabled-state changes.
 - [x] Enforce one-root ownership for visual-state groups, unique state names across each template collection, and group state-change notifications.
 - [x] Retain values in both public typed Setter factories, validate values during template materialization, and support nullable dependency-property values.
-- [x] Make multi-property state transitions transactional across callback failures by snapshotting/restoring affected value-source entries; callback side effects outside DependencyObject remain non-transactional.
+- [x] Make multi-property state transitions transactional across callback failures, with reverse-order rollback and conflict tests.
 - [ ] Add structured runtime diagnostics for malformed programmatic templates.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
@@ -118,9 +118,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add theme-aware resource lookup and dynamic resource updates.
+1. Add structured runtime diagnostics for malformed programmatic templates.
 2. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
-3. Add structured runtime diagnostics for malformed programmatic templates.
+3. Expand resource support to application-level scopes and XAML DynamicResource materialization.
 
 ## Verification commands
 
