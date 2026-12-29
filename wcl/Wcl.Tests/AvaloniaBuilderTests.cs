@@ -1481,6 +1481,43 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(Brush.Parse("#ABCDEF"), textBlock.Foreground);
     }
 
+
+    [Fact]
+    public void RuntimeBuilderAppliesDynamicBackgroundToRuntimePanels()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid Background="{DynamicResource Surface}">
+                    <StackPanel Background="{DynamicResource Surface}" />
+                </Grid>
+            </Window>
+            """;
+        var resources = new WclResourceDictionary();
+        resources.Add("Surface", new WclSolidColorBrush("#123456"));
+        var window = new WclAvaloniaBuilder(applicationResources: resources)
+            .BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var rootPresenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var nestedPresenter = Assert.IsType<WclAvaloniaPresenter>(Assert.Single(rootPresenter.Children));
+        Assert.Equal(Brush.Parse("#123456"), rootPresenter.Background);
+        Assert.Equal(Brush.Parse("#123456"), nestedPresenter.Background);
+
+        resources.Set("Surface", new WclSolidColorBrush("#ABCDEF"));
+        Assert.Equal(Brush.Parse("#ABCDEF"), rootPresenter.Background);
+        Assert.Equal(Brush.Parse("#ABCDEF"), nestedPresenter.Background);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsDynamicResourceOnWindowRootExplicitly()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    Width="{DynamicResource WindowWidth}" />
+            """;
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("not supported on the Window root", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void RuntimeBuilderPrefersWindowResourcesOverApplicationResources()
     {

@@ -93,12 +93,18 @@ public sealed class WclAvaloniaBuilder
         var window = new Window();
         if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
 
+        FrameworkElement? runtimeRootForCleanup = null;
         var rootResources = CreateResourceScope(root);
         if (applicationResources is not null)
             resourceScopes.Push(applicationResources);
         resourceScopes.Push(rootResources.Dictionary);
         try
         {
+            if (root.Properties.Any(property => property.DynamicResourceReference is not null))
+            {
+                var unsupported = root.Properties.First(property => property.DynamicResourceReference is not null);
+                throw new WclException("DynamicResource is not supported on the Window root; apply it to a child FrameworkElement instead.", unsupported.Source);
+            }
             ApplyProperties(window, root);
             if (root.Children.Count > 1)
                 throw new WclException("Window can contain only one root visual element.", root.Source);
@@ -116,6 +122,7 @@ public sealed class WclAvaloniaBuilder
                 window.Content = GetNativeControl(builtRoot);
                 if (GetRuntimeElement(builtRoot) is { } runtimeRoot)
                 {
+                    runtimeRootForCleanup = runtimeRoot;
                     // Merged dictionaries are searched from last to first: window resources
                     // override application resources while application resources remain fallback.
                     if (applicationResources is not null)
@@ -129,9 +136,17 @@ public sealed class WclAvaloniaBuilder
                     window.Closed += (_, _) => runtimeRoot.DisposeBindings();
                 }
             }
-            foreach (var bind in pendingDynamicResourceBindings.ToArray())
-                bind();
-            pendingDynamicResourceBindings.Clear();
+            try
+            {
+                foreach (var bind in pendingDynamicResourceBindings.ToArray())
+                    bind();
+                pendingDynamicResourceBindings.Clear();
+            }
+            catch
+            {
+                runtimeRootForCleanup?.DisposeBindings();
+                throw;
+            }
             return window;
         }
         finally
@@ -344,7 +359,9 @@ public sealed class WclAvaloniaBuilder
             runtimeRoot.AddChild(runtimeChild);
         }
 
-        return new WclAvaloniaPresenter(runtimeRoot, nativeControls);
+        var presenter = new WclAvaloniaPresenter(runtimeRoot, nativeControls);
+        WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, presenter);
+        return presenter;
     }
 
     private static FrameworkElement? GetRuntimeElement(object builtControl) => builtControl switch
@@ -368,6 +385,7 @@ public sealed class WclAvaloniaBuilder
         var inheritedScopes = resourceScopes.ToArray();
         return new WclDataTemplate(content =>
         {
+            var bindingStart = pendingDynamicResourceBindings.Count;
             var pushedScopes = 0;
             try
             {
@@ -384,6 +402,7 @@ public sealed class WclAvaloniaBuilder
                     ?? throw new WclException("The DataTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
                 WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
                 runtimeRoot.DataContext = content;
+                DeferDynamicResourceBindingsUntilParented(runtimeRoot, bindingStart);
                 return runtimeRoot;
             }
             finally
@@ -408,6 +427,7 @@ public sealed class WclAvaloniaBuilder
         var inheritedScopes = resourceScopes.ToArray();
         return new WclControlTemplate(templatedParent =>
         {
+            var bindingStart = pendingDynamicResourceBindings.Count;
             var pushedScopes = 0;
             templateParents.Push(templatedParent);
             try
@@ -425,6 +445,7 @@ public sealed class WclAvaloniaBuilder
                     ?? throw new WclException("The ControlTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
                 WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
                 ApplyRuntimeVisualStateGroups(runtimeRoot, visualRoot);
+                DeferDynamicResourceBindingsUntilParented(runtimeRoot, bindingStart);
                 return runtimeRoot;
             }
             finally
@@ -435,6 +456,33 @@ public sealed class WclAvaloniaBuilder
         });
     }
 
+
+    private void DeferDynamicResourceBindingsUntilParented(FrameworkElement runtimeRoot, int bindingStart)
+    {
+        var count = pendingDynamicResourceBindings.Count - bindingStart;
+        if (count <= 0) return;
+        var bindings = pendingDynamicResourceBindings.GetRange(bindingStart, count);
+        pendingDynamicResourceBindings.RemoveRange(bindingStart, count);
+        EventHandler? handler = null;
+        handler = (_, _) =>
+        {
+            if (runtimeRoot.Parent is null) return;
+            runtimeRoot.VisualTreeChanged -= handler;
+            try
+            {
+                foreach (var bind in bindings) bind();
+            }
+            catch
+            {
+                runtimeRoot.DisposeBindings();
+                throw;
+            }
+        };
+        runtimeRoot.VisualTreeChanged += handler;
+        // A template host may have parented the root before the subscription was attached.
+        if (runtimeRoot.Parent is not null)
+            handler(runtimeRoot, EventArgs.Empty);
+    }
 
     private static void ApplyRuntimeVisualStateGroups(UIElement root, WclElement definition)
     {
@@ -969,6 +1017,8 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
+            if (property.DynamicResourceReference is not null)
+                continue; // Runtime FrameworkElement binding was queued by the WCL property pass.
 
             try
             {
@@ -1397,10 +1447,11 @@ public sealed class WclAvaloniaBuilder
             case "Background":
             case "Foreground":
             {
-                var native = GetNativeControl(runtimeElement);
                 var isBackground = property.Name == "Background";
                 pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<WclSolidColorBrush>(key, brush =>
                 {
+                    var native = WclAvaloniaControlSync.GetNativeContent(runtimeElement)
+                        ?? throw new WclException($"No Avalonia control is registered for '{runtimeElement.GetType().Name}'.", property.Source);
                     var parsed = ParseBrush(brush.Color, property.Source);
                     if (isBackground) SetBackground(native, parsed, property.Source);
                     else SetForeground(native, parsed, property.Source);
