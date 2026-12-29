@@ -17,7 +17,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Keep parser, IR, compatibility registry, Avalonia builder, preview host, and headless tests in separate projects.
 - [x] Verify Linux build and headless tests on B85M.
 - [x] Verify an actual Preview Host launch and basic button interaction on a Linux desktop (user-confirmed).
-- [x] Correct stale prototype notes and keep this plan linked from `ai/logics/README.md`.
+- [x] Correct stale prototype notes and keep this plan linked from `ai/logics/`.
 
 **Exit criteria:** documented current state; reproducible build/test commands; no claim of full WinUI compatibility.
 
@@ -50,8 +50,6 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [ ] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
 - [ ] Define focus, enabled-state inheritance, padding, clipping, and transforms behavior.
 
-**Implementation criteria:** parent/child ownership, namescope, route order, and event-handling behavior are unit-tested without Avalonia. **Remaining work:** panel layout algorithms, dispatcher semantics, and backend translation.
-
 ### Phase 4 — Resources, styles, and templates
 
 - [x] Preserve element-level resource dictionary entries and `x:Key` in the parser IR.
@@ -69,7 +67,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add protected template-part lookup and an `OnApplyTemplate` lifecycle hook invoked after replacement or clearing.
 - [x] Add declarative `[WclTemplatePart]` contracts with required/optional part validation and structured diagnostics.
 - [x] Add dependency-property value-source precedence for local and visual-state values.
-- [ ] Implement setter-based visual-state groups and manual `GoToState` after value-source precedence is stable.
+- [x] Add backend-neutral visual-state groups, states, and manual `GoToState` against the current template root.
+- [ ] Implement setter target resolution and atomic application/restoration for state changes.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
@@ -82,8 +81,6 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [ ] Specify keyboard, pointer, focus, disabled, pressed, hover, and accessibility behavior for each control.
 - [ ] Keep control semantics in WCL and rendering details in the backend.
 
-**Exit criteria:** each control has behavioral tests and at least one visual sample; no control is counted as supported based on appearance alone.
-
 ### Phase 6 — Binding and application integration
 
 - [x] Add inherited runtime DataContext with local override/clear behavior and change notifications.
@@ -93,8 +90,6 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [ ] Research `x:Bind` separately; it requires compile-time code generation and is not part of the initial runtime subset.
 - [ ] Define a versioned Designer ↔ WCL request/response contract and preview update lifecycle before IPC work.
 - [ ] Keep Kotlin `xaml-core` authoritative for editing and round-trip preservation.
-
-**Exit criteria:** a preview can update from Designer-owned document data through a documented versioned contract without moving editing responsibilities into WCL.
 
 ### Phase 7 — Composition, animation, and compatibility hardening
 
@@ -117,7 +112,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add dependency-property value-source precedence, then setter-based visual states and transitions.
+1. Implement setter target resolution and atomic application/restoration for visual-state changes.
 2. Consider application/theme resource scopes.
 3. Broaden Binding paths and target properties after templates stabilize.
 

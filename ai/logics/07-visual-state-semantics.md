@@ -1,6 +1,6 @@
 # 07 — Visual State Manager semantics and implementation boundary
 
-- **Status:** research-backed implementation design
+- **Status:** research-backed implementation design; first programmatic group/state model implemented
 - **Reviewed:** 2026-12-29
 - **Reference API:** Microsoft.UI.Xaml / Windows App SDK documentation; the exact Windows App SDK version used as WCL's conformance oracle still needs to be pinned.
 
@@ -35,21 +35,16 @@ When active triggers tie, the first declared trigger wins. A VisualState is acti
 
 Do this before applying state setters. WCL now implements a narrow visual-state value overlay in `DependencyObject`: effective values resolve from visual-state overlays first, then local values, then the metadata default. `SetValueFromVisualState` and `ClearValueFromVisualState` identify an overlay by a stable source token. Calling `SetValue` while an overlay is active updates the retained local value without replacing the effective overlay; clearing the overlay reveals the latest local value or the metadata default.
 
-The initial backend-neutral value-source layer is implemented and tested for:
-
-- metadata default;
-- local value;
-- one or more active visual-state values, keyed by source identity.
-
-The current WCL conflict policy is most-recently-applied overlay wins. This gives deterministic behavior for the low-level value store, but it is not claimed to match WinUI's conflict resolution across active groups. The future VisualStateManager must apply active groups in a stable order and add explicit tests before claiming compatibility.
-
-Keep the API generic and independent of Avalonia. Do not implement this by taking a one-time snapshot of a local value and restoring it later; that loses local changes made while the state is active.
-
 ### Step B — State-group model
 
-Add backend-neutral `WclVisualState` and `WclVisualStateGroup` models. A group owns a unique name, a collection of uniquely named states, and a current-state reference. Different groups are independent. Attach the groups to a template visual root, not globally to a control type.
+Implemented in `Wcl.Runtime/WclVisualStateManager.cs`:
 
-Implement a `GoToState`-like operation that searches the current template's groups by state name, changes the matching group only, and reports whether a state was found. State changes must not rebuild the template or call `OnApplyTemplate`.
+- Backend-neutral `WclVisualState` and `WclVisualStateGroup` models.
+- Ordered groups are associated with one template visual root and have unique names.
+- A group owns uniquely named states and an optional current-state reference.
+- `WclVisualStateManager.GoToState(control, stateName)` searches the current template's groups by state name and changes the matching group only.
+- State changes do not rebuild the template or call `OnApplyTemplate`.
+- This is programmatic only; XAML materialization and setter application are not part of this step.
 
 ### Step C — Setter target resolution
 
@@ -88,7 +83,7 @@ A missing state should return `false` and leave every current state and effectiv
 - Clearing a state layer reveals the latest local value or metadata default.
 - Local values can change while a state layer is active without becoming visible until that layer is removed.
 - Invalid target name, dependency property, target type, or value fails without partial mutation.
-- State changes do not replace template visuals and do not call `OnApplyTemplate`.
+- State changes do not replace template visuals and do not call OnApplyTemplate.
 - No matching VisualTransition means an instantaneous state change.
 
 ## 6. Microsoft references
