@@ -374,10 +374,19 @@ public sealed class ParserTests
         Assert.Equal(2, binding.AncestorLevel);
     }
 
+    [Fact]
+    public void ParsesExplicitOneWayBindingMode()
+    {
+        const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"{Binding Title, Mode=OneWay}\" /></Window>";
+        var binding = WclXamlParser.Parse(xaml).Root.Children[0].FindProperty("Text")!.BindingReference!;
+        Assert.Equal(WclBindingMode.OneWay, binding.Mode);
+    }
+
     [Theory]
     [InlineData("{Binding Text, ElementName=}")]
     [InlineData("{Binding Text, RelativeSource={RelativeSource Self}}")]
     [InlineData("{Binding Text, RelativeSource={RelativeSource FindAncestor}}")]
+    [InlineData("{Binding Title, Mode=OneWay, Mode=OneWay}")]
     [InlineData("{Binding Text, ElementName=Source, RelativeSource={RelativeSource FindAncestor, AncestorType=Grid}}")]
     public void RejectsUnsupportedBindingSourceForms(string expression)
     {
@@ -386,7 +395,7 @@ public sealed class ParserTests
     }
 
     [Theory]
-    [InlineData("{Binding}")][InlineData("{Binding .Title")][InlineData("{Binding Title..Name}")][InlineData("{Binding Title.}")][InlineData("{Binding Title, Mode=OneWay}")][InlineData("{Binding Title")]
+    [InlineData("{Binding}")][InlineData("{Binding .Title")][InlineData("{Binding Title..Name}")][InlineData("{Binding Title.}")][InlineData("{Binding Title")]
     public void RejectsUnsupportedOrMalformedBindingPaths(string expression)
     {
         var xaml=$"""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{expression}" /></Window>""";

@@ -25,9 +25,13 @@ public sealed record WclProperty(
     public WclTemplateBindingReference? TemplateBindingReference { get; init; }
 }
 
+/// <summary>Supported binding update direction.</summary>
+public enum WclBindingMode { OneWay }
+
 /// <summary>A restricted data-only Binding path.</summary>
 public sealed record WclBindingReference(string Path)
 {
+    public WclBindingMode Mode { get; init; } = WclBindingMode.OneWay;
     public string? ElementName { get; init; }
     public string? AncestorType { get; init; }
     public int AncestorLevel { get; init; } = 1;
