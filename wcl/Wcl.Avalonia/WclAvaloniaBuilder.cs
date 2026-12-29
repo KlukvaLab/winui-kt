@@ -40,6 +40,7 @@ public sealed class WclAvaloniaBuilder
     private readonly Stack<WclControl> templateParents = new();
     private readonly Stack<WclNameScope> bindingNameScopes = new();
     private readonly List<Action> pendingDynamicResourceBindings = new();
+    private readonly List<Action> pendingOneTimeBindings = new();
 
     public WclAvaloniaBuilder(
         IWclEventHandlerResolver? eventHandlerResolver = null,
@@ -109,6 +110,7 @@ public sealed class WclAvaloniaBuilder
 
         RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
         pendingDynamicResourceBindings.Clear();
+        pendingOneTimeBindings.Clear();
         var window = new Window();
         if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
 
@@ -161,6 +163,9 @@ public sealed class WclAvaloniaBuilder
                 foreach (var bind in pendingDynamicResourceBindings.ToArray())
                     bind();
                 pendingDynamicResourceBindings.Clear();
+                foreach (var bind in pendingOneTimeBindings.ToArray())
+                    bind();
+                pendingOneTimeBindings.Clear();
             }
             catch
             {
@@ -172,6 +177,7 @@ public sealed class WclAvaloniaBuilder
         finally
         {
             pendingDynamicResourceBindings.Clear();
+            pendingOneTimeBindings.Clear();
             resourceScopes.Pop();
             if (applicationResources is not null)
                 resourceScopes.Pop();
@@ -349,16 +355,7 @@ public sealed class WclAvaloniaBuilder
                     if (binding.Mode == WclBindingMode.TwoWay)
                         throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
                     Action<object?> apply = content => runtimeBorder.Content = content;
-                    if (binding.ElementName is { } elementName)
-                    {
-                        if (!bindingNameScopes.TryPeek(out var scope))
-                            throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
-                        _ = WclBindingExpression.BindElementName(runtimeBorder, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
-                    }
-                    else if (binding.AncestorType is { } ancestorType)
-                        _ = WclBindingExpression.BindRelativeSource(runtimeBorder, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
-                    else
-                        _ = WclBindingExpression.Bind(runtimeBorder, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+                    BindRuntimeValue(runtimeBorder, property, binding, apply);
                     continue;
                 }
                 try
@@ -573,6 +570,7 @@ public sealed class WclAvaloniaBuilder
         return new WclDataTemplate(content =>
         {
             var bindingStart = pendingDynamicResourceBindings.Count;
+            var oneTimeBindingStart = pendingOneTimeBindings.Count;
             var pushedScopes = 0;
             try
             {
@@ -590,6 +588,7 @@ public sealed class WclAvaloniaBuilder
                 WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
                 runtimeRoot.DataContext = content;
                 DeferDynamicResourceBindingsUntilParented(runtimeRoot, bindingStart);
+                DeferOneTimeBindingsUntilParented(runtimeRoot, oneTimeBindingStart);
                 return runtimeRoot;
             }
             finally
@@ -615,6 +614,7 @@ public sealed class WclAvaloniaBuilder
         return new WclControlTemplate(templatedParent =>
         {
             var bindingStart = pendingDynamicResourceBindings.Count;
+            var oneTimeBindingStart = pendingOneTimeBindings.Count;
             var pushedScopes = 0;
             templateParents.Push(templatedParent);
             try
@@ -633,6 +633,7 @@ public sealed class WclAvaloniaBuilder
                 WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
                 ApplyRuntimeVisualStateGroups(runtimeRoot, visualRoot);
                 DeferDynamicResourceBindingsUntilParented(runtimeRoot, bindingStart);
+                DeferOneTimeBindingsUntilParented(runtimeRoot, oneTimeBindingStart);
                 return runtimeRoot;
             }
             finally
@@ -643,6 +644,32 @@ public sealed class WclAvaloniaBuilder
         });
     }
 
+
+    private void DeferOneTimeBindingsUntilParented(FrameworkElement runtimeRoot, int bindingStart)
+    {
+        var count = pendingOneTimeBindings.Count - bindingStart;
+        if (count <= 0) return;
+        var bindings = pendingOneTimeBindings.GetRange(bindingStart, count);
+        pendingOneTimeBindings.RemoveRange(bindingStart, count);
+        EventHandler? handler = null;
+        handler = (_, _) =>
+        {
+            if (runtimeRoot.Parent is null) return;
+            runtimeRoot.VisualTreeChanged -= handler;
+            try
+            {
+                foreach (var bind in bindings) bind();
+            }
+            catch
+            {
+                runtimeRoot.DisposeBindings();
+                throw;
+            }
+        };
+        runtimeRoot.VisualTreeChanged += handler;
+        if (runtimeRoot.Parent is not null)
+            handler(runtimeRoot, EventArgs.Empty);
+    }
 
     private void DeferDynamicResourceBindingsUntilParented(FrameworkElement runtimeRoot, int bindingStart)
     {
@@ -946,6 +973,46 @@ public sealed class WclAvaloniaBuilder
         }
     }
 
+    private void BindRuntimeValue(
+        FrameworkElement runtimeElement,
+        WclProperty property,
+        WclBindingReference binding,
+        Action<object?> apply)
+    {
+        WclNameScope? nameScope = null;
+        if (binding.ElementName is { } elementName && !bindingNameScopes.TryPeek(out nameScope))
+            throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
+
+        void CreateBinding()
+        {
+            var twoWay = binding.Mode == WclBindingMode.TwoWay;
+            var oneTime = binding.Mode == WclBindingMode.OneTime;
+            if (binding.ElementName is { } name)
+            {
+                _ = WclBindingExpression.BindElementName(runtimeElement, nameScope!, name, binding.Path, apply,
+                    binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
+                    twoWay, oneTime);
+            }
+            else if (binding.AncestorType is { } ancestorType)
+            {
+                _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply,
+                    binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
+                    twoWay, oneTime);
+            }
+            else
+            {
+                _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply,
+                    binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
+                    twoWay, oneTime);
+            }
+        }
+
+        if (binding.Mode == WclBindingMode.OneTime)
+            pendingOneTimeBindings.Add(CreateBinding);
+        else
+            CreateBinding();
+    }
+
     private void ApplyRuntimeFrameworkBinding(FrameworkElement runtimeElement, WclElement element, WclProperty property)
     {
         var binding = property.BindingReference ?? throw new InvalidOperationException("Binding reference is missing.");
@@ -963,16 +1030,7 @@ public sealed class WclAvaloniaBuilder
             "Visibility" => x => runtimeElement.Visibility = BindingEnum<WclVisibility>(x, property),
             _ => throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source)
         };
-        if (binding.ElementName is { } elementName)
-        {
-            if (!bindingNameScopes.TryPeek(out var scope))
-                throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
-            _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
-        }
-        else if (binding.AncestorType is { } ancestorType)
-            _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
-        else
-            _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+        BindRuntimeValue(runtimeElement, property, binding, apply);
     }
 
     private void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
@@ -1108,16 +1166,7 @@ public sealed class WclAvaloniaBuilder
                 if (binding.Mode == WclBindingMode.TwoWay &&
                     (property.Name != "Text" || runtimeElement is not Wcl.Runtime.WclTextBox))
                     throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
-                if (binding.ElementName is { } elementName)
-                {
-                    if (!bindingNameScopes.TryPeek(out var scope))
-                        throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
-                    _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue, binding.Mode == WclBindingMode.TwoWay);
-                }
-                else if (binding.AncestorType is { } ancestorType)
-                    _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue, binding.Mode == WclBindingMode.TwoWay);
-                else
-                    _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue, binding.Mode == WclBindingMode.TwoWay);
+                BindRuntimeValue(runtimeElement, property, binding, apply);
                 continue;
             }
             try

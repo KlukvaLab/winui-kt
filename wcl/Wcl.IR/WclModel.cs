@@ -26,7 +26,7 @@ public sealed record WclProperty(
 }
 
 /// <summary>Supported binding update direction.</summary>
-public enum WclBindingMode { OneWay, TwoWay }
+public enum WclBindingMode { OneTime, OneWay, TwoWay }
 
 /// <summary>A restricted data-only Binding path.</summary>
 public sealed record WclBindingReference(string Path)

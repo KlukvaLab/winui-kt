@@ -426,6 +426,14 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesExplicitOneTimeBindingMode()
+    {
+        const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"{Binding Title, Mode=OneTime}\" /></Window>";
+        var binding = WclXamlParser.Parse(xaml).Root.Children[0].FindProperty("Text")!.BindingReference!;
+        Assert.Equal(WclBindingMode.OneTime, binding.Mode);
+    }
+
+    [Fact]
     public void ParsesExplicitOneWayBindingMode()
     {
         const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"{Binding Title, Mode=OneWay}\" /></Window>";

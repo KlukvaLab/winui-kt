@@ -886,6 +886,133 @@ public sealed class AvaloniaBuilderTests
         presenter.RuntimeRoot.DataContext=new BindingTestModel("Replacement context");Assert.Equal("Replacement context",nativeText.Text);
     }
     [Fact]
+    public void RuntimeBuilderOneTimeBindingCapturesInitialDataContextValue()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title, Mode=OneTime}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new BindingTestModel("Initial snapshot");
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var target = Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[0]);
+        var native = Assert.IsType<TextBlock>(presenter.Children[0]);
+
+        Assert.Equal("Initial snapshot", target.Text);
+        Assert.Equal("Initial snapshot", native.Text);
+        model.Title = "Changed source";
+        Assert.Equal("Initial snapshot", target.Text);
+        Assert.Equal("Initial snapshot", native.Text);
+
+        presenter.RuntimeRoot.DataContext = new BindingTestModel("Replacement context");
+        Assert.Equal("Initial snapshot", target.Text);
+        Assert.Equal("Initial snapshot", native.Text);
+    }
+
+    [Fact]
+    public void RuntimeBuilderOneTimeBindingInsideDataTemplateInitializesAfterParentingIncludingLateContent()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <Button>
+                        <Button.ContentTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DisplayName, Mode=OneTime}" />
+                        </DataTemplate>
+                        </Button.ContentTemplate>
+                    </Button>
+                </StackPanel>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+
+        button.Content = new CustomerModel("Initial data-template snapshot");
+        var nativeText = Assert.IsType<TextBlock>(nativeButton.Content);
+        Assert.Equal("Initial data-template snapshot", nativeText.Text);
+
+        ((CustomerModel)button.Content!).DisplayName = "Changed after template creation";
+        Assert.Equal("Initial data-template snapshot", nativeText.Text);
+
+        button.Content = new CustomerModel("Late data-template snapshot");
+        var lateNativeText = Assert.IsType<TextBlock>(nativeButton.Content);
+        Assert.Equal("Late data-template snapshot", lateNativeText.Text);
+        ((CustomerModel)button.Content!).DisplayName = "Changed after late template creation";
+        Assert.Equal("Late data-template snapshot", lateNativeText.Text);
+    }
+
+    [Fact]
+    public void RuntimeBuilderOneTimeBindingHonorsFallbackAndTargetNullValues()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <TextBlock Text="{Binding Missing, Mode=OneTime, FallbackValue=Fallback snapshot}" />
+                    <TextBlock Text="{Binding NullTitle, Mode=OneTime, TargetNullValue=Null snapshot}" />
+                </StackPanel>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), new NullBindingModel());
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var first = Assert.IsType<TextBlock>(presenter.Children[0]);
+        var second = Assert.IsType<TextBlock>(presenter.Children[1]);
+
+        Assert.Equal("Fallback snapshot", first.Text);
+        Assert.Equal("Null snapshot", second.Text);
+    }
+
+    [Fact]
+    public void RuntimeBuilderOneTimeElementNameBindingResolvesForwardReferenceOnce()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <StackPanel>
+                    <TextBlock Text="{Binding Text, Mode=OneTime, ElementName=Source}" />
+                    <TextBlock x:Name="Source" Text="Forward source" />
+                </StackPanel>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var target = Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[0]);
+        var source = Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[1]);
+
+        Assert.Equal("Forward source", target.Text);
+        source.Text = "Changed source";
+        Assert.Equal("Forward source", target.Text);
+    }
+
+    [Fact]
+    public void RuntimeBuilderOneTimeRelativeSourceWaitsForVisualTreeAndDoesNotTrackChanges()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid Opacity="0.25">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Opacity, Mode=OneTime, RelativeSource={RelativeSource FindAncestor, AncestorType=Grid}}" />
+                    </StackPanel>
+                </Grid>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var gridPresenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(gridPresenter.RuntimeRoot);
+        var stackPresenter = Assert.IsType<WclAvaloniaPresenter>(gridPresenter.Children[0]);
+        var target = Assert.IsAssignableFrom<WclTextBlock>(stackPresenter.RuntimeRoot.VisualChildren[0]);
+
+        Assert.Equal("0.25", target.Text);
+        grid.Opacity = 0.75;
+        Assert.Equal("0.25", target.Text);
+    }
+
+    [Fact]
     public void RuntimeBuilderTracksNestedBindingPropertiesAndIntermediateReplacement()
     {
         const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Customer.DisplayName}" /></Window>""";
@@ -1203,6 +1330,11 @@ public sealed class AvaloniaBuilderTests
         public double Fade { get => _fade; set { if (_fade == value) return; _fade = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Fade))); } }
         public double ButtonWidth { get => _buttonWidth; set { if (_buttonWidth == value) return; _buttonWidth = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(ButtonWidth))); } }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private sealed class NullBindingModel
+    {
+        public string? NullTitle => null;
     }
 
     private sealed class BindingTestModel(string title):System.ComponentModel.INotifyPropertyChanged

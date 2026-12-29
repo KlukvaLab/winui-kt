@@ -611,9 +611,14 @@ public static class WclXamlParser
             if (separator <= 0) throw new WclException("Binding options must use Name=Value syntax.", source);
             var key = part[..separator].Trim();
             var option = part[(separator + 1)..].Trim();
-            if (key == "Mode" && !modeSpecified && option is "OneWay" or "TwoWay")
+            if (key == "Mode" && !modeSpecified && option is "OneTime" or "OneWay" or "TwoWay")
             {
-                mode = option == "TwoWay" ? WclBindingMode.TwoWay : WclBindingMode.OneWay;
+                mode = option switch
+                {
+                    "OneTime" => WclBindingMode.OneTime,
+                    "TwoWay" => WclBindingMode.TwoWay,
+                    _ => WclBindingMode.OneWay
+                };
                 modeSpecified = true;
             }
             else if (key == "FallbackValue" && !hasFallbackValue && IsBindingScalar(option))
