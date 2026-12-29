@@ -14,6 +14,7 @@ These notes explain the reasoning behind the code; they do not override the impl
 | [04 — Release process](04-release-process.md) | Tag-triggered Windows pre-releases and binary package limits |
 | [05 — WCL runtime prototype](05-wcl-runtime.md) | What the first Avalonia-backed preview currently implements |
 | [06 — WinUI compatibility architecture](06-winui-runtime-architecture.md) | Target architecture: WinUI-compatible runtime with Avalonia as backend |
+| [07 — Visual State Manager semantics](07-visual-state-semantics.md) | WinUI state groups, setter/value-source requirements, and staged WCL implementation |
 | [Plan — WCL implementation plan](plan.md) | Active implementation milestones, acceptance criteria, and next tasks |
 
 ## Architecture at a glance

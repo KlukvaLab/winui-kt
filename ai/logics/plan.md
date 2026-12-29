@@ -68,7 +68,10 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add per-instance ControlTemplate namescopes, runtime element names, duplicate-name validation, and scope replacement when a template is replaced.
 - [x] Add protected template-part lookup and an `OnApplyTemplate` lifecycle hook invoked after replacement or clearing.
 - [x] Add declarative `[WclTemplatePart]` contracts with required/optional part validation and structured diagnostics.
-- [ ] Expand template support to additional owners, template resources, selectors, visual states, and full WinUI lifecycle semantics.
+- [ ] Add dependency-property value-source precedence for local and visual-state values.
+- [ ] Implement setter-based visual-state groups and manual `GoToState` after value-source precedence is stable.
+- [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
+- [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
 
 **Exit criteria:** a sample can define and resolve local resources/styles predictably; unsupported template features produce source-aware diagnostics.
@@ -114,7 +117,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add visual states and transitions, then expand ControlTemplate to additional templated controls.
+1. Add dependency-property value-source precedence, then setter-based visual states and transitions.
 2. Consider application/theme resource scopes.
 3. Broaden Binding paths and target properties after templates stabilize.
 
