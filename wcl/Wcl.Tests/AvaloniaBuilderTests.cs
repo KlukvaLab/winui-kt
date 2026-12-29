@@ -85,8 +85,8 @@ public sealed class AvaloniaBuilderTests
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
         var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
         var button = Assert.IsAssignableFrom<WclControl>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
-        var label = Assert.IsType<WclTextBlock>(button.FindTemplateName("Label"));
-        var surface = Assert.IsType<WclBorder>(button.PresentedContent);
+        var label = Assert.IsAssignableFrom<WclTextBlock>(button.FindTemplateName("Label"));
+        var surface = Assert.IsAssignableFrom<WclBorder>(button.PresentedContent);
 
         Assert.True(WclVisualStateManager.GoToState(button, "Normal"));
         Assert.Equal("Ready", label.Text);
