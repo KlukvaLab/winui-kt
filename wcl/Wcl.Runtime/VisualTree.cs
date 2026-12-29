@@ -245,7 +245,7 @@ public partial class FrameworkElement : UIElement
         for (UIElement? current = this; current is not null; current = current.Parent)
         {
             if (current is FrameworkElement frameworkElement &&
-                frameworkElement.Resources.TryGetValue(key, frameworkElement.ActualTheme, out value))
+                frameworkElement.Resources.TryGetValue(key, ActualTheme, out value))
                 return true;
         }
 
