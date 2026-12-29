@@ -50,7 +50,7 @@ XAML language namespace:
 
     http://schemas.microsoft.com/winfx/2006/xaml
 
-Elements: Window, Grid, StackPanel, Border, TextBlock, Button, TextBox.
+Elements: Window, Grid, StackPanel, Border, ContentPresenter, TextBlock, Button, TextBox.
 
 Common properties where appropriate: Width, Height, Margin, Padding, Background,
 Foreground, HorizontalAlignment, VerticalAlignment, Text, Content; Window.Title,
@@ -79,7 +79,7 @@ From the repository root:
     dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
     dotnet run --project wcl/Wcl.PreviewHost/Wcl.PreviewHost.csproj
 
-The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime. Button, TextBox and TextBlock have WCL-owned text state; Border uses a WCL content-control model with single-child ownership and Padding-aware layout. Avalonia adapters synchronize those properties, propagate Button Click through WCL routed events, and synchronize TextBox edits back into the runtime model. Framework properties including IsEnabled, Opacity and Visibility are mirrored to native controls. Native Avalonia controls provide leaf rendering and intrinsic measurement.
+The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime. Button, TextBox and TextBlock have WCL-owned text state; Border uses a WCL content-control model with single-child ownership and Padding-aware layout; ContentPresenter owns and lays out one visual child without padding. Avalonia adapters synchronize those properties, propagate Button Click through WCL routed events, and synchronize TextBox edits back into the runtime model. Framework properties including IsEnabled, Opacity and Visibility are mirrored to native controls. Native Avalonia controls provide leaf rendering and intrinsic measurement.
 A custom document and theme can be selected with:
 
     dotnet run --project wcl/Wcl.PreviewHost -- --xaml ./path/to/view.xaml --theme dark

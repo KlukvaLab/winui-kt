@@ -200,6 +200,39 @@ internal sealed class WclAvaloniaBorderProxy : WclBorder, IWclAvaloniaRuntimeCon
     }
 }
 
+internal sealed class WclAvaloniaContentPresenterProxy : WclContentPresenter, IWclAvaloniaRuntimeControl
+{
+    public WclAvaloniaContentPresenterProxy(Border nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => WclAvaloniaControlSync.Sync(this, NativeControl);
+        LayoutInvalidated += (_, args) =>
+        {
+            if (args.Kind == WclLayoutInvalidationKind.Measure)
+                NativeControl.InvalidateMeasure();
+            else
+                NativeControl.InvalidateArrange();
+        };
+        WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
+
+    public Border NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        return base.MeasureOverride(availableSize);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        base.ArrangeOverride(finalSize);
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+}
+
+
 internal static class WclAvaloniaControlSync
 {
     public static void Sync(FrameworkElement source, Control target)

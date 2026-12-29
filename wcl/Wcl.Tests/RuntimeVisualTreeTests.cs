@@ -82,6 +82,29 @@ public sealed class RuntimeVisualTreeTests
     }
 
     [Fact]
+    public void ContentPresenterMeasuresAndArrangesItsVisualChild()
+    {
+        var presenter = new WclContentPresenter();
+        var child = new FixedElement(30, 12)
+        {
+            HorizontalAlignment = WclHorizontalAlignment.Center,
+            VerticalAlignment = WclVerticalAlignment.Center
+        };
+
+        presenter.Content = child;
+        presenter.Measure(new WclSize(100, 50));
+        presenter.Arrange(new WclRect(10, 20, 80, 40));
+
+        Assert.Equal(new WclSize(30, 12), presenter.DesiredSize);
+        Assert.Equal(new WclRect(35, 34, 30, 12), child.ArrangedRect);
+        Assert.Same(presenter, child.Parent);
+
+        presenter.Content = null;
+        Assert.Null(child.Parent);
+        Assert.Empty(presenter.VisualChildren);
+    }
+
+    [Fact]
     public void NameScopeResolvesAndRejectsDuplicateNames()
     {
         var scope = new WclNameScope();

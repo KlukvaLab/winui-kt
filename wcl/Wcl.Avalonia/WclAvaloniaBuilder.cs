@@ -171,6 +171,30 @@ public sealed class WclAvaloniaBuilder
             }
             return runtimeBorder;
         }
+        if (descriptor.Kind == WclControlKind.ContentPresenter)
+        {
+            var nativeHost = new Border();
+            var runtimePresenter = new WclAvaloniaContentPresenterProxy(nativeHost);
+            if (!string.IsNullOrWhiteSpace(element.Name)) nativeHost.Name = element.Name;
+            if (element.Children.Count > 1)
+                throw new WclException("ContentPresenter can contain only one child element.", element.Source);
+
+            ApplyRuntimeFrameworkProperties(runtimePresenter, element);
+            if (element.Children.Count == 1)
+            {
+                var builtChild = BuildRuntimeControl(element.Children[0]);
+                var runtimeChild = builtChild switch
+                {
+                    WclAvaloniaPresenter nestedPresenter => nestedPresenter.RuntimeRoot,
+                    FrameworkElement frameworkElement => frameworkElement,
+                    _ => new WclAvaloniaElementProxy(GetNativeControl(builtChild))
+                };
+                runtimePresenter.Content = runtimeChild;
+                nativeHost.Child = GetNativeControl(builtChild);
+            }
+            return runtimePresenter;
+        }
+
         if (descriptor.Kind is not (WclControlKind.Grid or WclControlKind.StackPanel))
             return BuildControl(element, BuildControl);
 
@@ -420,6 +444,7 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.Grid => new Grid(),
             WclControlKind.StackPanel => new StackPanel(),
             WclControlKind.Border => new Border(),
+            WclControlKind.ContentPresenter => new ContentControl(),
             WclControlKind.TextBlock => new TextBlock(),
             WclControlKind.Button => new Wcl.Controls.WclButton(),
             WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
@@ -476,6 +501,13 @@ public sealed class WclAvaloniaBuilder
                     throw new WclException("Border can contain at most one child element.", element.Source);
                 if (element.Children.Count == 1)
                     ((Border)control).Child = buildChild(element.Children[0]);
+                break;
+
+            case WclControlKind.ContentPresenter:
+                if (element.Children.Count > 1)
+                    throw new WclException("ContentPresenter can contain only one child element.", element.Source);
+                if (element.Children.Count == 1)
+                    ((ContentControl)control).Content = buildChild(element.Children[0]);
                 break;
 
             case WclControlKind.Button:
