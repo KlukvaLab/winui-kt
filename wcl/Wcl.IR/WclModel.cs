@@ -35,6 +35,10 @@ public sealed record WclBindingReference(string Path)
     public string? ElementName { get; init; }
     public string? AncestorType { get; init; }
     public int AncestorLevel { get; init; } = 1;
+    public string? FallbackValue { get; init; }
+    public bool HasFallbackValue { get; init; }
+    public string? TargetNullValue { get; init; }
+    public bool HasTargetNullValue { get; init; }
 }
 
 /// <summary>A restricted TemplateBinding reference to a templated control property.</summary>

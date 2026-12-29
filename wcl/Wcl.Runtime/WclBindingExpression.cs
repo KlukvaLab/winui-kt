@@ -12,11 +12,16 @@ public sealed class WclBindingExpression : IDisposable
     private readonly Func<object?> _sourceResolver;
     private readonly WclNameScope? _nameScope;
     private readonly bool _trackVisualTree;
+    private readonly object? _fallbackValue;
+    private readonly bool _hasFallbackValue;
+    private readonly object? _targetNullValue;
+    private readonly bool _hasTargetNullValue;
     private readonly List<SourceSubscription?> _subscriptions = new();
     private bool _disposed;
 
     private WclBindingExpression(FrameworkElement target, string path, Action<object?> apply,
-        Func<object?> sourceResolver, WclNameScope? nameScope = null, bool trackVisualTree = false)
+        Func<object?> sourceResolver, WclNameScope? nameScope = null, bool trackVisualTree = false,
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
     {
         _target = target;
         Path = path;
@@ -25,6 +30,10 @@ public sealed class WclBindingExpression : IDisposable
         _sourceResolver = sourceResolver;
         _nameScope = nameScope;
         _trackVisualTree = trackVisualTree;
+        _fallbackValue = fallbackValue;
+        _hasFallbackValue = hasFallbackValue;
+        _targetNullValue = targetNullValue;
+        _hasTargetNullValue = hasTargetNullValue;
         if (nameScope is not null) nameScope.Changed += OnSourceScopeChanged;
         if (trackVisualTree) target.VisualTreeChanged += OnVisualTreeChanged;
         if (ReferenceEquals(sourceResolver, null)) throw new ArgumentNullException(nameof(sourceResolver));
@@ -36,35 +45,38 @@ public sealed class WclBindingExpression : IDisposable
     public string Path { get; }
 
     /// <summary>Creates a one-way binding to the target's effective DataContext.</summary>
-    public static WclBindingExpression Bind(FrameworkElement target, string path, Action<object?> apply)
+    public static WclBindingExpression Bind(FrameworkElement target, string path, Action<object?> apply,
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
     {
         ValidateArguments(target, path, apply);
-        var expression = new WclBindingExpression(target, path, apply, () => target.DataContext);
+        var expression = new WclBindingExpression(target, path, apply, () => target.DataContext, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue);
         target.RegisterBinding(expression);
         return expression;
     }
 
     /// <summary>Creates a one-way binding to an element resolved in the supplied namescope.</summary>
     public static WclBindingExpression BindElementName(FrameworkElement target, WclNameScope scope,
-        string elementName, string path, Action<object?> apply)
+        string elementName, string path, Action<object?> apply,
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
     {
         ValidateArguments(target, path, apply);
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(elementName);
-        var expression = new WclBindingExpression(target, path, apply, () => scope.FindName(elementName), scope);
+        var expression = new WclBindingExpression(target, path, apply, () => scope.FindName(elementName), scope, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue);
         target.RegisterBinding(expression);
         return expression;
     }
 
     /// <summary>Creates a one-way binding to the requested ancestor in the visual tree.</summary>
     public static WclBindingExpression BindRelativeSource(FrameworkElement target, string ancestorType,
-        int ancestorLevel, string path, Action<object?> apply)
+        int ancestorLevel, string path, Action<object?> apply,
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
     {
         ValidateArguments(target, path, apply);
         ArgumentException.ThrowIfNullOrWhiteSpace(ancestorType);
         if (ancestorLevel < 1) throw new ArgumentOutOfRangeException(nameof(ancestorLevel));
         var expression = new WclBindingExpression(target, path, apply,
-            () => FindAncestor(target, ancestorType, ancestorLevel), trackVisualTree: true);
+            () => FindAncestor(target, ancestorType, ancestorLevel), trackVisualTree: true, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue);
         target.RegisterBinding(expression);
         return expression;
     }
@@ -139,9 +151,10 @@ public sealed class WclBindingExpression : IDisposable
         if (_disposed) return;
         ClearSubscriptionsFrom(changedSegment);
         object? current = changedSegment == 0 ? _sourceResolver() : GetValueAt(changedSegment - 1);
+        if (current is null) { ApplyFallback(); return; }
         for (var index = changedSegment; index < _segments.Length; index++)
         {
-            if (current is null) { _apply(null); return; }
+            if (current is null) { ApplyFallback(); return; }
             EnsureSubscriptionSlot(index);
             if (current is INotifyPropertyChanged notifying)
             {
@@ -162,11 +175,14 @@ public sealed class WclBindingExpression : IDisposable
 
             var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
             if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
-            { _apply(null); return; }
+            { ApplyFallback(); return; }
             current = property.GetValue(current);
         }
-        _apply(current);
+        if (current is null && _hasTargetNullValue) _apply(_targetNullValue);
+        else _apply(current);
     }
+
+    private void ApplyFallback() => _apply(_hasFallbackValue ? _fallbackValue : null);
 
     private object? GetValueAt(int segmentIndex)
     {

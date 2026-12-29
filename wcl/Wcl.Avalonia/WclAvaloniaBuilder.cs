@@ -263,12 +263,12 @@ public sealed class WclAvaloniaBuilder
                     {
                         if (!bindingNameScopes.TryPeek(out var scope))
                             throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
-                        _ = WclBindingExpression.BindElementName(runtimeBorder, scope, elementName, binding.Path, apply);
+                        _ = WclBindingExpression.BindElementName(runtimeBorder, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
                     }
                     else if (binding.AncestorType is { } ancestorType)
-                        _ = WclBindingExpression.BindRelativeSource(runtimeBorder, ancestorType, binding.AncestorLevel, binding.Path, apply);
+                        _ = WclBindingExpression.BindRelativeSource(runtimeBorder, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
                     else
-                        _ = WclBindingExpression.Bind(runtimeBorder, binding.Path, apply);
+                        _ = WclBindingExpression.Bind(runtimeBorder, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
                     continue;
                 }
                 try
@@ -842,12 +842,12 @@ public sealed class WclAvaloniaBuilder
                 {
                     if (!bindingNameScopes.TryPeek(out var scope))
                         throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
-                    _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply);
+                    _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
                 }
                 else if (binding.AncestorType is { } ancestorType)
-                    _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply);
+                    _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
                 else
-                    _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply);
+                    _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
                 continue;
             }
             try

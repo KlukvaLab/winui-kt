@@ -93,7 +93,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 - [x] Add inherited runtime DataContext with local override/clear behavior and change notifications.
 - [x] Parse a data-only single-property Binding path and resolve it for TextBlock.Text / TextBox.Text in the Avalonia runtime builder.
-- [ ] Extend Binding targets, nested paths, TwoWay/OneTime modes, fallback/null values, validation, and lifecycle semantics. Explicit/default OneWay mode is represented in IR and parsed.
+- [ ] Extend Binding targets, nested paths, TwoWay/OneTime modes, validation, and remaining lifecycle semantics. Explicit/default OneWay plus scalar FallbackValue/TargetNullValue are represented in IR, parsed, and materialized.
 - [x] Add one-way `ElementName` bindings through active namescopes and `RelativeSource FindAncestor` with `AncestorType` / `AncestorLevel`; re-resolve on name registration and visual-tree reparenting. The current Avalonia builder materializes these sources for `TextBlock.Text`, `TextBox.Text`, and `Content` on Button, Border, and ContentPresenter.
 - [ ] Research `x:Bind` separately; it requires compile-time code generation and is not part of the initial runtime subset.
 - [ ] Define a versioned Designer ↔ WCL request/response contract and preview update lifecycle before IPC work.
