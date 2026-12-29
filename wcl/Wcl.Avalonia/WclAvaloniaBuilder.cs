@@ -255,6 +255,16 @@ public sealed class WclAvaloniaBuilder
             WireRuntimeEvents(runtimeCheckBox, element);
             return runtimeCheckBox;
         }
+        if (descriptor.Kind == WclControlKind.ItemsControl)
+        {
+            var items = ParseRuntimeItemsControlItems(element);
+            var runtimeItemsControl = new WclAvaloniaItemsControlProxy(new Wcl.Controls.WclItemsControl());
+            runtimeItemsControl.SetItems(items);
+            ApplyElementStyle(runtimeItemsControl, element);
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeItemsControl.NativeControl.Name = element.Name;
+            ApplyRuntimeLeafProperties(runtimeItemsControl, element);
+            return runtimeItemsControl;
+        }
         if (descriptor.Kind == WclControlKind.ComboBox)
         {
             var items = ParseRuntimeComboBoxItems(element);
@@ -415,6 +425,28 @@ public sealed class WclAvaloniaBuilder
         ApplyProperties(presenter, element);
         WireEvents(presenter, element, descriptor.Kind);
         return presenter;
+    }
+
+    private static IReadOnlyList<WclItemsControlItem> ParseRuntimeItemsControlItems(WclElement itemsControl)
+    {
+        var items = new List<WclItemsControlItem>(itemsControl.Children.Count);
+        foreach (var child in itemsControl.Children)
+        {
+            var descriptor = WclCompatibilityRegistry.Resolve(child);
+            if (descriptor.Kind != WclControlKind.TextBlock)
+                throw new WclException("ItemsControl can contain only TextBlock items in this WCL subset.", child.Source);
+            if (child.Children.Count != 0 || child.PropertyElements.Count != 0 || child.Events.Count != 0)
+                throw new WclException("ItemsControl TextBlock items must be leaves without property elements or events.", child.Source);
+            var unsupported = child.Properties.FirstOrDefault(property => property.Name != "Text");
+            if (unsupported is not null)
+                throw new WclException($"ItemsControl TextBlock item property '{unsupported.Name}' is not supported in this WCL subset.", unsupported.Source);
+            var text = child.FindProperty("Text")
+                ?? throw new WclException("ItemsControl TextBlock items require a literal Text attribute.", child.Source);
+            if (text.BindingReference is not null || text.StaticResourceReference is not null || text.DynamicResourceReference is not null)
+                throw new WclException("ItemsControl TextBlock item text must be a literal string in this WCL subset.", text.Source);
+            items.Add(new WclItemsControlItem(text.Value));
+        }
+        return items.AsReadOnly();
     }
 
     private static IReadOnlyList<WclComboBoxItemData> ParseRuntimeComboBoxItems(WclElement comboBox)
@@ -1278,6 +1310,7 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.CheckBox => new Wcl.Controls.WclCheckBox(),
             WclControlKind.ComboBox => new Wcl.Controls.WclComboBox(),
             WclControlKind.ComboBoxItem => new Wcl.Controls.WclComboBoxItem(),
+            WclControlKind.ItemsControl => new Wcl.Controls.WclItemsControl(),
             WclControlKind.ScrollViewer => new Wcl.Controls.WclScrollViewer(),
             WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
             WclControlKind.Window => throw new WclException(
@@ -1348,6 +1381,12 @@ public sealed class WclAvaloniaBuilder
                     throw new WclException("ContentPresenter can contain only one child element.", element.Source);
                 if (element.Children.Count == 1)
                     ((ContentControl)control).Content = buildChild(element.Children[0]);
+                break;
+
+            case WclControlKind.ItemsControl:
+                var itemsControl = (ItemsControl)control;
+                foreach (var item in ParseRuntimeItemsControlItems(element))
+                    itemsControl.Items.Add(item.Text);
                 break;
 
             case WclControlKind.ComboBox:
@@ -1781,6 +1820,7 @@ public sealed class WclAvaloniaBuilder
             "Button" or "Border" or "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding" },
             "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked" },
             "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex" },
+            "ItemsControl" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
             "ScrollViewer" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "HorizontalScrollBarVisibility", "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange" },
             "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping" },
             _ => throw new WclException($"Style TargetType '{definition.TargetType}' is not supported.", definition.Source)

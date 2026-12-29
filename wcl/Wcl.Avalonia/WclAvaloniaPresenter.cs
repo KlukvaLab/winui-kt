@@ -271,6 +271,46 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
     }
 }
 
+internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl, IWclAvaloniaRuntimeControl
+{
+    private IReadOnlyList<WclItemsControlItem>? _nativeItemsSnapshot;
+
+    public WclAvaloniaItemsControlProxy(global::Wcl.Controls.WclItemsControl nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => SyncToNative();
+        SyncToNative();
+    }
+
+    public global::Wcl.Controls.WclItemsControl NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        _ = base.MeasureOverride(availableSize);
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        base.ArrangeOverride(finalSize);
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+
+    private void SyncToNative()
+    {
+        if (!ReferenceEquals(_nativeItemsSnapshot, Items))
+        {
+            NativeControl.Items.Clear();
+            foreach (var item in Items)
+                NativeControl.Items.Add(item.Text);
+            _nativeItemsSnapshot = Items;
+        }
+        WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
+}
+
 internal sealed class WclAvaloniaScrollViewerProxy : WclScrollViewer, IWclAvaloniaRuntimeControl
 {
     public WclAvaloniaScrollViewerProxy(global::Wcl.Controls.WclScrollViewer nativeControl)

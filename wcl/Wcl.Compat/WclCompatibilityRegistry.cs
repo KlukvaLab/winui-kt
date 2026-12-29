@@ -14,6 +14,7 @@ public enum WclControlKind
     CheckBox,
     ComboBox,
     ComboBoxItem,
+    ItemsControl,
     ScrollViewer,
     TextBox
 }
@@ -66,6 +67,9 @@ public static class WclCompatibilityRegistry
                 new[] { "SelectionChanged" }),
             ["ComboBoxItem"] = Create("ComboBoxItem", "WCL.ComboBoxItem", WclControlKind.ComboBoxItem,
                 new[] { "Content", "IsEnabled" }),
+            ["ItemsControl"] = Create("ItemsControl", "WCL.ItemsControl", WclControlKind.ItemsControl,
+                new[] { "Style", "Width", "Height", "Margin", "Foreground", "HorizontalAlignment",
+                    "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["ScrollViewer"] = Create("ScrollViewer", "WCL.ScrollViewer", WclControlKind.ScrollViewer,
                 new[] { "Style", "Width", "Height", "Margin", "Content", "HorizontalScrollBarVisibility",
                     "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "HorizontalAlignment",

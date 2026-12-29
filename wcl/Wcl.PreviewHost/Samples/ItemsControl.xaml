@@ -1,0 +1,15 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL ItemsControl" Width="560" Height="340">
+    <StackPanel Margin="24" Spacing="12">
+        <TextBlock Text="Static ItemsControl text entries" />
+        <Border Padding="12">
+            <ItemsControl>
+                <TextBlock Text="First result" />
+                <TextBlock Text="Second result" />
+                <TextBlock Text="Third result" />
+                <TextBlock Text="Fourth result" />
+            </ItemsControl>
+        </Border>
+        <TextBlock Text="ItemsControl currently converts each TextBlock item to a static string. Item templates and ItemsSource are not implemented." />
+    </StackPanel>
+</Window>

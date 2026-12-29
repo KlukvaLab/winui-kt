@@ -91,7 +91,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial two-state CheckBox with a WCL-owned indicator template, IsChecked state/OneWay Binding, and Click/Checked/Unchecked event paths. IsThreeState, indeterminate state, TwoWay Binding and complete focus/accessibility semantics remain deferred.
 - [x] Add an initial ScrollViewer wrapper with single content, scrollbar visibility and bring-into-view settings, delegating viewport/offset/scrollbar mechanics to Avalonia.
 - [x] Add an initial ComboBox subset with static ComboBoxItem strings, backend-neutral SelectedIndex, OneWay Binding/Style setters, and routed SelectionChanged; Avalonia supplies popup and keyboard interaction.
-- [ ] Expand controls incrementally: ItemsControl/ListView, then NavigationView based on demand.
+- [x] Add an initial ItemsControl subset with immutable static string items declared by TextBlock children; Avalonia supplies the default vertical item presentation. ItemsSource, templates, binding, selection and virtualization remain deferred.
+- [ ] Expand controls incrementally: ListView, then NavigationView based on demand.
 - [ ] Specify keyboard, pointer, focus, disabled, pressed, hover, and accessibility behavior for each control.
 - [ ] Keep control semantics in WCL and rendering details in the backend.
 
@@ -128,7 +129,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 1. Finish responsive layout hardening: resize-driven remeasurement and nested Grid/StackPanel constraints now have regression coverage; continue with Grid Auto/Pixel/Star edge cases and verify clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
 2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
-3. Expand controls with ItemsControl/ListView, then define keyboard, focus, pointer, and accessibility behavior for each. CheckBox has an initial two-state implementation; ScrollViewer delegates scrolling mechanics to Avalonia; ComboBox has static items and index selection while editable/data-bound item sources remain open.
+3. Expand controls with ListView, then define keyboard, focus, pointer, and accessibility behavior for each. ItemsControl currently supports only static TextBlock strings; CheckBox is two-state; ScrollViewer and ComboBox delegate platform interaction to Avalonia within their limited WCL APIs.
 4. Extend Binding with OneTime and validation only after the remaining target lifecycle and disposal behavior has regression coverage.
 
 ## Verification commands

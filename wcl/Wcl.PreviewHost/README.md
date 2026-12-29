@@ -57,3 +57,8 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## ComboBox sample
 
 `Samples/ComboBox.xaml` demonstrates static `ComboBoxItem` children, an initial `SelectedIndex`, and a disabled item. The initial subset requires each item to have a literal `Content` string. `SelectedIndex` is a WCL runtime property and supports OneWay Binding and Style setters. The popup, keyboard navigation, selection visuals and native `SelectionChanged` mechanics are delegated to Avalonia's ComboBox.
+
+
+## ItemsControl sample
+
+`Samples/ItemsControl.xaml` demonstrates a static list of `TextBlock` entries. In this initial subset each child must contain only one literal `Text` value; WCL snapshots those strings into its runtime item model and projects them into Avalonia's native `ItemsControl`. Avalonia supplies the default vertical item presentation. Per-item properties, visual child controls, `ItemsSource`, data templates, item bindings, selection and virtualization are not implemented yet.

@@ -156,6 +156,29 @@ public class WclCheckBox : WclControl
     }
 }
 
+/// <summary>One static text item in the initial WCL ItemsControl subset.</summary>
+public sealed record WclItemsControlItem(string Text);
+
+/// <summary>Backend-neutral ItemsControl with a static list of text items.</summary>
+public class WclItemsControl : WclControl
+{
+    private IReadOnlyList<WclItemsControlItem> _items = Array.AsReadOnly(Array.Empty<WclItemsControlItem>());
+
+    /// <summary>Gets the immutable snapshot of the ItemsControl items.</summary>
+    public IReadOnlyList<WclItemsControlItem> Items => _items;
+
+    /// <summary>Replaces all static text items.</summary>
+    public void SetItems(IEnumerable<WclItemsControlItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var replacement = items.ToArray();
+        if (replacement.Any(item => item is null))
+            throw new ArgumentException("ItemsControl items cannot contain null entries.", nameof(items));
+        _items = Array.AsReadOnly(replacement);
+        NotifyStateChanged();
+    }
+}
+
 /// <summary>One static item in the initial WCL ComboBox subset.</summary>
 public sealed record WclComboBoxItemData(string Content, bool IsEnabled = true);
 
