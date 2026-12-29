@@ -147,6 +147,51 @@ public sealed class WclInputAccessibilityTests
     }
 
     [Fact]
+    public void RuntimeStyleSetsFocusAndAutomationMetadataWithLocalValuePrecedence()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style x:Key="AccessibleButton" TargetType="Button">
+                        <Setter Property="Focusable" Value="True" />
+                        <Setter Property="TabIndex" Value="7" />
+                        <Setter Property="AutomationProperties.Name" Value="Styled action" />
+                        <Setter Property="AutomationProperties.HelpText" Value="Styled help" />
+                        <Setter Property="AutomationProperties.AutomationId" Value="styled-action" />
+                    </Style>
+                </Window.Resources>
+                <StackPanel>
+                    <Button Style="{StaticResource AccessibleButton}"
+                            TabIndex="2" AutomationProperties.Name="Local action" />
+                </StackPanel>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsType<Wcl.Controls.WclButton>(Assert.Single(presenter.Children));
+        var runtime = Assert.IsAssignableFrom<Wcl.Runtime.FrameworkElement>(presenter.RuntimeRoot.VisualChildren[0]);
+
+        Assert.True(runtime.Focusable);
+        Assert.Equal(2, runtime.TabIndex);
+        Assert.Equal("Local action", runtime.AutomationName);
+        Assert.Equal("Styled help", runtime.AutomationHelpText);
+        Assert.Equal("styled-action", runtime.AutomationId);
+        Assert.True(button.Focusable);
+        Assert.Equal(2, button.TabIndex);
+        Assert.Equal("Local action", AutomationProperties.GetName(button));
+        Assert.Equal("Styled help", AutomationProperties.GetHelpText(button));
+        Assert.Equal("styled-action", AutomationProperties.GetAutomationId(button));
+
+        runtime.ClearValue(Wcl.Runtime.FrameworkElement.TabIndexProperty);
+        runtime.ClearValue(Wcl.Runtime.FrameworkElement.AutomationNameProperty);
+        Assert.Equal(7, runtime.TabIndex);
+        Assert.Equal("Styled action", runtime.AutomationName);
+        Assert.Equal(7, button.TabIndex);
+        Assert.Equal("Styled action", AutomationProperties.GetName(button));
+    }
+
+    [Fact]
     public void DirectBuilderAppliesFocusableAndAutomationMetadata()
     {
         const string xaml = """

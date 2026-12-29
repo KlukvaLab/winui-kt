@@ -1053,10 +1053,6 @@ public sealed class WclAvaloniaBuilder
                 continue;
             if (TryApplyRuntimeAccessibilityBinding(runtimeElement, property))
                 continue;
-            if (TryApplyInputAccessibilityProperty(
-                WclAvaloniaControlSync.TryGetRegisteredNativeControl(runtimeElement)
-                    ?? throw new InvalidOperationException($"No native control is registered for '{runtimeElement.GetType().Name}'."), property))
-                continue;
             if (property.BindingReference is not null)
             {
                 ApplyRuntimeFrameworkBinding(runtimeElement, element, property);
@@ -1161,8 +1157,6 @@ public sealed class WclAvaloniaBuilder
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
                 continue;
             if (TryApplyRuntimeAccessibilityBinding(runtimeElement, property))
-                continue;
-            if (TryApplyInputAccessibilityProperty(GetNativeControl(runtimeElement), property))
                 continue;
             if (property.BindingReference is { } binding)
             {
@@ -1883,40 +1877,46 @@ public sealed class WclAvaloniaBuilder
 
     private bool TryApplyRuntimeAccessibilityBinding(FrameworkElement runtimeElement, WclProperty property)
     {
-        if (property.BindingReference is not { } binding)
+        var name = property.Name;
+        if (name is not ("Focusable" or "TabIndex" or "AutomationProperties.Name" or
+            "AutomationProperties.HelpText" or "AutomationProperties.AutomationId"))
             return false;
 
-        Action<object?>? apply = null;
-        var needsNativeControl = property.Name is "Focusable" or "TabIndex" or
-            "AutomationProperties.Name" or "AutomationProperties.HelpText" or "AutomationProperties.AutomationId";
-        if (!needsNativeControl)
-            return false;
-
-        var nativeControl = runtimeElement is IWclAvaloniaRuntimeControl proxy
-            ? proxy.NativeControl
-            : WclAvaloniaControlSync.TryGetRegisteredNativeControl(runtimeElement);
-        if (nativeControl is null)
-            throw new WclException("Input/accessibility property binding requires a native Avalonia control.", property.Source);
-
-        apply = property.Name switch
+        Action<object?> apply = name switch
         {
-            "Focusable" => value =>
-            {
-                if (TryBindingBoolean(value, out var focusable)) nativeControl.Focusable = focusable;
-            },
-            "TabIndex" => value =>
-            {
-                if (TryBindingInteger(value, out var tabIndex)) nativeControl.TabIndex = tabIndex;
-            },
-            "AutomationProperties.Name" => value => AutomationProperties.SetName(nativeControl, BindingString(value)),
-            "AutomationProperties.HelpText" => value => AutomationProperties.SetHelpText(nativeControl, BindingString(value)),
-            "AutomationProperties.AutomationId" => value => AutomationProperties.SetAutomationId(nativeControl, BindingString(value)),
-            _ => null
+            "Focusable" => value => runtimeElement.Focusable = value is null ? null : BindingBoolean(value, property),
+            "TabIndex" => value => runtimeElement.TabIndex = value is null ? null : BindingInteger(value, property),
+            "AutomationProperties.Name" => value => runtimeElement.AutomationName = BindingString(value),
+            "AutomationProperties.HelpText" => value => runtimeElement.AutomationHelpText = BindingString(value),
+            "AutomationProperties.AutomationId" => value => runtimeElement.AutomationId = BindingString(value),
+            _ => throw new InvalidOperationException()
         };
-        if (apply is null)
+
+        if (property.BindingReference is { } binding)
+        {
+            BindRuntimeValue(runtimeElement, property, binding, apply);
+            return true;
+        }
+
+        if (property.StaticResourceReference is not null || property.DynamicResourceReference is not null ||
+            property.TemplateBindingReference is not null)
             return false;
 
-        BindRuntimeValue(runtimeElement, property, binding, apply);
+        try
+        {
+            switch (name)
+            {
+                case "Focusable": runtimeElement.Focusable = bool.Parse(property.Value); break;
+                case "TabIndex": runtimeElement.TabIndex = int.Parse(property.Value, NumberStyles.Integer, CultureInfo.InvariantCulture); break;
+                case "AutomationProperties.Name": runtimeElement.AutomationName = property.Value; break;
+                case "AutomationProperties.HelpText": runtimeElement.AutomationHelpText = property.Value; break;
+                case "AutomationProperties.AutomationId": runtimeElement.AutomationId = property.Value; break;
+            }
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException($"Invalid value '{property.Value}' for property '{name}'.", property.Source, exception);
+        }
         return true;
     }
 
@@ -2058,15 +2058,15 @@ public sealed class WclAvaloniaBuilder
     {
         var allowed = definition.TargetType switch
         {
-            "FrameworkElement" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
-            "Grid" or "StackPanel" or "ContentPresenter" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
-            "Button" or "Border" or "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding" },
-            "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked" },
-            "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex" },
-            "ItemsControl" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
-            "ListView" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex" },
-            "ScrollViewer" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "HorizontalScrollBarVisibility", "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange" },
-            "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping" },
+            "FrameworkElement" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "Grid" or "StackPanel" or "ContentPresenter" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "Button" or "Border" or "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "ItemsControl" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "ListView" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "ScrollViewer" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "HorizontalScrollBarVisibility", "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             _ => throw new WclException($"Style TargetType '{definition.TargetType}' is not supported.", definition.Source)
         };
         foreach (var setter in definition.Setters)
@@ -2098,6 +2098,9 @@ public sealed class WclAvaloniaBuilder
                     "HorizontalScrollBarVisibility" or "VerticalScrollBarVisibility" => ParseStyleEnum<WclScrollBarVisibility>(setter.Value),
                     "BringIntoViewOnFocusChange" => bool.Parse(setter.Value),
                     "Opacity" => ParseStyleOpacity(setter.Value),
+                    "Focusable" => bool.Parse(setter.Value),
+                    "TabIndex" => int.Parse(setter.Value, NumberStyles.Integer, CultureInfo.InvariantCulture),
+                    "AutomationProperties.Name" or "AutomationProperties.HelpText" or "AutomationProperties.AutomationId" => setter.Value,
                     "Text" => setter.Value,
                     "TextWrapping" => ParseStyleEnum<WclTextWrapping>(setter.Value),
                     _ => throw new WclException($"Style Setter property '{setter.Property}' is not supported.", setter.Source)
@@ -2208,6 +2211,16 @@ public sealed class WclAvaloniaBuilder
                     target.SetValueFromStyle(FrameworkElement.IsEnabledProperty, setter, enabled); break;
                 case "Opacity" when setter.Value is double opacity:
                     target.SetValueFromStyle(FrameworkElement.OpacityProperty, setter, opacity); break;
+                case "Focusable" when setter.Value is bool focusable:
+                    target.SetValueFromStyle(FrameworkElement.FocusableProperty, setter, focusable); break;
+                case "TabIndex" when setter.Value is int tabIndex:
+                    target.SetValueFromStyle(FrameworkElement.TabIndexProperty, setter, tabIndex); break;
+                case "AutomationProperties.Name" when setter.Value is string automationName:
+                    target.SetValueFromStyle(FrameworkElement.AutomationNameProperty, setter, automationName); break;
+                case "AutomationProperties.HelpText" when setter.Value is string automationHelpText:
+                    target.SetValueFromStyle(FrameworkElement.AutomationHelpTextProperty, setter, automationHelpText); break;
+                case "AutomationProperties.AutomationId" when setter.Value is string automationId:
+                    target.SetValueFromStyle(FrameworkElement.AutomationIdProperty, setter, automationId); break;
                 case "IsChecked" when setter.Value is bool isChecked && target is Wcl.Runtime.WclCheckBox checkBox:
                     checkBox.SetValueFromStyle(Wcl.Runtime.WclCheckBox.IsCheckedProperty, setter, isChecked); break;
                 case "SelectedIndex" when setter.Value is int selectedIndex && target is Wcl.Runtime.WclComboBox comboBox:

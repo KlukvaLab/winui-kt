@@ -361,6 +361,26 @@ public partial class FrameworkElement : UIElement
         DependencyProperty<double>.Register<FrameworkElement>(
             "Opacity", new PropertyMetadata<double>(1d, value => double.IsFinite(value) && value is >= 0 and <= 1, OnPresentationPropertyChanged));
 
+    /// <summary>Identifies the optional focusability override.</summary>
+    public static readonly DependencyProperty<bool?> FocusableProperty =
+        DependencyProperty<bool?>.Register<FrameworkElement>(nameof(Focusable), new PropertyMetadata<bool?>(null, propertyChanged: OnPresentationPropertyChanged));
+
+    /// <summary>Identifies the optional tab-order override.</summary>
+    public static readonly DependencyProperty<int?> TabIndexProperty =
+        DependencyProperty<int?>.Register<FrameworkElement>(nameof(TabIndex), new PropertyMetadata<int?>(null, propertyChanged: OnPresentationPropertyChanged));
+
+    /// <summary>Identifies the UI Automation name.</summary>
+    public static readonly DependencyProperty<string?> AutomationNameProperty =
+        DependencyProperty<string?>.Register<FrameworkElement>(nameof(AutomationName), new PropertyMetadata<string?>(null, propertyChanged: OnPresentationPropertyChanged));
+
+    /// <summary>Identifies the UI Automation help text.</summary>
+    public static readonly DependencyProperty<string?> AutomationHelpTextProperty =
+        DependencyProperty<string?>.Register<FrameworkElement>(nameof(AutomationHelpText), new PropertyMetadata<string?>(null, propertyChanged: OnPresentationPropertyChanged));
+
+    /// <summary>Identifies the UI Automation identifier.</summary>
+    public static readonly DependencyProperty<string?> AutomationIdProperty =
+        DependencyProperty<string?>.Register<FrameworkElement>(nameof(AutomationId), new PropertyMetadata<string?>(null, propertyChanged: OnPresentationPropertyChanged));
+
     /// <summary>Gets or sets the requested width; NaN means automatic sizing.</summary>
     public double Width { get => GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
     /// <summary>Gets or sets the requested height; NaN means automatic sizing.</summary>
@@ -377,6 +397,17 @@ public partial class FrameworkElement : UIElement
     public bool IsEnabled { get => GetValue(IsEnabledProperty); set => SetValue(IsEnabledProperty, value); }
     /// <summary>Gets or sets opacity in the inclusive range from zero to one.</summary>
     public double Opacity { get => GetValue(OpacityProperty); set => SetValue(OpacityProperty, value); }
+
+    /// <summary>Gets or sets an optional native focusability override.</summary>
+    public bool? Focusable { get => GetValue(FocusableProperty); set => SetValue(FocusableProperty, value); }
+    /// <summary>Gets or sets an optional native tab-order override.</summary>
+    public int? TabIndex { get => GetValue(TabIndexProperty); set => SetValue(TabIndexProperty, value); }
+    /// <summary>Gets or sets the UI Automation name.</summary>
+    public string? AutomationName { get => GetValue(AutomationNameProperty); set => SetValue(AutomationNameProperty, value); }
+    /// <summary>Gets or sets the UI Automation help text.</summary>
+    public string? AutomationHelpText { get => GetValue(AutomationHelpTextProperty); set => SetValue(AutomationHelpTextProperty, value); }
+    /// <summary>Gets or sets the UI Automation identifier.</summary>
+    public string? AutomationId { get => GetValue(AutomationIdProperty); set => SetValue(AutomationIdProperty, value); }
 
     private static void OnMeasurePropertyChanged<T>(DependencyObject target, T oldValue, T newValue)
     {

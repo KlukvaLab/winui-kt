@@ -1,10 +1,17 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="WCL focus and accessibility" Width="560" Height="380">
+    <Window.Resources>
+        <Style x:Key="AccessibleAction" TargetType="Button">
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="TabIndex" Value="2" />
+            <Setter Property="AutomationProperties.Name" Value="Styled save action" />
+            <Setter Property="AutomationProperties.HelpText" Value="Saves the document currently being edited" />
+        </Style>
+    </Window.Resources>
     <StackPanel Margin="24" Spacing="12">
         <TextBlock Text="Use Tab and Shift+Tab to move between controls." />
-        <Button Content="Save document" Focusable="True" TabIndex="2"
+        <Button Content="Save document" Style="{StaticResource AccessibleAction}"
                 AutomationProperties.Name="Save document"
-                AutomationProperties.HelpText="Saves the document currently being edited"
                 AutomationProperties.AutomationId="save-document" />
         <CheckBox Content="Remember this choice" Focusable="True" TabIndex="0"
                   AutomationProperties.Name="Remember this choice" />
@@ -15,6 +22,6 @@
             <ComboBoxItem Content="Text" />
             <ComboBoxItem Content="Markdown" />
         </ComboBox>
-        <TextBlock Text="Focusable and TabIndex are forwarded to Avalonia. Automation metadata is attached to the native controls." />
+        <TextBlock Text="Focusable, TabIndex and automation metadata can come from Style setters or local values. The local Name overrides the style value." />
     </StackPanel>
 </Window>

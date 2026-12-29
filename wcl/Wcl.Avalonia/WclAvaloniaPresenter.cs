@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Wcl.Runtime;
@@ -608,6 +609,16 @@ internal static class WclAvaloniaControlSync
     {
         target.IsEnabled = source.IsEnabled;
         target.Opacity = source.Opacity;
+        if (source.Focusable is { } focusable) target.Focusable = focusable;
+        else target.ClearValue(InputElement.FocusableProperty);
+        if (source.TabIndex is { } tabIndex) target.TabIndex = tabIndex;
+        else target.ClearValue(InputElement.TabIndexProperty);
+        if (source.AutomationName is { } automationName) AutomationProperties.SetName(target, automationName);
+        else target.ClearValue(AutomationProperties.NameProperty);
+        if (source.AutomationHelpText is { } automationHelpText) AutomationProperties.SetHelpText(target, automationHelpText);
+        else target.ClearValue(AutomationProperties.HelpTextProperty);
+        if (source.AutomationId is { } automationId) AutomationProperties.SetAutomationId(target, automationId);
+        else target.ClearValue(AutomationProperties.AutomationIdProperty);
         target.IsVisible = source.Visibility == WclVisibility.Visible;
         target.Width = source.Width;
         target.Height = source.Height;
