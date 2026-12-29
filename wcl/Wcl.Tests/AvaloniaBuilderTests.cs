@@ -807,6 +807,25 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderBindsFrameworkPropertiesAndTracksSourceChanges()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Button IsEnabled="{Binding Enabled}" Opacity="{Binding Fade}" Width="{Binding ButtonWidth}" /></Window>""";
+        var model = new FrameworkBindingModel { Enabled = false, Fade = 0.4, ButtonWidth = 180 };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var button = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
+        Assert.False(button.IsEnabled);
+        Assert.Equal(0.4, button.Opacity);
+        Assert.Equal(180, button.Width);
+
+        model.Enabled = true;
+        model.Fade = 0.8;
+        model.ButtonWidth = 240;
+        Assert.True(button.IsEnabled);
+        Assert.Equal(0.8, button.Opacity);
+        Assert.Equal(240, button.Width);
+    }
+
+    [Fact]
     public void RuntimeBuilderBindsTextBoxTextToDataContext()
     {
         const string xaml="""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBox Text="{Binding Name}" /></Window>""";
@@ -897,6 +916,17 @@ public sealed class AvaloniaBuilderTests
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
             }
         }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private sealed class FrameworkBindingModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private bool _enabled;
+        private double _fade;
+        private double _buttonWidth;
+        public bool Enabled { get => _enabled; set { if (_enabled == value) return; _enabled = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Enabled))); } }
+        public double Fade { get => _fade; set { if (_fade == value) return; _fade = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Fade))); } }
+        public double ButtonWidth { get => _buttonWidth; set { if (_buttonWidth == value) return; _buttonWidth = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(ButtonWidth))); } }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
 
