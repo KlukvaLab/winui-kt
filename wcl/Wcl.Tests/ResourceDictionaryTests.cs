@@ -49,6 +49,17 @@ public sealed class ResourceDictionaryTests
     }
 
     [Fact]
+    public void RejectsAddingTheSameMergedDictionaryTwice()
+    {
+        var merged = new WclResourceDictionary();
+        var owner = new WclResourceDictionary();
+        owner.AddMergedDictionary(merged);
+
+        Assert.Throws<InvalidOperationException>(() => owner.AddMergedDictionary(merged));
+        Assert.Single(owner.MergedDictionaries);
+    }
+
+    [Fact]
     public void MergedDictionaryChangesPropagateAndCanBeDetached()
     {
         var merged = new WclResourceDictionary();

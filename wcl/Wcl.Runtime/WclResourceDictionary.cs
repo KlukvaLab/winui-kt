@@ -69,10 +69,12 @@ public sealed class WclResourceDictionary
             ? value!
             : throw new KeyNotFoundException($"Resource '{key}' was not found in this dictionary.");
 
-    /// <summary>Adds a merged dictionary, rejecting self-merges and cycles.</summary>
+    /// <summary>Adds a merged dictionary, rejecting duplicate instances, self-merges and cycles.</summary>
     public void AddMergedDictionary(WclResourceDictionary dictionary)
     {
         ArgumentNullException.ThrowIfNull(dictionary);
+        if (_merged.Any(candidate => ReferenceEquals(candidate, dictionary)))
+            throw new InvalidOperationException("The same resource dictionary cannot be merged more than once.");
         if (ReferenceEquals(dictionary, this) ||
             dictionary.ContainsDictionary(this, new HashSet<WclResourceDictionary>(ReferenceEqualityComparer.Instance)))
             throw new InvalidOperationException("Merging this dictionary would create a resource lookup cycle.");
