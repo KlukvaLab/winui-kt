@@ -134,6 +134,57 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderResolvesDoubleResourcesForWidthHeightAndOpacity()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <x:Double x:Key="ControlWidth">240</x:Double>
+                    <x:Double x:Key="ControlHeight">48</x:Double>
+                    <x:Double x:Key="FadedOpacity">0.65</x:Double>
+                </Window.Resources>
+                <Grid>
+                    <Button Content="Run"
+                            Width="{StaticResource ControlWidth}"
+                            Height="{StaticResource ControlHeight}"
+                            Opacity="{StaticResource FadedOpacity}" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(runtimeGrid.VisualChildren[0]);
+
+        Assert.Equal(240, button.Width);
+        Assert.Equal(48, button.Height);
+        Assert.Equal(0.65, button.Opacity);
+        Assert.True(runtimeGrid.Resources.TryGetValue("ControlWidth", out var resource));
+        Assert.Equal(240d, Assert.IsType<double>(resource));
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsInvalidDoubleResourceValues()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <x:Double x:Key="BadWidth">NaN</x:Double>
+                </Window.Resources>
+                <Button Width="{StaticResource BadWidth}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("finite and non-negative", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RuntimeBuilderResolvesThicknessResourcesForPaddingAndMargin()
     {
         const string xaml = """

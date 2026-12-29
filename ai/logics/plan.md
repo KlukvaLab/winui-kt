@@ -59,6 +59,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Parse the narrow `{StaticResource Key}` syntax into a typed, data-only IR reference without executing markup extensions.
 - [x] Resolve a safe `StaticResource` subset for `Background` / `Foreground` in the Avalonia runtime builder, including local and parent scopes.
 - [x] Add `Thickness` resource materialization and resolve `Padding` / `Margin` references.
+- [x] Add finite non-negative `x:Double` resource materialization and resolve `Width`, `Height` and `Opacity` references.
 - [ ] Add theme-aware lookup and dynamic resource updates.
 - [ ] Add styles/setters and explicit target-type validation.
 - [ ] Add control/data template subset and visual states.

@@ -319,13 +319,13 @@ public sealed class WclAvaloniaBuilder
             {
                 switch (property.Name)
                 {
-                    case "Width": runtimeElement.Width = ParseSize(value); break;
-                    case "Height": runtimeElement.Height = ParseSize(value); break;
+                    case "Width": runtimeElement.Width = ParseSizeProperty(property); break;
+                    case "Height": runtimeElement.Height = ParseSizeProperty(property); break;
                     case "Margin": runtimeElement.Margin = ParseRuntimeThicknessProperty(property); break;
                     case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
                     case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
                     case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
-                    case "Opacity": runtimeElement.Opacity = double.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "Opacity": runtimeElement.Opacity = ParseDoubleProperty(property); break;
                     case "Visibility": runtimeElement.Visibility = Enum.Parse<WclVisibility>(value, true); break;
                 }
             }
@@ -371,13 +371,13 @@ public sealed class WclAvaloniaBuilder
                     case "Padding" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
                         textBox.Padding = ParseRuntimeThicknessProperty(property);
                         break;
-                    case "Width": runtimeElement.Width = ParseSize(value); break;
-                    case "Height": runtimeElement.Height = ParseSize(value); break;
+                    case "Width": runtimeElement.Width = ParseSizeProperty(property); break;
+                    case "Height": runtimeElement.Height = ParseSizeProperty(property); break;
                     case "Margin": runtimeElement.Margin = ParseRuntimeThicknessProperty(property); break;
                     case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
                     case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
                     case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
-                    case "Opacity": runtimeElement.Opacity = double.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "Opacity": runtimeElement.Opacity = ParseDoubleProperty(property); break;
                     case "Visibility": runtimeElement.Visibility = Enum.Parse<WclVisibility>(value, true); break;
                     case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan": break;
                     default: throw new WclException($"The WCL Runtime control does not support property '{property.Name}' on '{element.TypeName}'.", property.Source);
@@ -933,6 +933,25 @@ public sealed class WclAvaloniaBuilder
                     value = new WclSolidColorBrush(color.Value.Trim());
                     break;
                 }
+                case "Double":
+                {
+                    if (!string.Equals(resource.NamespaceUri, WclXamlParser.XamlLanguageNamespace, StringComparison.Ordinal))
+                        throw new WclException("Double resources must use the XAML language namespace (x:Double).", resource.Source);
+                    if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
+                        throw new WclException("Double resources cannot contain child or property elements.", resource.Source);
+                    if (resource.Properties.Any(property => property.Name != "Value"))
+                        throw new WclException("Double resources support only inline numeric text.", resource.Source);
+                    var number = resource.FindProperty("Value");
+                    if (number is null || string.IsNullOrWhiteSpace(number.Value))
+                        throw new WclException("Double resources require a non-empty numeric value.", resource.Source);
+                    if (number.StaticResourceReference is not null)
+                        throw new WclException("A Double resource cannot itself use StaticResource in this subset.", number.Source);
+                    if (!double.TryParse(number.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
+                        !double.IsFinite(parsed) || parsed < 0)
+                        throw new WclException($"Invalid Double resource value '{number.Value}'. Values must be finite and non-negative.", number.Source);
+                    value = parsed;
+                    break;
+                }
                 case "Thickness":
                 {
                     if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
@@ -968,7 +987,7 @@ public sealed class WclAvaloniaBuilder
                 }
                 default:
                     throw new WclException(
-                        $"Resource type '{resource.TypeName}' is not supported. The current allow-list contains SolidColorBrush and Thickness.",
+                        $"Resource type '{resource.TypeName}' is not supported. The current allow-list contains SolidColorBrush, Thickness and x:Double.",
                         resource.Source);
             }
 
@@ -987,6 +1006,31 @@ public sealed class WclAvaloniaBuilder
         }
 
         return new ResourceScope(dictionary, entries);
+    }
+
+    private double ParseDoubleProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+        {
+            if (!double.TryParse(property.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
+                !double.IsFinite(parsed))
+                throw new WclException($"Invalid numeric value '{property.Value}' for '{property.Name}'.", property.Source);
+            return parsed;
+        }
+
+        return ResolveResourceValue(property) is double number
+            ? number
+            : throw new WclException(
+                $"StaticResource '{property.StaticResourceReference.Key}' has a value type that is not Double, but property '{property.Name}' requires Double.",
+                property.Source);
+    }
+
+    private double ParseSizeProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseSize(property.Value.Trim());
+
+        return ParseDoubleProperty(property);
     }
 
     private object ResolveResourceValue(WclProperty property)
@@ -1044,10 +1088,10 @@ public sealed class WclAvaloniaBuilder
     private static void EnsureStaticResourcePropertySupported(WclProperty property)
     {
         if (property.StaticResourceReference is not null &&
-            property.Name is not ("Background" or "Foreground" or "Padding" or "Margin"))
+            property.Name is not ("Background" or "Foreground" or "Padding" or "Margin" or "Width" or "Height" or "Opacity"))
         {
             throw new WclException(
-                $"StaticResource is currently supported only for Background, Foreground, Padding and Margin, not '{property.Name}'.",
+                $"StaticResource is currently supported only for Background, Foreground, Padding, Margin, Width, Height and Opacity, not '{property.Name}'.",
                 property.Source);
         }
     }
