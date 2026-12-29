@@ -18,11 +18,11 @@ dotnet run -- --xaml Samples/VisualStates.xaml
 
 - `CommonStates`: `Normal`, `PointerOver`, `Pressed`, and `Disabled`.
 - `FocusStates`: `Unfocused` and `Focused`.
-- State setters update a template-local TextBlock and Border opacity.
+- State setters update a template-local TextBlock and Border opacity. The sample animates opacity only so the label remains anchored while its text changes.
 - Common and focus groups remain independent, so each can hold a state simultaneously.
 - A second, intentionally disabled Button makes the `Disabled` state visible at startup without disabling the interactive example.
 
-The current implementation wires Avalonia pointer and focus events for Button proxies. It does not yet implement VisualTransition durations, storyboards, or general trigger declarations.
+The current implementation wires Avalonia pointer and focus events for Button proxies. `GeneratedDuration` is mapped to Avalonia transitions for the supported opacity and layout properties; the sample intentionally animates opacity only. Storyboards, keyframes and general trigger declarations are not implemented.
 
 
 ## Responsive layout sample
@@ -76,4 +76,4 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 
 ## TextBox visual layer
 
-`Samples/TextBox.xaml` demonstrates the WCL TextBox palette, caret/selection colors, disabled state and a multiline editor. `TextWrapping="Wrap"` is applied to both the editable TextBox and the explanatory TextBlock. The visual layer targets only `WclTextBox` instances and styles the native Fluent template's `PART_BorderElement`; it does not replace Avalonia's `PART_TextPresenter` or scrolling/editing behavior.
+`Samples/TextBox.xaml` demonstrates the WCL TextBox palette, caret/selection colors, disabled state and a multiline editor. `TextWrapping="Wrap"` is applied to both the editable TextBox and the explanatory TextBlock. The TextBox also sets `AcceptsReturn="True"`, because wrapping an editable control requires multiline input to be enabled; `TextWrapping` alone does not turn a single-line editor into a multiline editor. The visual layer targets only `WclTextBox` instances and styles the native Fluent template's `PART_BorderElement`; it does not replace Avalonia's `PART_TextPresenter` or scrolling/editing behavior.

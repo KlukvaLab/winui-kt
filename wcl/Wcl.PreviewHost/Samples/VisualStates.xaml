@@ -20,18 +20,12 @@
                                     <VisualState.Setters>
                                         <Setter Target="Label.Text" Value="Normal — waiting for input" />
                                         <Setter Target="Surface.Opacity" Value="1" />
-                                        <Setter Target="Surface.Width" Value="330" />
-                                        <Setter Target="Surface.Margin" Value="0" />
-                                        <Setter Target="Surface.Padding" Value="16" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="Label.Text" Value="PointerOver — pointer entered" />
                                         <Setter Target="Surface.Opacity" Value="0.72" />
-                                        <Setter Target="Surface.Width" Value="344" />
-                                        <Setter Target="Surface.Margin" Value="4" />
-                                        <Setter Target="Surface.Padding" Value="18" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
@@ -71,7 +65,7 @@
             </Button.Template>
         </Button>
 
-        <TextBlock Text="The next button is intentionally disabled so the Disabled state can be inspected without affecting the interactive example above." />
+        <TextBlock Text="The interactive transition changes opacity only, keeping the label anchored while its text changes. The next button is intentionally disabled so the Disabled state can be inspected without affecting the interactive example above." />
         <Button Width="360" Height="64" IsEnabled="False">
             <Button.Template>
                 <ControlTemplate>
@@ -93,6 +87,6 @@
             </Button.Template>
         </Button>
 
-        <TextBlock Text="Current scope: Button input triggers, literal setters, and GeneratedDuration opacity/layout transitions. Storyboards and keyframes are not implemented." />
+        <TextBlock Text="Current scope: Button input triggers, literal setters, and GeneratedDuration transitions for supported properties such as Opacity. Storyboards and keyframes are not implemented." />
     </StackPanel>
 </Window>

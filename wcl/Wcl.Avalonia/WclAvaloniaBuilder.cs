@@ -1204,6 +1204,9 @@ public sealed class WclAvaloniaBuilder
                     case "TextWrapping" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
                         textBox.TextWrapping = Enum.Parse<WclTextWrapping>(value, true);
                         break;
+                    case "AcceptsReturn" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
+                        textBox.AcceptsReturn = bool.Parse(value);
+                        break;
                     case "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox:
                         checkBox.IsChecked = bool.Parse(value);
                         break;

@@ -82,7 +82,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add structured runtime diagnostics for programmatic templates: stable codes/severity, immutable snapshots and change notifications for template-part warnings, plus typed validation exceptions for duplicate names and missing roots.
 - [x] Add a bounded `VisualTransition` subset: one `GeneratedDuration` per group, applied to supported Avalonia opacity/layout setters; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
-- [x] Add the first WCL-owned Button template with template-bound content/surface properties and WCL pointer-over, pressed, and disabled palette states. Add a WCL TextBox visual layer (surface, focus border, caret and selection palette) by styling Fluent template parts while retaining Avalonia's required TextPresenter/ScrollViewer editing pipeline; a fully independent TextBox template remains deferred until parity can be demonstrated.
+- [x] Add the first WCL-owned Button template with template-bound content/surface properties and WCL pointer-over, pressed, and disabled palette states. Add a WCL TextBox visual layer (surface, focus border, caret and selection palette) by styling Fluent template parts while retaining Avalonia's required TextPresenter/ScrollViewer editing pipeline; support TextWrapping and AcceptsReturn for multiline editing. A fully independent TextBox template remains deferred until parity can be demonstrated.
 
 **Exit criteria:** a sample can define and resolve local resources/styles predictably; unsupported template features produce source-aware diagnostics.
 

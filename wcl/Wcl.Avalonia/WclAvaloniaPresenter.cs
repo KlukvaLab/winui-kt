@@ -456,6 +456,7 @@ internal sealed class WclAvaloniaTextBoxProxy : WclTextBox, IWclAvaloniaRuntimeC
         NativeControl.TextWrapping = TextWrapping == WclTextWrapping.Wrap
             ? global::Avalonia.Media.TextWrapping.Wrap
             : global::Avalonia.Media.TextWrapping.NoWrap;
+        NativeControl.AcceptsReturn = AcceptsReturn;
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }
 }

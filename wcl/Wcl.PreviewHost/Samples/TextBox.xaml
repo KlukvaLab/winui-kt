@@ -4,7 +4,7 @@
         <TextBlock Text="WCL TextBox visual layer" />
         <TextBox Width="420" Text="Edit this text. The caret and selection use the WCL accent." />
         <TextBox Width="420" Text="Disabled text" IsEnabled="False" />
-        <TextBox Width="420" Height="88" TextWrapping="Wrap" Text="This is a multiline editing example. TextWrapping=Wrap keeps long text inside the available line width." />
+        <TextBox Width="420" Height="88" AcceptsReturn="True" TextWrapping="Wrap" Text="This is a multiline editing example. TextWrapping=Wrap keeps long text inside the available line width." />
         <TextBlock TextWrapping="Wrap" Text="The WCL palette styles the native Avalonia TextBox template. Editing, selection, caret, clipboard, IME and scrolling remain provided by Avalonia's TextBox implementation." />
     </StackPanel>
 </Window>

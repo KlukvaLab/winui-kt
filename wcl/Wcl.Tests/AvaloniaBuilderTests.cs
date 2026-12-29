@@ -166,7 +166,7 @@ public sealed class AvaloniaBuilderTests
         const string xaml = """
             <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="320" Height="180">
                 <Grid>
-                    <TextBox Width="220" Height="96" TextWrapping="Wrap" Text="A long editable line that should wrap inside the text box instead of extending horizontally." />
+                    <TextBox Width="220" Height="96" AcceptsReturn="True" TextWrapping="Wrap" Text="A long editable line that should wrap inside the text box instead of extending horizontally." />
                 </Grid>
             </Window>
             """;
@@ -178,6 +178,8 @@ public sealed class AvaloniaBuilderTests
 
         Assert.Equal(WclTextWrapping.Wrap, runtimeTextBox.TextWrapping);
         Assert.Equal(global::Avalonia.Media.TextWrapping.Wrap, nativeTextBox.TextWrapping);
+        Assert.True(runtimeTextBox.AcceptsReturn);
+        Assert.True(nativeTextBox.AcceptsReturn);
         Assert.Equal(runtimeTextBox.Text, nativeTextBox.Text);
     }
 

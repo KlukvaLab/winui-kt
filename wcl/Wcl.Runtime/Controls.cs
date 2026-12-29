@@ -445,12 +445,19 @@ public class WclTextBox : FrameworkElement
             nameof(TextWrapping), new PropertyMetadata<WclTextWrapping>(WclTextWrapping.NoWrap,
                 value => Enum.IsDefined(value), OnTextWrappingChanged));
 
+    /// <summary>Dependency property backing <see cref="AcceptsReturn"/>.</summary>
+    public static readonly DependencyProperty<bool> AcceptsReturnProperty =
+        DependencyProperty<bool>.Register<WclTextBox>(
+            nameof(AcceptsReturn), new PropertyMetadata<bool>(false, propertyChanged: OnAcceptsReturnChanged));
+
     /// <summary>Gets or sets the editable text.</summary>
     public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value ?? string.Empty); }
     /// <summary>Gets or sets inner padding.</summary>
     public WclThickness Padding { get => GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
     /// <summary>Gets or sets whether text wraps at the available line width.</summary>
     public WclTextWrapping TextWrapping { get => GetValue(TextWrappingProperty); set => SetValue(TextWrappingProperty, value); }
+    /// <summary>Gets or sets whether the editor accepts newline characters.</summary>
+    public bool AcceptsReturn { get => GetValue(AcceptsReturnProperty); set => SetValue(AcceptsReturnProperty, value); }
 
     /// <summary>Updates text from a platform editing event without requiring backend-specific state.</summary>
     public event EventHandler? TextEdited;
@@ -479,6 +486,13 @@ public class WclTextBox : FrameworkElement
     }
 
     private static void OnTextWrappingChanged(DependencyObject target, WclTextWrapping oldValue, WclTextWrapping newValue)
+    {
+        var textBox = (WclTextBox)target;
+        textBox.InvalidateMeasure();
+        textBox.NotifyStateChanged();
+    }
+
+    private static void OnAcceptsReturnChanged(DependencyObject target, bool oldValue, bool newValue)
     {
         var textBox = (WclTextBox)target;
         textBox.InvalidateMeasure();
