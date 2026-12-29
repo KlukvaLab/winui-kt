@@ -108,7 +108,7 @@ public partial class FrameworkElement
                 if (requireValue || !_hasValue) throw new KeyNotFoundException($"Dynamic resource {_key} was not found.");
                 return;
             }
-            if (raw is not T typed) throw new InvalidOperationException($"Dynamic resource {_key} has type {raw.GetType().Name}; expected {typeof(T).Name}.");
+            if (raw is not T typed) throw new InvalidOperationException($"Dynamic resource {_key} has type {raw?.GetType().Name ?? "null"}; expected {typeof(T).Name}.");
             if (_hasValue && EqualityComparer<T>.Default.Equals(_lastValue!, typed)) return;
             _apply(typed);
             _lastValue = typed;
