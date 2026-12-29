@@ -12,6 +12,7 @@ public enum WclControlKind
     TextBlock,
     Button,
     CheckBox,
+    ScrollViewer,
     TextBox
 }
 
@@ -57,6 +58,10 @@ public static class WclCompatibilityRegistry
                 new[] { "Style", "Width", "Height", "Margin", "Content", "Foreground", "IsChecked",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
                 new[] { "Click", "Checked", "Unchecked" }),
+            ["ScrollViewer"] = Create("ScrollViewer", "WCL.ScrollViewer", WclControlKind.ScrollViewer,
+                new[] { "Style", "Width", "Height", "Margin", "Content", "HorizontalScrollBarVisibility",
+                    "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "HorizontalAlignment",
+                    "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
                 new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" })

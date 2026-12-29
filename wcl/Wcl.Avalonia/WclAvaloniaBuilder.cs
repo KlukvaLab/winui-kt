@@ -252,6 +252,24 @@ public sealed class WclAvaloniaBuilder
             WireRuntimeEvents(runtimeCheckBox, element);
             return runtimeCheckBox;
         }
+        if (descriptor.Kind == WclControlKind.ScrollViewer)
+        {
+            var runtimeScrollViewer = new WclAvaloniaScrollViewerProxy(new Wcl.Controls.WclScrollViewer());
+            ApplyElementStyle(runtimeScrollViewer, element);
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeScrollViewer.NativeControl.Name = element.Name;
+            if (element.Children.Count > 1)
+                throw new WclException("ScrollViewer can contain at most one content element.", element.Source);
+            if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
+                throw new WclException("ScrollViewer Content cannot be set both as an attribute and as a child element.", element.Source);
+            ApplyRuntimeLeafProperties(runtimeScrollViewer, element);
+            if (element.Children.Count == 1)
+            {
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
+                runtimeScrollViewer.Content = runtimeChild;
+            }
+            return runtimeScrollViewer;
+        }
         if (descriptor.Kind == WclControlKind.TextBox)
         {
             var runtimeTextBox = new WclAvaloniaTextBoxProxy(new Wcl.Controls.WclTextBox());
@@ -993,6 +1011,15 @@ public sealed class WclAvaloniaBuilder
                     case "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox:
                         checkBox.IsChecked = bool.Parse(value);
                         break;
+                    case "HorizontalScrollBarVisibility" when runtimeElement is Wcl.Runtime.WclScrollViewer scrollViewer:
+                        scrollViewer.HorizontalScrollBarVisibility = Enum.Parse<WclScrollBarVisibility>(value, true);
+                        break;
+                    case "VerticalScrollBarVisibility" when runtimeElement is Wcl.Runtime.WclScrollViewer scrollViewer:
+                        scrollViewer.VerticalScrollBarVisibility = Enum.Parse<WclScrollBarVisibility>(value, true);
+                        break;
+                    case "BringIntoViewOnFocusChange" when runtimeElement is Wcl.Runtime.WclScrollViewer scrollViewer:
+                        scrollViewer.BringIntoViewOnFocusChange = bool.Parse(value);
+                        break;
                     case "Text" when runtimeElement is WclTextBlock textBlock:
                         textBlock.Text = property.Value;
                         break;
@@ -1180,6 +1207,7 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.TextBlock => new TextBlock(),
             WclControlKind.Button => new Wcl.Controls.WclButton(),
             WclControlKind.CheckBox => new Wcl.Controls.WclCheckBox(),
+            WclControlKind.ScrollViewer => new Wcl.Controls.WclScrollViewer(),
             WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
             WclControlKind.Window => throw new WclException(
                 "A Window cannot be nested inside another control.",
@@ -1245,6 +1273,7 @@ public sealed class WclAvaloniaBuilder
 
             case WclControlKind.Button:
             case WclControlKind.CheckBox:
+            case WclControlKind.ScrollViewer:
                 if (element.Children.Count > 1)
                     throw new WclException($"{element.TypeName} can contain at most one child element.", element.Source);
                 if (element.Children.Count == 1)
@@ -1308,6 +1337,15 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "IsChecked" when control is CheckBox checkBox:
                         checkBox.IsChecked = bool.Parse(value);
+                        break;
+                    case "HorizontalScrollBarVisibility" when control is global::Avalonia.Controls.ScrollViewer scrollViewer:
+                        scrollViewer.HorizontalScrollBarVisibility = Enum.Parse<global::Avalonia.Controls.Primitives.ScrollBarVisibility>(value, true);
+                        break;
+                    case "VerticalScrollBarVisibility" when control is global::Avalonia.Controls.ScrollViewer scrollViewer:
+                        scrollViewer.VerticalScrollBarVisibility = Enum.Parse<global::Avalonia.Controls.Primitives.ScrollBarVisibility>(value, true);
+                        break;
+                    case "BringIntoViewOnFocusChange" when control is global::Avalonia.Controls.ScrollViewer scrollViewer:
+                        scrollViewer.BringIntoViewOnFocusChange = bool.Parse(value);
                         break;
                     case "IsEnabled":
                         control.IsEnabled = bool.Parse(value);
@@ -1630,6 +1668,7 @@ public sealed class WclAvaloniaBuilder
             "Grid" or "StackPanel" or "ContentPresenter" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
             "Button" or "Border" or "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding" },
             "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked" },
+            "ScrollViewer" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "HorizontalScrollBarVisibility", "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange" },
             "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping" },
             _ => throw new WclException($"Style TargetType '{definition.TargetType}' is not supported.", definition.Source)
         };
@@ -1658,6 +1697,8 @@ public sealed class WclAvaloniaBuilder
                     "Visibility" => ParseStyleEnum<WclVisibility>(setter.Value),
                     "IsEnabled" => bool.Parse(setter.Value),
                     "IsChecked" => bool.Parse(setter.Value),
+                    "HorizontalScrollBarVisibility" or "VerticalScrollBarVisibility" => ParseStyleEnum<WclScrollBarVisibility>(setter.Value),
+                    "BringIntoViewOnFocusChange" => bool.Parse(setter.Value),
                     "Opacity" => ParseStyleOpacity(setter.Value),
                     "Text" => setter.Value,
                     "TextWrapping" => ParseStyleEnum<WclTextWrapping>(setter.Value),
@@ -1771,6 +1812,12 @@ public sealed class WclAvaloniaBuilder
                     target.SetValueFromStyle(FrameworkElement.OpacityProperty, setter, opacity); break;
                 case "IsChecked" when setter.Value is bool isChecked && target is Wcl.Runtime.WclCheckBox checkBox:
                     checkBox.SetValueFromStyle(Wcl.Runtime.WclCheckBox.IsCheckedProperty, setter, isChecked); break;
+                case "HorizontalScrollBarVisibility" when setter.Value is WclScrollBarVisibility horizontalVisibility && target is Wcl.Runtime.WclScrollViewer horizontalViewer:
+                    horizontalViewer.SetValueFromStyle(Wcl.Runtime.WclScrollViewer.HorizontalScrollBarVisibilityProperty, setter, horizontalVisibility); break;
+                case "VerticalScrollBarVisibility" when setter.Value is WclScrollBarVisibility verticalVisibility && target is Wcl.Runtime.WclScrollViewer verticalViewer:
+                    verticalViewer.SetValueFromStyle(Wcl.Runtime.WclScrollViewer.VerticalScrollBarVisibilityProperty, setter, verticalVisibility); break;
+                case "BringIntoViewOnFocusChange" when setter.Value is bool bringIntoView && target is Wcl.Runtime.WclScrollViewer scrollViewer:
+                    scrollViewer.SetValueFromStyle(Wcl.Runtime.WclScrollViewer.BringIntoViewOnFocusChangeProperty, setter, bringIntoView); break;
                 case "Padding" when setter.Value is WclThickness padding && target is Wcl.Runtime.WclButton button:
                     button.SetValueFromStyle(WclContentControl.PaddingProperty, setter, padding); break;
                 case "Padding" when setter.Value is WclThickness padding && target is Wcl.Runtime.WclTextBox textBox:

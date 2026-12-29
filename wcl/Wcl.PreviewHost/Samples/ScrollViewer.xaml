@@ -1,0 +1,25 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL ScrollViewer" Width="560" Height="360">
+    <StackPanel Margin="24" Spacing="12">
+        <TextBlock Text="ScrollViewer delegates scrolling mechanics to Avalonia." />
+        <ScrollViewer Height="210"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Visible">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Scrollable content — row 1" />
+                <TextBlock Text="Scrollable content — row 2" />
+                <TextBlock Text="Scrollable content — row 3" />
+                <TextBlock Text="Scrollable content — row 4" />
+                <TextBlock Text="Scrollable content — row 5" />
+                <TextBlock Text="Scrollable content — row 6" />
+                <TextBlock Text="Scrollable content — row 7" />
+                <TextBlock Text="Scrollable content — row 8" />
+                <TextBlock Text="Scrollable content — row 9" />
+                <TextBlock Text="Scrollable content — row 10" />
+                <TextBlock Text="Scrollable content — row 11" />
+                <TextBlock Text="Scrollable content — row 12" />
+            </StackPanel>
+        </ScrollViewer>
+        <TextBlock Text="The viewport is constrained to 210 px; the content extends beyond it." />
+    </StackPanel>
+</Window>

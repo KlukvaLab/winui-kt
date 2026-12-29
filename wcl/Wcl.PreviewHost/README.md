@@ -47,3 +47,8 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## CheckBox sample
 
 `Samples/CheckBox.xaml` demonstrates the WCL-owned CheckBox template with unchecked, checked, disabled, and disabled-checked controls. The current subset is two-state (`IsChecked` is a Boolean); `Checked`, `Unchecked`, and `Click` are represented in the event model and require an explicit event resolver. `IsChecked` supports literal values and OneWay Binding; indeterminate and ThreeState behavior are not implemented.
+
+
+## ScrollViewer sample
+
+`Samples/ScrollViewer.xaml` demonstrates a bounded vertical viewport around a taller StackPanel. The initial WCL wrapper supports one content element, `HorizontalScrollBarVisibility`, `VerticalScrollBarVisibility`, and `BringIntoViewOnFocusChange`. It delegates actual viewport measurement, offsets, wheel/touch input and scrollbar interaction to Avalonia's native ScrollViewer and its Fluent template.

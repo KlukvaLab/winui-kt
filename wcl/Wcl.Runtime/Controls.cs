@@ -156,7 +156,57 @@ public class WclCheckBox : WclControl
     }
 }
 
-/// <summary>Backend-neutral editable text state.</summary>
+/// <summary>Scrollbar visibility policy exposed by the initial WCL ScrollViewer subset.</summary>
+public enum WclScrollBarVisibility
+{
+    Disabled,
+    Auto,
+    Hidden,
+    Visible
+}
+
+/// <summary>Backend-neutral content container with scroll-bar visibility settings.</summary>
+public class WclScrollViewer : WclContentControl
+{
+    public static readonly DependencyProperty<WclScrollBarVisibility> HorizontalScrollBarVisibilityProperty =
+        DependencyProperty<WclScrollBarVisibility>.Register<WclScrollViewer>(
+            nameof(HorizontalScrollBarVisibility), new PropertyMetadata<WclScrollBarVisibility>(
+                WclScrollBarVisibility.Auto, Enum.IsDefined, OnScrollPropertyChanged));
+
+    public static readonly DependencyProperty<WclScrollBarVisibility> VerticalScrollBarVisibilityProperty =
+        DependencyProperty<WclScrollBarVisibility>.Register<WclScrollViewer>(
+            nameof(VerticalScrollBarVisibility), new PropertyMetadata<WclScrollBarVisibility>(
+                WclScrollBarVisibility.Auto, Enum.IsDefined, OnScrollPropertyChanged));
+
+    public static readonly DependencyProperty<bool> BringIntoViewOnFocusChangeProperty =
+        DependencyProperty<bool>.Register<WclScrollViewer>(
+            nameof(BringIntoViewOnFocusChange), new PropertyMetadata<bool>(true, propertyChanged: OnScrollPropertyChanged));
+
+    /// <summary>Gets or sets the horizontal scrollbar visibility. Defaults to Auto.</summary>
+    public WclScrollBarVisibility HorizontalScrollBarVisibility
+    {
+        get => GetValue(HorizontalScrollBarVisibilityProperty);
+        set => SetValue(HorizontalScrollBarVisibilityProperty, value);
+    }
+
+    /// <summary>Gets or sets the vertical scrollbar visibility. Defaults to Auto.</summary>
+    public WclScrollBarVisibility VerticalScrollBarVisibility
+    {
+        get => GetValue(VerticalScrollBarVisibilityProperty);
+        set => SetValue(VerticalScrollBarVisibilityProperty, value);
+    }
+
+    /// <summary>Gets or sets whether the viewport scrolls to focused content. Defaults to true.</summary>
+    public bool BringIntoViewOnFocusChange
+    {
+        get => GetValue(BringIntoViewOnFocusChangeProperty);
+        set => SetValue(BringIntoViewOnFocusChangeProperty, value);
+    }
+
+    private static void OnScrollPropertyChanged<T>(DependencyObject target, T oldValue, T newValue) =>
+        ((WclScrollViewer)target).NotifyStateChanged();
+}
+
 /// <summary>Backend-neutral editable text state.</summary>
 public class WclTextBox : FrameworkElement
 {
