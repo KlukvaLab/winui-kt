@@ -50,7 +50,6 @@ public sealed class WclVisualStateSetter
 
     public string TargetName { get; }
 
-    /// <summary>Creates a setter whose target type and dependency property are fixed at construction.</summary>
     public static WclVisualStateSetter Create<TTarget, TValue>(
         string targetName,
         DependencyProperty<TValue> property,
@@ -98,7 +97,6 @@ public sealed class WclVisualStateSetter
     }
 
     internal void Apply(UIElement target, object source, object value) => _apply(target, source, value);
-
     internal void Clear(UIElement target, object source) => _clear(target, source);
 }
 
@@ -148,7 +146,6 @@ public sealed class WclVisualStateGroup
             resolved.Add((target, setter, value));
         }
 
-        // All target names and target types are checked before the old state is removed.
         if (CurrentState is not null && _applied.TryGetValue(CurrentState, out var previous))
         {
             foreach (var item in previous)
@@ -182,7 +179,7 @@ public sealed class WclVisualStateGroupCollection
     }
 }
 
-/// <summary>Attaches backend-neutral visual-state groups to a template root and performs manual state changes.</summary>
+/// <summary>Attaches backend-neutral visual-state groups to a template root and performs state changes.</summary>
 public static class WclVisualStateManager
 {
     private static readonly ConditionalWeakTable<UIElement, WclVisualStateGroupCollection> GroupsByRoot = new();
@@ -194,7 +191,6 @@ public static class WclVisualStateManager
         return GroupsByRoot.GetValue(root, static _ => new WclVisualStateGroupCollection());
     }
 
-    /// <summary>Creates a typed setter and stores its immutable value.</summary>
     public static WclVisualStateSetter Setter<TTarget, TValue>(
         string targetName, DependencyProperty<TValue> property, TValue value)
         where TTarget : UIElement
@@ -219,6 +215,7 @@ public static class WclVisualStateManager
         return null;
     }
 
+    /// <summary>Changes the first matching state name, preserving the original WCL convenience API.</summary>
     public static bool GoToState(WclControl control, string stateName)
     {
         ArgumentNullException.ThrowIfNull(control);
@@ -229,13 +226,35 @@ public static class WclVisualStateManager
 
         foreach (var group in collection.Groups)
         {
-            var state = group.States.FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, stateName, StringComparison.Ordinal));
-            if (state is null) continue;
-            group.SetCurrentState(state, control);
-            return true;
+            if (TryGoToState(control, group, stateName))
+                return true;
         }
         return false;
+    }
+
+    /// <summary>Changes a state only within the named group, avoiding collisions between groups.</summary>
+    public static bool GoToState(WclControl control, string groupName, string stateName)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        ArgumentException.ThrowIfNullOrWhiteSpace(groupName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(stateName);
+        if (control.PresentedContent is not { } root ||
+            !GroupsByRoot.TryGetValue(root, out var collection))
+            return false;
+
+        var group = collection.Groups.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, groupName, StringComparison.Ordinal));
+        return group is not null && TryGoToState(control, group, stateName);
+    }
+
+    private static bool TryGoToState(WclControl control, WclVisualStateGroup group, string stateName)
+    {
+        var state = group.States.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, stateName, StringComparison.Ordinal));
+        if (state is null)
+            return false;
+        group.SetCurrentState(state, control);
+        return true;
     }
 
     private sealed record SetterValueHolder(object Value);
