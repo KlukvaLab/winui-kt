@@ -15,6 +15,38 @@ public sealed class WclThemeTests
 {
     public WclThemeTests(AvaloniaHeadlessFixture fixture) => _ = fixture;
 
+    [Theory]
+    [InlineData(WclThemeVariant.Light, "#FFF3F3F3", "#FF0067C0", "#FF005A9E", "#FF004578")]
+    [InlineData(WclThemeVariant.Dark, "#FF202020", "#FF60CDFF", "#FF3A8FBF", "#FF246080")]
+    public void PaletteExposesConsistentSemanticTokens(
+        WclThemeVariant variant,
+        string window,
+        string accent,
+        string accentHover,
+        string accentPressed)
+    {
+        var palette = WclPalette.For(variant);
+
+        Assert.Equal(window, palette.WindowBackground);
+        Assert.Equal(accent, palette.Accent);
+        Assert.Equal(accentHover, palette.AccentHover);
+        Assert.Equal(accentPressed, palette.AccentPressed);
+        Assert.NotEmpty(palette.Surface);
+        Assert.NotEmpty(palette.Foreground);
+        Assert.NotEmpty(palette.Border);
+        Assert.NotEmpty(palette.HoverSurface);
+        Assert.NotEmpty(palette.PressedSurface);
+        Assert.NotEmpty(palette.DisabledSurface);
+        Assert.NotEmpty(palette.DisabledForeground);
+        Assert.NotEmpty(palette.Selection);
+    }
+
+    [Fact]
+    public void PaletteRejectsUnknownThemeVariant()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => WclPalette.For((WclThemeVariant)99));
+    }
+
     [Fact]
     public void WclButtonUsesWclTemplateAndBindsItsContentAndSurfaceProperties()
     {

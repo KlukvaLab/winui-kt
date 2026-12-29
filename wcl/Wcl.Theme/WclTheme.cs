@@ -30,14 +30,18 @@ public static class WclTheme
         application.RequestedThemeVariant =
             variant == WclThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
 
-        var palette = variant == WclThemeVariant.Dark
-            ? new WclPalette("#FF202020", "#FF2B2B2B", "#FFF4F4F4", "#FF60CDFF")
-            : new WclPalette("#FFF3F3F3", "#FFFFFFFF", "#FF1A1A1A", "#FF0067C0");
+        var palette = WclPalette.For(variant);
 
-        application.Resources["Wcl.WindowBackground"] = new SolidColorBrush(Color.Parse(palette.Window));
+        application.Resources["Wcl.WindowBackground"] = new SolidColorBrush(Color.Parse(palette.WindowBackground));
         application.Resources["Wcl.Surface"] = new SolidColorBrush(Color.Parse(palette.Surface));
         application.Resources["Wcl.Foreground"] = new SolidColorBrush(Color.Parse(palette.Foreground));
         application.Resources["Wcl.Accent"] = new SolidColorBrush(Color.Parse(palette.Accent));
+        application.Resources["Wcl.Border"] = new SolidColorBrush(Color.Parse(palette.Border));
+        application.Resources["Wcl.HoverSurface"] = new SolidColorBrush(Color.Parse(palette.HoverSurface));
+        application.Resources["Wcl.PressedSurface"] = new SolidColorBrush(Color.Parse(palette.PressedSurface));
+        application.Resources["Wcl.DisabledSurface"] = new SolidColorBrush(Color.Parse(palette.DisabledSurface));
+        application.Resources["Wcl.DisabledForeground"] = new SolidColorBrush(Color.Parse(palette.DisabledForeground));
+        application.Resources["Wcl.Selection"] = new SolidColorBrush(Color.Parse(palette.Selection));
 
         application.Styles.Add(new Style(selector => selector.OfType<WclButton>())
         {
@@ -57,12 +61,12 @@ public static class WclTheme
 
         application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":pointerover"))
         {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF3A8FBF" : "#FF005A9E"))) }
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.AccentHover))) }
         });
 
         application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":pressed"))
         {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF246080" : "#FF004578"))) }
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.AccentPressed))) }
         });
 
         application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":focus"))
@@ -78,8 +82,8 @@ public static class WclTheme
         {
             Setters =
             {
-                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF3A3A3A" : "#FFE0E0E0"))),
-                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF888888" : "#FF8A8A8A")))
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.DisabledSurface))),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.DisabledForeground)))
             }
         });
 
@@ -90,7 +94,7 @@ public static class WclTheme
             {
                 new Setter(Layoutable.MinHeightProperty, 28d),
                 new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
-                new Setter(TemplatedControl.TemplateProperty, CreateCheckBoxTemplate(checkBoxAccent))
+                new Setter(TemplatedControl.TemplateProperty, CreateCheckBoxTemplate(checkBoxAccent, new SolidColorBrush(Color.Parse(palette.Border))))
             }
         });
 
@@ -110,7 +114,7 @@ public static class WclTheme
                 new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
                 new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
                 new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
-                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF666666" : "#FF8A8A8A"))),
+                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Border))),
                 new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
                 new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4))
             }
@@ -118,12 +122,12 @@ public static class WclTheme
 
         application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box").Class(":pointerover"))
         {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF353535" : "#FFF8F8F8"))) }
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.HoverSurface))) }
         });
 
         application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box").Class(":pressed"))
         {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF404040" : "#FFE5E5E5"))) }
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.PressedSurface))) }
         });
 
         application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box").Class(":focus"))
@@ -155,7 +159,7 @@ public static class WclTheme
 
         application.Styles.Add(new Style(selector => selector.OfType<ComboBoxItem>().Class("wcl-combo-box-item").Class(":pointerover"))
         {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF3A3A3A" : "#FFEAEAEA"))) }
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.HoverSurface))) }
         });
 
         application.Styles.Add(new Style(selector => selector.OfType<ComboBoxItem>().Class("wcl-combo-box-item").Class(":selected"))
@@ -180,11 +184,11 @@ public static class WclTheme
                 new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
                 new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
                 new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
-                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF666666" : "#FF8A8A8A"))),
+                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Border))),
                 new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
                 new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4)),
                 new Setter(TextBox.CaretBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
-                new Setter(TextBox.SelectionBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#8060CDFF" : "#800067C0"))),
+                new Setter(TextBox.SelectionBrushProperty, new SolidColorBrush(Color.Parse(palette.Selection))),
                 new Setter(TextBox.SelectionForegroundBrushProperty, Brushes.White)
             }
         });
@@ -197,7 +201,7 @@ public static class WclTheme
             Setters =
             {
                 new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
-                new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF666666" : "#FF8A8A8A"))),
+                new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Border))),
                 new Setter(Border.BorderThicknessProperty, new Thickness(1)),
                 new Setter(Border.CornerRadiusProperty, new CornerRadius(4))
             }
@@ -220,7 +224,7 @@ public static class WclTheme
         });
     }
 
-    private static FuncControlTemplate<WclCheckBox> CreateCheckBoxTemplate(IBrush accent) =>
+    private static FuncControlTemplate<WclCheckBox> CreateCheckBoxTemplate(IBrush accent, IBrush borderBrush) =>
         new((checkBox, nameScope) =>
         {
             var checkmark = new Avalonia.Controls.Shapes.Path
@@ -234,7 +238,7 @@ public static class WclTheme
                 Margin = new Thickness(1),
                 Opacity = 0
             };
-            var uncheckedBorder = new SolidColorBrush(Color.Parse("#FF777777"));
+            var uncheckedBorder = borderBrush;
             var indicator = new Border
             {
                 Name = "PART_Indicator",
@@ -315,9 +319,4 @@ public static class WclTheme
             }
         });
 
-    private sealed record WclPalette(
-        string Window,
-        string Surface,
-        string Foreground,
-        string Accent);
 }
