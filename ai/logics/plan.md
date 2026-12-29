@@ -66,6 +66,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
 - [x] Extend TemplateBinding to Content, Padding, Width, Height, Margin, alignments, Visibility, IsEnabled, and Opacity, with live updates and target-property validation.
 - [x] Add per-instance ControlTemplate namescopes, runtime element names, duplicate-name validation, and scope replacement when a template is replaced.
+- [x] Add protected template-part lookup and an `OnApplyTemplate` lifecycle hook invoked after replacement or clearing.
 - [ ] Expand template support to additional owners, template resources, selectors, visual states, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
 
@@ -112,7 +113,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add template parts and full lifecycle semantics; then expand ControlTemplate to additional templated controls.
+1. Add template-part contracts, visual states, and full lifecycle semantics; then expand ControlTemplate to additional templated controls.
 2. Consider application/theme resource scopes.
 3. Broaden Binding paths and target properties after templates stabilize.
 

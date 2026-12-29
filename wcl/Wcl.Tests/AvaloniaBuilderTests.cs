@@ -31,6 +31,20 @@ public sealed class AvaloniaBuilderTests
         _ = fixture;
     }
 
+    private sealed class TemplateAwareButton : WclButton
+    {
+        public UIElement? AppliedPart { get; private set; }
+        public int ApplyCount { get; private set; }
+
+        protected override void OnApplyTemplate()
+        {
+            ApplyCount++;
+            AppliedPart = GetTemplateChild("PART_ContentPresenter");
+        }
+
+        public UIElement? GetTemplatePartForTest(string name) => GetTemplateChild(name);
+    }
+
     [Fact]
     public void RuntimeBuilderResolvesWindowSolidColorBrushResources()
     {
@@ -607,6 +621,35 @@ public sealed class AvaloniaBuilderTests
             new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
 
         Assert.Contains("duplicate name 'Repeated'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ControlTemplateInvokesApplyHookAfterNamescopeIsReadyAndOnReplacementOrClear()
+    {
+        var button = new TemplateAwareButton();
+        var firstPart = new WclTextBlock { Name = "PART_ContentPresenter", Text = "First" };
+
+        button.Template = new WclControlTemplate(_ => firstPart);
+
+        Assert.Equal(1, button.ApplyCount);
+        Assert.Same(firstPart, button.AppliedPart);
+        Assert.Same(firstPart, button.GetTemplatePartForTest("PART_ContentPresenter"));
+
+        button.Content = "Updated content";
+        Assert.Equal(1, button.ApplyCount);
+
+        var secondPart = new WclBorder { Name = "PART_ContentPresenter" };
+        button.Template = new WclControlTemplate(_ => secondPart);
+
+        Assert.Equal(2, button.ApplyCount);
+        Assert.Same(secondPart, button.AppliedPart);
+        Assert.Null(button.FindTemplateName("OldPart"));
+
+        button.Template = null;
+
+        Assert.Equal(3, button.ApplyCount);
+        Assert.Null(button.AppliedPart);
+        Assert.Null(button.FindTemplateName("PART_ContentPresenter"));
     }
 
     [Fact]
