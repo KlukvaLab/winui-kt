@@ -5,13 +5,19 @@ public sealed class WclTemplateBindingExpression : IDisposable
 {
     private readonly WclControl _source;
     private readonly FrameworkElement _target;
+    private readonly Func<object?> _read;
     private readonly Action<object?> _apply;
     private bool _disposed;
 
-    private WclTemplateBindingExpression(WclControl source, FrameworkElement target, Action<object?> apply)
+    private WclTemplateBindingExpression(
+        WclControl source,
+        FrameworkElement target,
+        Func<object?> read,
+        Action<object?> apply)
     {
         _source = source;
         _target = target;
+        _read = read;
         _apply = apply;
         _source.StateChanged += OnSourceChanged;
         UpdateTarget();
@@ -24,9 +30,24 @@ public sealed class WclTemplateBindingExpression : IDisposable
         ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(apply);
-        if (path != "Content")
-            throw new ArgumentException("Only TemplateBinding to Content is supported in this WCL subset.", nameof(path));
-        var expression = new WclTemplateBindingExpression(source, target, apply);
+
+        Func<object?> read = path switch
+        {
+            nameof(WclContentPresenter.Content) => () => source.Content,
+            nameof(WclContentControl.Padding) => () => source.Padding,
+            nameof(FrameworkElement.Width) => () => source.Width,
+            nameof(FrameworkElement.Height) => () => source.Height,
+            nameof(FrameworkElement.Margin) => () => source.Margin,
+            nameof(FrameworkElement.HorizontalAlignment) => () => source.HorizontalAlignment,
+            nameof(FrameworkElement.VerticalAlignment) => () => source.VerticalAlignment,
+            nameof(FrameworkElement.Visibility) => () => source.Visibility,
+            nameof(FrameworkElement.IsEnabled) => () => source.IsEnabled,
+            nameof(FrameworkElement.Opacity) => () => source.Opacity,
+            _ => throw new ArgumentException(
+                $"TemplateBinding to '{path}' is not supported in this WCL subset.", nameof(path))
+        };
+
+        var expression = new WclTemplateBindingExpression(source, target, read, apply);
         target.RegisterBinding(expression);
         return expression;
     }
@@ -40,8 +61,9 @@ public sealed class WclTemplateBindingExpression : IDisposable
     }
 
     private void OnSourceChanged(object? sender, EventArgs args) => UpdateTarget();
+
     private void UpdateTarget()
     {
-        if (!_disposed) _apply(_source.Content);
+        if (!_disposed) _apply(_read());
     }
 }

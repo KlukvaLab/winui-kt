@@ -63,7 +63,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [ ] Add theme-aware lookup and dynamic resource updates.
 - [ ] Add styles/setters and explicit target-type validation.
 - [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
-- [x] Add an initial Button ControlTemplate path with one visual root, TemplateBinding Content, template replacement, and recursive binding cleanup.
+- [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
+- [x] Extend TemplateBinding to Content, Padding, Width, Height, Margin, alignments, Visibility, IsEnabled, and Opacity, with live updates and target-property validation.
 - [ ] Expand template support to additional owners, template resources, selectors, visual states, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
 
@@ -110,7 +111,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Expand ControlTemplate to more templated controls and TemplateBinding properties; specify namescopes, template parts, and full lifecycle semantics.
+1. Expand ControlTemplate to more templated controls; specify template namescopes, template parts, and full lifecycle semantics.
 2. Consider application/theme resource scopes.
 3. Broaden Binding paths and target properties after templates stabilize.
 

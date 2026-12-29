@@ -479,6 +479,54 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeButtonTemplateBindsCommonPropertiesAndUpdatesWithoutRebuilding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Initial" Padding="4" IsEnabled="False" Opacity="0.5">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border Padding="{TemplateBinding Padding}"
+                                        IsEnabled="{TemplateBinding IsEnabled}"
+                                        Opacity="{TemplateBinding Opacity}">
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var button = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var border = Assert.IsAssignableFrom<WclBorder>(runtimeButton.PresentedContent);
+        var nativeBorder = Assert.IsType<Border>(button.Content);
+
+        Assert.Equal(new WclThickness(4), border.Padding);
+        Assert.False(border.IsEnabled);
+        Assert.Equal(0.5, border.Opacity);
+        Assert.Equal(new Thickness(4), nativeBorder.Padding);
+        Assert.False(nativeBorder.IsEnabled);
+        Assert.Equal(0.5, nativeBorder.Opacity);
+
+        runtimeButton.Padding = new WclThickness(9);
+        runtimeButton.IsEnabled = true;
+        runtimeButton.Opacity = 0.8;
+
+        Assert.Same(border, runtimeButton.PresentedContent);
+        Assert.Equal(new WclThickness(9), border.Padding);
+        Assert.True(border.IsEnabled);
+        Assert.Equal(0.8, border.Opacity);
+        Assert.Equal(new Thickness(9), nativeBorder.Padding);
+        Assert.True(nativeBorder.IsEnabled);
+        Assert.Equal(0.8, nativeBorder.Opacity);
+    }
+
+    [Fact]
     public void DirectBuilderRejectsTemplateBindingWithoutRuntimeTemplateContext()
     {
         const string xaml = """

@@ -432,13 +432,60 @@ public sealed class WclAvaloniaBuilder
             {
                 if (templateParents.Count == 0)
                     throw new WclException("TemplateBinding can be used only inside a ControlTemplate.", property.Source);
-                if (property.Name == "Content" && runtimeElement is WclContentPresenter contentPresenter && templateBinding.Path == "Content")
+
+                var templatedParent = templateParents.Peek();
+                if (property.Name != templateBinding.Path)
+                    throw new WclException(
+                        $"TemplateBinding path '{templateBinding.Path}' must match target property '{property.Name}' in this WCL subset.",
+                        property.Source);
+
+                switch (property.Name)
                 {
-                    _ = WclTemplateBindingExpression.Bind(templateParents.Peek(), runtimeElement, templateBinding.Path,
-                        value => contentPresenter.Content = value);
-                    continue;
+                    case "Content" when runtimeElement is WclContentPresenter contentPresenter:
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => contentPresenter.Content = value);
+                        continue;
+                    case "Padding" when runtimeElement is WclContentControl contentControl:
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => contentControl.Padding = (WclThickness)value!);
+                        continue;
+                    case "Width":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.Width = (double)value!);
+                        continue;
+                    case "Height":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.Height = (double)value!);
+                        continue;
+                    case "Margin":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.Margin = (WclThickness)value!);
+                        continue;
+                    case "HorizontalAlignment":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.HorizontalAlignment = (WclHorizontalAlignment)value!);
+                        continue;
+                    case "VerticalAlignment":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.VerticalAlignment = (WclVerticalAlignment)value!);
+                        continue;
+                    case "Visibility":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.Visibility = (WclVisibility)value!);
+                        continue;
+                    case "IsEnabled":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.IsEnabled = (bool)value!);
+                        continue;
+                    case "Opacity":
+                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                            value => runtimeElement.Opacity = (double)value!);
+                        continue;
                 }
-                throw new WclException($"TemplateBinding '{templateBinding.Path}' is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
+
+                throw new WclException(
+                    $"TemplateBinding '{templateBinding.Path}' is not supported for property '{property.Name}' on '{element.TypeName}'.",
+                    property.Source);
             }
             if (property.BindingReference is { } binding)
             {
