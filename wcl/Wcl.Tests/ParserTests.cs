@@ -240,6 +240,33 @@ public sealed class ParserTests
         Assert.Equal("AccentBrush", property.StaticResourceReference?.Key);
     }
 
+    [Fact]
+    public void ParsesDynamicResourceAsTypedDataOnlyReference()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Foreground="{DynamicResource AccentBrush}" />
+            </Window>
+            """;
+
+        var property = Assert.Single(WclXamlParser.Parse(xaml).Root.Children[0].Properties);
+        Assert.Equal("AccentBrush", property.DynamicResourceReference?.Key);
+        Assert.Null(property.StaticResourceReference);
+    }
+
+    [Theory]
+    [InlineData("{DynamicResource}")]
+    [InlineData("{DynamicResource   }")]
+    [InlineData("{DynamicResource Accent Brush}")]
+    [InlineData("{DynamicResource AccentBrush")]
+    public void RejectsMalformedDynamicResourceExpressions(string expression)
+    {
+        var xaml = $"""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Foreground="{expression}" /></Window>""";
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("DynamicResource", exception.Message, StringComparison.Ordinal);
+        Assert.True(exception.Location.Line > 0);
+    }
+
     [Theory]
     [InlineData("{StaticResource}")]
     [InlineData("{StaticResource   }")]

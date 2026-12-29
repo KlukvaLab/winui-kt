@@ -159,6 +159,7 @@ public static class WclXamlParser
                     attributeLocation)
                 {
                     StaticResourceReference = ParseStaticResourceReference(attribute.Value, attributeLocation),
+                    DynamicResourceReference = ParseDynamicResourceReference(attribute.Value, attributeLocation),
                     BindingReference = ParseBindingReference(attribute.Value, attributeLocation),
                     TemplateBindingReference = ParseTemplateBindingReference(attribute.Value, attributeLocation)
                 });
@@ -495,6 +496,27 @@ public static class WclXamlParser
         }
 
         return new WclStaticResourceReference(key);
+    }
+
+    private static WclDynamicResourceReference? ParseDynamicResourceReference(
+        string value,
+        WclSourceLocation source)
+    {
+        var expression = value.Trim();
+        const string prefix = "{DynamicResource";
+        if (!expression.StartsWith(prefix, StringComparison.Ordinal))
+            return null;
+        if (!expression.EndsWith("}", StringComparison.Ordinal))
+            throw new WclException("DynamicResource markup extension must end with '}'.", source);
+
+        var body = expression[1..^1].Trim();
+        const string extensionName = "DynamicResource";
+        if (body.Length > extensionName.Length && !char.IsWhiteSpace(body[extensionName.Length]))
+            return null;
+        var key = body[extensionName.Length..].Trim();
+        if (key.Length == 0 || key.Any(char.IsWhiteSpace) || key.Contains('{') || key.Contains('}'))
+            throw new WclException("DynamicResource requires exactly one non-empty resource key.", source);
+        return new WclDynamicResourceReference(key);
     }
 
     private static WclBindingReference? ParseBindingReference(string value, WclSourceLocation source)
