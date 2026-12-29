@@ -187,6 +187,8 @@ public sealed class WclAvaloniaBuilder
             {
                 var value = property.Value.Trim();
                 EnsureStaticResourcePropertySupported(property);
+                if (TryApplyRuntimeTemplateBinding(runtimeBorder, element, property))
+                    continue;
                 try
                 {
                     switch (property.Name)
@@ -394,12 +396,77 @@ public sealed class WclAvaloniaBuilder
         _ => throw new InvalidOperationException($"Unsupported runtime control object '{builtControl.GetType().FullName}'.")
     };
 
+    private bool TryApplyRuntimeTemplateBinding(FrameworkElement runtimeElement, WclElement element, WclProperty property)
+    {
+        if (property.TemplateBindingReference is not { } templateBinding)
+            return false;
+
+        if (templateParents.Count == 0)
+            throw new WclException("TemplateBinding can be used only inside a ControlTemplate.", property.Source);
+
+        var templatedParent = templateParents.Peek();
+        if (property.Name != templateBinding.Path)
+            throw new WclException(
+                $"TemplateBinding path '{templateBinding.Path}' must match target property '{property.Name}' in this WCL subset.",
+                property.Source);
+
+        switch (property.Name)
+        {
+            case "Content" when runtimeElement is WclContentPresenter contentPresenter:
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => contentPresenter.Content = value);
+                return true;
+            case "Padding" when runtimeElement is WclContentControl contentControl:
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => contentControl.Padding = (WclThickness)value!);
+                return true;
+            case "Width":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Width = (double)value!);
+                return true;
+            case "Height":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Height = (double)value!);
+                return true;
+            case "Margin":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Margin = (WclThickness)value!);
+                return true;
+            case "HorizontalAlignment":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.HorizontalAlignment = (WclHorizontalAlignment)value!);
+                return true;
+            case "VerticalAlignment":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.VerticalAlignment = (WclVerticalAlignment)value!);
+                return true;
+            case "Visibility":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Visibility = (WclVisibility)value!);
+                return true;
+            case "IsEnabled":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.IsEnabled = (bool)value!);
+                return true;
+            case "Opacity":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Opacity = (double)value!);
+                return true;
+            default:
+                throw new WclException(
+                    $"TemplateBinding '{templateBinding.Path}' is not supported for property '{property.Name}' on '{element.TypeName}'.",
+                    property.Source);
+        }
+    }
+
     private void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
     {
         foreach (var property in element.Properties)
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
+            if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
+                continue;
             try
             {
                 switch (property.Name)
@@ -428,65 +495,8 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
-            if (property.TemplateBindingReference is { } templateBinding)
-            {
-                if (templateParents.Count == 0)
-                    throw new WclException("TemplateBinding can be used only inside a ControlTemplate.", property.Source);
-
-                var templatedParent = templateParents.Peek();
-                if (property.Name != templateBinding.Path)
-                    throw new WclException(
-                        $"TemplateBinding path '{templateBinding.Path}' must match target property '{property.Name}' in this WCL subset.",
-                        property.Source);
-
-                switch (property.Name)
-                {
-                    case "Content" when runtimeElement is WclContentPresenter contentPresenter:
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => contentPresenter.Content = value);
-                        continue;
-                    case "Padding" when runtimeElement is WclContentControl contentControl:
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => contentControl.Padding = (WclThickness)value!);
-                        continue;
-                    case "Width":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.Width = (double)value!);
-                        continue;
-                    case "Height":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.Height = (double)value!);
-                        continue;
-                    case "Margin":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.Margin = (WclThickness)value!);
-                        continue;
-                    case "HorizontalAlignment":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.HorizontalAlignment = (WclHorizontalAlignment)value!);
-                        continue;
-                    case "VerticalAlignment":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.VerticalAlignment = (WclVerticalAlignment)value!);
-                        continue;
-                    case "Visibility":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.Visibility = (WclVisibility)value!);
-                        continue;
-                    case "IsEnabled":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.IsEnabled = (bool)value!);
-                        continue;
-                    case "Opacity":
-                        _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
-                            value => runtimeElement.Opacity = (double)value!);
-                        continue;
-                }
-
-                throw new WclException(
-                    $"TemplateBinding '{templateBinding.Path}' is not supported for property '{property.Name}' on '{element.TypeName}'.",
-                    property.Source);
-            }
+            if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
+                continue;
             if (property.BindingReference is { } binding)
             {
                 switch (property.Name)
