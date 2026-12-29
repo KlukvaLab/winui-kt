@@ -369,6 +369,7 @@ public sealed class WclAvaloniaBuilder
                 var runtimeRoot = GetRuntimeElement(built)
                     ?? throw new WclException("The ControlTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
                 WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
+                ApplyRuntimeVisualStateGroups(runtimeRoot, visualRoot);
                 return runtimeRoot;
             }
             finally
@@ -377,6 +378,108 @@ public sealed class WclAvaloniaBuilder
                 while (pushedScopes > 0) { resourceScopes.Pop(); pushedScopes--; }
             }
         });
+    }
+
+
+    private static void ApplyRuntimeVisualStateGroups(UIElement root, WclElement definition)
+    {
+        if (definition.VisualStateGroups is not { } groupsDefinition)
+            return;
+
+        var groups = WclVisualStateManager.GetVisualStateGroups(root);
+        foreach (var groupDefinition in groupsDefinition.Groups)
+        {
+            var group = new WclVisualStateGroup(groupDefinition.Name);
+            foreach (var stateDefinition in groupDefinition.States)
+            {
+                var state = new WclVisualState(stateDefinition.Name);
+                foreach (var setterDefinition in stateDefinition.Setters)
+                    state.AddSetter(CreateRuntimeVisualStateSetter(setterDefinition));
+                group.AddState(state);
+            }
+            groups.Add(group);
+        }
+    }
+
+    private static WclVisualStateSetter CreateRuntimeVisualStateSetter(
+        WclVisualStateSetterDefinition definition)
+    {
+        var separator = definition.Target.LastIndexOf('.');
+        var targetName = definition.Target[..separator];
+        var propertyName = definition.Target[(separator + 1)..];
+        try
+        {
+            return propertyName switch
+            {
+                "Width" => WclVisualStateManager.Setter<FrameworkElement, double>(
+                    targetName, FrameworkElement.WidthProperty, ParseSetterSize(definition)),
+                "Height" => WclVisualStateManager.Setter<FrameworkElement, double>(
+                    targetName, FrameworkElement.HeightProperty, ParseSetterSize(definition)),
+                "Margin" => WclVisualStateManager.Setter<FrameworkElement, WclThickness>(
+                    targetName, FrameworkElement.MarginProperty, ParseSetterThickness(definition)),
+                "HorizontalAlignment" => WclVisualStateManager.Setter<FrameworkElement, WclHorizontalAlignment>(
+                    targetName, FrameworkElement.HorizontalAlignmentProperty,
+                    Enum.Parse<WclHorizontalAlignment>(definition.Value, true)),
+                "VerticalAlignment" => WclVisualStateManager.Setter<FrameworkElement, WclVerticalAlignment>(
+                    targetName, FrameworkElement.VerticalAlignmentProperty,
+                    Enum.Parse<WclVerticalAlignment>(definition.Value, true)),
+                "Visibility" => WclVisualStateManager.Setter<FrameworkElement, WclVisibility>(
+                    targetName, FrameworkElement.VisibilityProperty,
+                    Enum.Parse<WclVisibility>(definition.Value, true)),
+                "IsEnabled" => WclVisualStateManager.Setter<FrameworkElement, bool>(
+                    targetName, FrameworkElement.IsEnabledProperty, bool.Parse(definition.Value)),
+                "Opacity" => WclVisualStateManager.Setter<FrameworkElement, double>(
+                    targetName, FrameworkElement.OpacityProperty, ParseSetterDouble(definition)),
+                "Text" => WclVisualStateManager.Setter<WclTextBlock, string>(
+                    targetName, WclTextBlock.TextProperty, definition.Value),
+                "Padding" => CreatePaddingSetter(targetName, definition),
+                _ => throw new WclException(
+                    $"Visual-state Setter property '{propertyName}' is not supported in this WCL subset.",
+                    definition.Source)
+            };
+        }
+        catch (WclException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException(
+                $"Invalid value '{definition.Value}' for visual-state Setter target '{definition.Target}'.",
+                definition.Source,
+                exception);
+        }
+    }
+
+    private static WclVisualStateSetter CreatePaddingSetter(string targetName, WclVisualStateSetterDefinition definition)
+    {
+        var value = ParseSetterThickness(definition);
+        return WclVisualStateManager.Setter<WclContentControl, WclThickness>(
+            targetName, WclContentControl.PaddingProperty, value);
+    }
+
+    private static double ParseSetterDouble(WclVisualStateSetterDefinition definition)
+    {
+        if (!double.TryParse(definition.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
+            !double.IsFinite(value))
+            throw new FormatException("Value must be a finite number.");
+        return value;
+    }
+
+    private static double ParseSetterSize(WclVisualStateSetterDefinition definition)
+    {
+        if (string.Equals(definition.Value, "Auto", StringComparison.OrdinalIgnoreCase))
+            return double.NaN;
+        var value = ParseSetterDouble(definition);
+        if (value < 0)
+            throw new FormatException("Size cannot be negative.");
+        return value;
+    }
+
+    private static WclThickness ParseSetterThickness(WclVisualStateSetterDefinition definition)
+    {
+        var value = ParseThickness(definition.Value, definition.Source);
+        return new WclThickness(value.Left, value.Top, value.Right, value.Bottom);
     }
 
     private static void ValidateTemplateNames(WclElement root)
