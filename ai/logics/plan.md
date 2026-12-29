@@ -68,7 +68,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add declarative `[WclTemplatePart]` contracts with required/optional part validation and structured diagnostics.
 - [x] Add dependency-property value-source precedence for local and visual-state values.
 - [x] Add backend-neutral visual-state groups, states, and manual `GoToState` against the current template root.
-- [ ] Implement setter target resolution and atomic application/restoration for state changes.
+- [x] Implement typed setter target resolution and value restoration for programmatic visual states; harden cross-group conflicts and callback-failure behavior.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
@@ -112,9 +112,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Implement setter target resolution and atomic application/restoration for visual-state changes.
-2. Consider application/theme resource scopes.
-3. Broaden Binding paths and target properties after templates stabilize.
+1. Harden visual-state setter conflicts across active groups and callback-failure behavior.
+2. Parse/materialize the safe XAML VisualStateGroups / VisualState / Setter subset.
+3. Consider application/theme resource scopes and broaden Binding paths.
 
 ## Verification commands
 

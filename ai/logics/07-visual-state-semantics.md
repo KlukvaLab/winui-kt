@@ -1,6 +1,6 @@
 # 07 — Visual State Manager semantics and implementation boundary
 
-- **Status:** research-backed implementation design; first programmatic group/state model implemented
+- **Status:** programmatic group/state model and typed Setter application implemented
 - **Reviewed:** 2026-12-29
 - **Reference API:** Microsoft.UI.Xaml / Windows App SDK documentation; the exact Windows App SDK version used as WCL's conformance oracle still needs to be pinned.
 
@@ -48,9 +48,9 @@ Implemented in `Wcl.Runtime/WclVisualStateManager.cs`:
 
 ### Step C — Setter target resolution
 
-Represent each setter as a data-only target path plus a typed value. Resolve the target name through the active template namescope, then resolve the property through an explicit WCL dependency-property registry/allow-list. Reject unknown names, unsupported properties, invalid target types, and values that fail property validation. Do not use unrestricted reflection or arbitrary CLR property assignment.
+Initial programmatic implementation exists in `WclVisualStateSetter` and `WclVisualStateManager.Setter<TTarget, TValue>`. A setter captures a typed dependency-property descriptor, an expected target type, a target element name, and an immutable value. `GoToState` resolves the name within the active template visual tree and preflights target type and metadata validation before removing the old group's overlay. The setter then applies through `SetValueFromVisualState`, using the group as the stable source token. Leaving a state clears that group's source and reveals the latest local value. This is intentionally a typed API, not reflection-based property lookup.
 
-If multiple active groups target the same dependency property, define and test a deterministic conflict policy before claiming compatibility. Do not assume that applying `SetValue` in call order reproduces WinUI precedence.
+Remaining hardening: define and test conflict semantics when independent active groups target the same dependency property; make application robust against exceptions thrown by user-supplied property-changed callbacks; expose structured diagnostics instead of throwing for malformed programmatic templates; and add XAML materialization only after these runtime contracts stabilize.
 
 ### Step D — Transitions, triggers, and storyboards
 
