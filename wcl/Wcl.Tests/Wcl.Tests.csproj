@@ -18,5 +18,6 @@
     <ProjectReference Include="../Wcl.Parser/Wcl.Parser.csproj" />
     <ProjectReference Include="../Wcl.Runtime/Wcl.Runtime.csproj" />
     <ProjectReference Include="../Wcl.Avalonia/Wcl.Avalonia.csproj" />
+    <ProjectReference Include="../Wcl.Theme/Wcl.Theme.csproj" />
   </ItemGroup>
 </Project>

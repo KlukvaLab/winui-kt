@@ -82,7 +82,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add structured runtime diagnostics for programmatic templates: stable codes/severity, immutable snapshots and change notifications for template-part warnings, plus typed validation exceptions for duplicate names and missing roots.
 - [x] Add a bounded `VisualTransition` subset: one `GeneratedDuration` per group, applied to supported Avalonia opacity/layout setters; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
-- [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
+- [x] Add the first WCL-owned Button template with template-bound content/surface properties and WCL pointer-over, pressed, and disabled palette states; keep TextBox on Fluent until a complete editable template can preserve caret, selection, and scrolling behavior.
 
 **Exit criteria:** a sample can define and resolve local resources/styles predictably; unsupported template features produce source-aware diagnostics.
 
@@ -124,7 +124,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 ## Current execution queue
 
 1. Finish responsive layout hardening: resize-driven remeasurement and nested Grid/StackPanel constraints now have regression coverage; continue with Grid Auto/Pixel/Star edge cases and verify clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
-2. Expand the initial Style/Setter subset only where new controls need it, then create WCL-owned templates for compatibility controls instead of relying on Avalonia Fluent defaults.
+2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
 3. Expand controls with CheckBox and ScrollViewer, then define keyboard, focus, pointer, and accessibility behavior for each.
 4. Extend Binding with OneTime and validation only after the remaining target lifecycle and disposal behavior has regression coverage.
 

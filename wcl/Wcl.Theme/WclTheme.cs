@@ -1,6 +1,9 @@
+using Avalonia.Controls.Presenters;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -41,7 +44,33 @@ public static class WclTheme
             Setters =
             {
                 new Setter(Layoutable.MinHeightProperty, 32d),
-                new Setter(TemplatedControl.PaddingProperty, new Thickness(12, 6))
+                new Setter(Layoutable.MinWidthProperty, 64d),
+                new Setter(TemplatedControl.PaddingProperty, new Thickness(12, 6)),
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
+                new Setter(TemplatedControl.ForegroundProperty, Brushes.White),
+                new Setter(TemplatedControl.BorderBrushProperty, Brushes.Transparent),
+                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
+                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4)),
+                new Setter(TemplatedControl.TemplateProperty, CreateButtonTemplate())
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class("pointerover"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF3A8FBF" : "#FF005A9E"))) }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class("pressed"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF246080" : "#FF004578"))) }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class("disabled"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF3A3A3A" : "#FFE0E0E0"))),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF888888" : "#FF8A8A8A")))
             }
         });
 
@@ -54,6 +83,27 @@ public static class WclTheme
             }
         });
     }
+
+    private static FuncControlTemplate<WclButton> CreateButtonTemplate() =>
+        new((button, _) => new Border
+        {
+            Name = "PART_Surface",
+            [!Border.BackgroundProperty] = new TemplateBinding(TemplatedControl.BackgroundProperty),
+            [!Border.BorderBrushProperty] = new TemplateBinding(TemplatedControl.BorderBrushProperty),
+            [!Border.BorderThicknessProperty] = new TemplateBinding(TemplatedControl.BorderThicknessProperty),
+            [!Border.CornerRadiusProperty] = new TemplateBinding(TemplatedControl.CornerRadiusProperty),
+            [!Border.PaddingProperty] = new TemplateBinding(TemplatedControl.PaddingProperty),
+            Child = new ContentPresenter
+            {
+                Name = "PART_ContentPresenter",
+                [!ContentPresenter.ContentProperty] = new TemplateBinding(ContentControl.ContentProperty),
+                [!ContentPresenter.ContentTemplateProperty] = new TemplateBinding(ContentControl.ContentTemplateProperty),
+                [!ContentPresenter.ForegroundProperty] = new TemplateBinding(TemplatedControl.ForegroundProperty),
+                [!ContentPresenter.HorizontalAlignmentProperty] = new TemplateBinding(ContentControl.HorizontalContentAlignmentProperty),
+                [!ContentPresenter.VerticalAlignmentProperty] = new TemplateBinding(ContentControl.VerticalContentAlignmentProperty),
+                RecognizesAccessKey = true
+            }
+        });
 
     private sealed record WclPalette(
         string Window,

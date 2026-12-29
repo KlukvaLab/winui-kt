@@ -134,3 +134,6 @@ on Button, Border and TextBox. Target types and setter compatibility are validat
 local property values override style values, and visual-state overlays override both.
 Selectors, BasedOn, triggers, dynamic style replacement and general object-valued setters
 remain unsupported. Preview it with `wcl/Wcl.PreviewHost/Samples/Styles.xaml`.
+
+
+`Wcl.Theme` now supplies the first WCL-owned native control template: `WclButton` has a WCL `Border`/`ContentPresenter` template, template-bound content and surface properties, and WCL palette states for pointer-over, pressed and disabled. It no longer selects Avalonia's Fluent Button template. `WclTextBox` still uses Avalonia's native Fluent template so text editing, selection, caret and scrolling behavior are not regressed by an incomplete replacement. Preview the button template with `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/ButtonTemplate.xaml`. This is an initial WCL visual baseline, not full WinUI visual or accessibility parity.

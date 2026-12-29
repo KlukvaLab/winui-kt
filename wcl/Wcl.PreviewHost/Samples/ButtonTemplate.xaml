@@ -1,0 +1,10 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL button template" Width="560" Height="320">
+    <StackPanel Margin="24" Spacing="12">
+        <TextBlock Text="WCL-owned Button template" />
+        <Button Content="Primary action" Width="180" />
+        <Button Content="A wider button with custom padding" Width="280" Padding="24,12" />
+        <Button Content="Disabled action" IsEnabled="False" Width="180" />
+        <TextBlock Text="The button surface, content presenter and interaction colors come from WCL.Theme." />
+    </StackPanel>
+</Window>

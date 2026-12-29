@@ -707,7 +707,7 @@ public sealed class AvaloniaBuilderTests
         var button = Assert.IsType<Wcl.Controls.WclButton>(panel.Children[1]);
         Assert.Equal("Click me", button.Content);
         Assert.Equal(new Thickness(12, 6), button.Padding);
-        Assert.Equal(typeof(Button), button.StyleKey);
+        Assert.Equal(typeof(Wcl.Controls.WclButton), button.StyleKey);
 
         var textBox = Assert.IsType<Wcl.Controls.WclTextBox>(panel.Children[2]);
         Assert.Equal("Editable", textBox.Text);
