@@ -219,6 +219,7 @@ public static class WclVisualStateManager
         return null;
     }
 
+    /// <summary>Changes the first matching state name, preserving the original WCL convenience API.</summary>
     public static bool GoToState(WclControl control, string stateName)
     {
         ArgumentNullException.ThrowIfNull(control);
@@ -229,13 +230,35 @@ public static class WclVisualStateManager
 
         foreach (var group in collection.Groups)
         {
-            var state = group.States.FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, stateName, StringComparison.Ordinal));
-            if (state is null) continue;
-            group.SetCurrentState(state, control);
-            return true;
+            if (TryGoToState(control, group, stateName))
+                return true;
         }
         return false;
+    }
+
+    /// <summary>Changes a state only within the named group, avoiding collisions between groups.</summary>
+    public static bool GoToState(WclControl control, string groupName, string stateName)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        ArgumentException.ThrowIfNullOrWhiteSpace(groupName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(stateName);
+        if (control.PresentedContent is not { } root ||
+            !GroupsByRoot.TryGetValue(root, out var collection))
+            return false;
+
+        var group = collection.Groups.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, groupName, StringComparison.Ordinal));
+        return group is not null && TryGoToState(control, group, stateName);
+    }
+
+    private static bool TryGoToState(WclControl control, WclVisualStateGroup group, string stateName)
+    {
+        var state = group.States.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, stateName, StringComparison.Ordinal));
+        if (state is null)
+            return false;
+        group.SetCurrentState(state, control);
+        return true;
     }
 
     private sealed record SetterValueHolder(object Value);

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Wcl.Runtime;
 
 namespace Wcl.Avalonia;
@@ -63,6 +64,7 @@ internal sealed class WclAvaloniaElementProxy(Control nativeControl) : Framework
 }
 
 
+
 public interface IWclAvaloniaRuntimeControl
 {
     /// <summary>Gets the native Avalonia control hosted by this runtime proxy.</summary>
@@ -71,12 +73,57 @@ public interface IWclAvaloniaRuntimeControl
 
 internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeControl
 {
+    private bool _isPointerOver;
+    private bool _isPressed;
+    private bool _isFocused;
+
     public WclAvaloniaButtonProxy(Wcl.Controls.WclButton nativeControl)
     {
         NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
-        StateChanged += (_, _) => SyncToNative();
+        StateChanged += (_, _) =>
+        {
+            SyncToNative();
+            UpdatePlatformVisualStates();
+        };
         NativeControl.Click += (_, _) => RaiseClick();
+        NativeControl.PointerEntered += (_, _) =>
+        {
+            _isPointerOver = true;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerExited += (_, _) =>
+        {
+            _isPointerOver = false;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerPressed += (_, _) =>
+        {
+            if (IsEnabled)
+                _isPressed = true;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerReleased += (_, _) =>
+        {
+            _isPressed = false;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerCaptureLost += (_, _) =>
+        {
+            _isPressed = false;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.GotFocus += (_, _) =>
+        {
+            _isFocused = true;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.LostFocus += (_, _) =>
+        {
+            _isFocused = false;
+            UpdatePlatformVisualStates();
+        };
         SyncToNative();
+        UpdatePlatformVisualStates();
     }
 
     public Wcl.Controls.WclButton NativeControl { get; }
@@ -100,6 +147,16 @@ internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeCon
         NativeControl.Content = WclAvaloniaControlSync.GetNativeContent(PresentedContent);
         NativeControl.Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom);
         WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
+
+    private void UpdatePlatformVisualStates()
+    {
+        var commonState = !IsEnabled ? "Disabled"
+            : _isPressed ? "Pressed"
+            : _isPointerOver ? "PointerOver"
+            : "Normal";
+        WclVisualStateManager.GoToState(this, "CommonStates", commonState);
+        WclVisualStateManager.GoToState(this, "FocusStates", _isFocused ? "Focused" : "Unfocused");
     }
 }
 
@@ -164,7 +221,6 @@ internal sealed class WclAvaloniaTextBlockProxy : WclTextBlock, IWclAvaloniaRunt
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }
 }
-
 
 internal sealed class WclAvaloniaBorderProxy : WclBorder, IWclAvaloniaRuntimeControl
 {
@@ -244,7 +300,6 @@ internal sealed class WclAvaloniaContentPresenterProxy : WclContentPresenter, IW
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }
 }
-
 
 internal static class WclAvaloniaControlSync
 {

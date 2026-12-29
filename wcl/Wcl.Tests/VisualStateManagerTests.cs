@@ -89,6 +89,33 @@ public sealed class VisualStateManagerTests
     }
 
     [Fact]
+    public void GroupScopedTransitionDoesNotChangeOtherGroupWithSameStateName()
+    {
+        var control = new TestControl();
+        var root = new WclTextBlock();
+        var common = new WclVisualStateGroup("CommonStates");
+        var focus = new WclVisualStateGroup("FocusStates");
+        var commonNormal = new WclVisualState("Normal");
+        var focusNormal = new WclVisualState("Normal");
+        var focused = new WclVisualState("Focused");
+        common.AddState(commonNormal);
+        focus.AddState(focusNormal);
+        focus.AddState(focused);
+        var groups = WclVisualStateManager.GetVisualStateGroups(root);
+        groups.Add(common);
+        groups.Add(focus);
+        control.Template = new WclControlTemplate(_ => root);
+
+        Assert.True(WclVisualStateManager.GoToState(control, "CommonStates", "Normal"));
+        Assert.True(WclVisualStateManager.GoToState(control, "FocusStates", "Normal"));
+        Assert.True(WclVisualStateManager.GoToState(control, "FocusStates", "Focused"));
+
+        Assert.Same(commonNormal, common.CurrentState);
+        Assert.Same(focused, focus.CurrentState);
+        Assert.False(WclVisualStateManager.GoToState(control, "MissingGroup", "Normal"));
+    }
+
+    [Fact]
     public void DuplicateGroupAndStateNamesAreRejectedWithinTheirCollections()
     {
         var root = new WclTextBlock();
