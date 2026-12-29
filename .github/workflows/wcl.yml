@@ -1,0 +1,35 @@
+name: WCL
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "wcl/**"
+      - ".github/workflows/wcl.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "wcl/**"
+      - ".github/workflows/wcl.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        run: dotnet restore wcl/Wcl.sln
+      - name: Build Preview Host
+        run: dotnet build wcl/Wcl.PreviewHost/Wcl.PreviewHost.csproj --configuration Release --no-restore
+      - name: Run tests
+        run: dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj --configuration Release --no-restore

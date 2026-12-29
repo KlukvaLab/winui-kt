@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Wcl.PreviewHost</AssemblyName>
+    <RootNamespace>Wcl.PreviewHost</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <ProjectReference Include="../Wcl.Parser/Wcl.Parser.csproj" />
+    <ProjectReference Include="../Wcl.Avalonia/Wcl.Avalonia.csproj" />
+    <ProjectReference Include="../Wcl.Theme/Wcl.Theme.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Samples/Hello.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Samples/Resources.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Samples/VisualStates.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../THIRD-PARTY-NOTICES.md"
+             Link="THIRD-PARTY-NOTICES.md"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

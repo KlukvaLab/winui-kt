@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Wcl.Compat</AssemblyName>
+    <RootNamespace>Wcl.Compat</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Wcl.IR/Wcl.IR.csproj" />
+  </ItemGroup>
+</Project>

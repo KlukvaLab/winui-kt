@@ -1,0 +1,141 @@
+using Wcl.IR;
+
+namespace Wcl.Compat;
+
+public enum WclControlKind
+{
+    Window,
+    Grid,
+    StackPanel,
+    Border,
+    ContentPresenter,
+    TextBlock,
+    Button,
+    TextBox
+}
+
+public sealed record WclTypeDescriptor(
+    string XamlTypeName,
+    string WclTypeName,
+    WclControlKind Kind,
+    IReadOnlySet<string> SupportedProperties,
+    IReadOnlySet<string> SupportedEvents);
+
+/// <summary>Explicit, intentionally incomplete mapping between XAML names and WCL types.</summary>
+public static class WclCompatibilityRegistry
+{
+    private const string PresentationNamespace =
+        "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+
+    private static readonly IReadOnlyDictionary<string, WclTypeDescriptor> Types =
+        new Dictionary<string, WclTypeDescriptor>(StringComparer.Ordinal)
+        {
+            ["Window"] = Create("Window", "WCL.Window", WclControlKind.Window,
+                new[] { "Title", "Content", "Width", "Height", "Margin", "Background",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["Grid"] = Create("Grid", "WCL.Grid", WclControlKind.Grid,
+                new[] { "Width", "Height", "Margin", "Background", "RowSpacing", "ColumnSpacing",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["StackPanel"] = Create("StackPanel", "WCL.StackPanel", WclControlKind.StackPanel,
+                new[] { "Width", "Height", "Margin", "Background", "Orientation", "Spacing",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["Border"] = Create("Border", "WCL.Border", WclControlKind.Border,
+                new[] { "Width", "Height", "Margin", "Padding", "Background",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["ContentPresenter"] = Create("ContentPresenter", "WCL.ContentPresenter", WclControlKind.ContentPresenter,
+                new[] { "Width", "Height", "Margin", "Content", "HorizontalAlignment", "VerticalAlignment",
+                    "IsEnabled", "Opacity", "Visibility" }),
+            ["TextBlock"] = Create("TextBlock", "WCL.TextBlock", WclControlKind.TextBlock,
+                new[] { "Width", "Height", "Margin", "Foreground", "Text", "Content",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["Button"] = Create("Button", "WCL.Button", WclControlKind.Button,
+                new[] { "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Content",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
+                new[] { "Click" }),
+            ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
+                new[] { "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" })
+        };
+
+    public static IReadOnlyCollection<WclTypeDescriptor> SupportedTypes => Types.Values.ToArray();
+
+    public static WclTypeDescriptor Resolve(WclElement element)
+    {
+        if (!string.Equals(element.NamespaceUri, PresentationNamespace, StringComparison.Ordinal))
+        {
+            throw new WclException(
+                $"The namespace '{element.NamespaceUri}' is not supported by WCL.",
+                element.Source);
+        }
+
+        if (!Types.TryGetValue(element.TypeName, out var descriptor))
+            throw new WclException($"Unsupported XAML element '{element.TypeName}'.", element.Source);
+
+        foreach (var property in element.Properties)
+        {
+            if (IsSupportedGridAttachedProperty(property.Name))
+                continue;
+
+            if (!descriptor.SupportedProperties.Contains(property.Name))
+            {
+                throw new WclException(
+                    $"Property '{property.Name}' is not supported on '{element.TypeName}'.",
+                    property.Source);
+            }
+        }
+
+        foreach (var propertyElement in element.PropertyElements)
+        {
+            var isGridDefinitions = descriptor.Kind == WclControlKind.Grid &&
+                propertyElement.OwnerType == "Grid" &&
+                propertyElement.Name is "RowDefinitions" or "ColumnDefinitions";
+            var isResources = propertyElement.OwnerType == element.TypeName &&
+                propertyElement.Name == "Resources";
+            var isContentTemplate = (descriptor.Kind is WclControlKind.Button or WclControlKind.ContentPresenter) &&
+                propertyElement.OwnerType == element.TypeName &&
+                propertyElement.Name == "ContentTemplate" &&
+                propertyElement.DataTemplate is not null;
+            var isControlTemplate = descriptor.Kind == WclControlKind.Button &&
+                propertyElement.OwnerType == element.TypeName &&
+                propertyElement.Name == "Template" &&
+                propertyElement.ControlTemplate is not null;
+            var isVisualStateGroups = propertyElement.OwnerType == "VisualStateManager" &&
+                propertyElement.Name == "VisualStateGroups" &&
+                propertyElement.VisualStateGroups is not null;
+            if (!isGridDefinitions && !isResources && !isContentTemplate && !isControlTemplate && !isVisualStateGroups)
+            {
+                throw new WclException(
+                    $"Property element '{propertyElement.OwnerType}.{propertyElement.Name}' is not supported on '{element.TypeName}'.",
+                    propertyElement.Source);
+            }
+        }
+
+        foreach (var xamlEvent in element.Events)
+        {
+            if (!descriptor.SupportedEvents.Contains(xamlEvent.Name))
+            {
+                throw new WclException(
+                    $"Event '{xamlEvent.Name}' is not supported on '{element.TypeName}'.",
+                    xamlEvent.Source);
+            }
+        }
+
+        return descriptor;
+    }
+
+    private static bool IsSupportedGridAttachedProperty(string name) => name is
+        "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan";
+
+    private static WclTypeDescriptor Create(
+        string xamlName,
+        string wclName,
+        WclControlKind kind,
+        string[] properties,
+        string[]? supportedEvents = null) =>
+        new(
+            xamlName,
+            wclName,
+            kind,
+            properties.ToHashSet(StringComparer.Ordinal),
+            (supportedEvents ?? Array.Empty<string>()).ToHashSet(StringComparer.Ordinal));
+}

@@ -1,0 +1,1441 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Wcl.Compat;
+using Wcl.Controls;
+using Wcl.IR;
+using Wcl.Runtime;
+
+namespace Wcl.Avalonia;
+
+/// <summary>Resolves code-behind event names. Parsing itself never compiles or invokes code.</summary>
+public interface IWclEventHandlerResolver
+{
+    EventHandler<RoutedEventArgs> ResolveClick(string handlerName, WclElement source);
+}
+
+/// <summary>
+/// Converts the WCL IR into public Avalonia controls. Unsupported properties and events
+/// are errors rather than silently ignored values.
+/// </summary>
+public sealed class WclAvaloniaBuilder
+{
+    private readonly IWclEventHandlerResolver? eventHandlerResolver;
+    private readonly Stack<WclResourceDictionary> resourceScopes = new();
+    private readonly Stack<WclControl> templateParents = new();
+
+    public WclAvaloniaBuilder(IWclEventHandlerResolver? eventHandlerResolver = null)
+    {
+        this.eventHandlerResolver = eventHandlerResolver;
+    }
+
+    public Window BuildWindow(WclDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var root = document.Root;
+        var descriptor = WclCompatibilityRegistry.Resolve(root);
+        if (descriptor.Kind != WclControlKind.Window)
+        {
+            throw new WclException(
+                $"The document root must be Window, not '{root.TypeName}'.",
+                root.Source);
+        }
+
+        RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
+
+        var window = new Window();
+        if (!string.IsNullOrWhiteSpace(root.Name))
+            window.Name = root.Name;
+
+        ApplyProperties(window, root);
+
+        var contentProperty = root.FindProperty("Content");
+        if (root.Children.Count > 1)
+        {
+            throw new WclException("Window can contain only one root visual element.", root.Source);
+        }
+
+        if (root.Children.Count == 1 && contentProperty is not null)
+        {
+            throw new WclException(
+                "Window Content cannot be set both as an attribute and as a child element.",
+                contentProperty.Source);
+        }
+
+        if (root.Children.Count == 1)
+            window.Content = BuildControl(root.Children[0]);
+
+        return window;
+    }
+
+    /// <summary>Builds a Window whose Grid and StackPanel layout is calculated by WCL Runtime.</summary>
+    public Window BuildRuntimeWindow(WclDocument document, object? dataContext = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var root = document.Root;
+        var descriptor = WclCompatibilityRegistry.Resolve(root);
+        if (descriptor.Kind != WclControlKind.Window)
+            throw new WclException($"The document root must be Window, not '{root.TypeName}'.", root.Source);
+
+        RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
+        var window = new Window();
+        if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
+
+        var rootResources = CreateResourceScope(root);
+        resourceScopes.Push(rootResources.Dictionary);
+        try
+        {
+            ApplyProperties(window, root);
+            if (root.Children.Count > 1)
+                throw new WclException("Window can contain only one root visual element.", root.Source);
+            if (root.Children.Count == 1 && root.FindProperty("Content") is not null)
+                throw new WclException("Window Content cannot be set both as an attribute and as a child element.", root.FindProperty("Content")!.Source);
+            if (root.Children.Count == 1)
+            {
+                var builtRoot = BuildRuntimeControl(root.Children[0]);
+                if (dataContext is not null && GetRuntimeElement(builtRoot) is { } dataContextRoot) dataContextRoot.DataContext = dataContext;
+                window.Content = GetNativeControl(builtRoot);
+                if (rootResources.Dictionary.Count > 0 && GetRuntimeElement(builtRoot) is { } runtimeRoot)
+                    runtimeRoot.Resources.AddMergedDictionary(rootResources.Dictionary);
+            }
+            return window;
+        }
+        finally
+        {
+            resourceScopes.Pop();
+        }
+    }
+
+    private object BuildRuntimeControl(WclElement element)
+    {
+        var localResources = CreateResourceScope(element);
+        resourceScopes.Push(localResources.Dictionary);
+        try
+        {
+            var built = BuildRuntimeControlCore(element);
+            if (GetRuntimeElement(built) is { } runtimeElement)
+            {
+                runtimeElement.Name = element.Name;
+                foreach (var entry in localResources.Entries)
+                    runtimeElement.Resources.Add(entry.Key, entry.Value);
+            }
+            return built;
+        }
+        finally
+        {
+            resourceScopes.Pop();
+        }
+    }
+
+    private object BuildRuntimeControlCore(WclElement element)
+    {
+        var descriptor = WclCompatibilityRegistry.Resolve(element);
+        if (descriptor.Kind == WclControlKind.Button)
+        {
+            var runtimeButton = new WclAvaloniaButtonProxy(new Wcl.Controls.WclButton());
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeButton.NativeControl.Name = element.Name;
+            if (element.Children.Count > 1)
+                throw new WclException("Button can contain at most one child element.", element.Source);
+            if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
+                throw new WclException("Button Content cannot be set both as an attribute and as a child element.", element.Source);
+
+            var dataTemplate = CreateRuntimeDataTemplate(element);
+            var controlTemplate = CreateRuntimeControlTemplate(element);
+            if (dataTemplate is not null && controlTemplate is not null)
+                throw new WclException("Button cannot declare both ContentTemplate and ControlTemplate in this WCL subset.", element.Source);
+            if ((dataTemplate is not null || controlTemplate is not null) && element.Children.Count == 1)
+                throw new WclException("Button cannot combine a visual child with a template in this WCL subset.", element.Source);
+            ApplyRuntimeLeafProperties(runtimeButton, element);
+            if (dataTemplate is not null) runtimeButton.ContentTemplate = dataTemplate;
+            if (controlTemplate is not null) runtimeButton.Template = controlTemplate;
+            if (element.Children.Count == 1)
+            {
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
+                runtimeButton.Content = runtimeChild;
+            }
+            WireRuntimeEvents(runtimeButton, element);
+            return runtimeButton;
+        }
+        if (descriptor.Kind == WclControlKind.TextBox)
+        {
+            var runtimeTextBox = new WclAvaloniaTextBoxProxy(new Wcl.Controls.WclTextBox());
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeTextBox.NativeControl.Name = element.Name;
+            ApplyRuntimeLeafProperties(runtimeTextBox, element);
+            return runtimeTextBox;
+        }
+        if (descriptor.Kind == WclControlKind.TextBlock)
+        {
+            var runtimeTextBlock = new WclAvaloniaTextBlockProxy(new TextBlock());
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeTextBlock.NativeControl.Name = element.Name;
+            ApplyRuntimeLeafProperties(runtimeTextBlock, element);
+            return runtimeTextBlock;
+        }
+        if (descriptor.Kind == WclControlKind.Border)
+        {
+            var nativeBorder = new Border();
+            var runtimeBorder = new WclAvaloniaBorderProxy(nativeBorder);
+            if (!string.IsNullOrWhiteSpace(element.Name)) nativeBorder.Name = element.Name;
+            if (element.Children.Count > 1)
+                throw new WclException("Border can contain only one child element.", element.Source);
+
+            foreach (var property in element.Properties)
+            {
+                var value = property.Value.Trim();
+                EnsureStaticResourcePropertySupported(property);
+                if (TryApplyRuntimeTemplateBinding(runtimeBorder, element, property))
+                    continue;
+                try
+                {
+                    switch (property.Name)
+                    {
+                        case "Padding":
+                            runtimeBorder.Padding = ParseRuntimeThicknessProperty(property);
+                            break;
+                        case "Background":
+                            nativeBorder.Background = ParseBrushProperty(property);
+                            break;
+                        case "Width": runtimeBorder.Width = ParseSize(value); break;
+                        case "Height": runtimeBorder.Height = ParseSize(value); break;
+                        case "Margin": runtimeBorder.Margin = ParseRuntimeThicknessProperty(property); break;
+                        case "HorizontalAlignment": runtimeBorder.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
+                        case "VerticalAlignment": runtimeBorder.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
+                        case "IsEnabled": runtimeBorder.IsEnabled = bool.Parse(value); break;
+                        case "Opacity": runtimeBorder.Opacity = double.Parse(value, CultureInfo.InvariantCulture); break;
+                        case "Visibility": runtimeBorder.Visibility = Enum.Parse<WclVisibility>(value, true); break;
+                        case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan":
+                            // Grid owns attached-property placement; the parent Grid applies it
+                            // after the child has been constructed.
+                            break;
+                        default: throw new WclException($"The WCL Runtime Border does not support property '{property.Name}'.", property.Source);
+                    }
+                }
+                catch (WclException) { throw; }
+                catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+                {
+                    throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
+                }
+            }
+
+            if (element.Children.Count == 1)
+            {
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
+                runtimeBorder.Content = runtimeChild;
+            }
+            return runtimeBorder;
+        }
+        if (descriptor.Kind == WclControlKind.ContentPresenter)
+        {
+            var nativeHost = new Border();
+            var runtimePresenter = new WclAvaloniaContentPresenterProxy(nativeHost);
+            if (!string.IsNullOrWhiteSpace(element.Name)) nativeHost.Name = element.Name;
+            if (element.Children.Count > 1)
+                throw new WclException("ContentPresenter can contain only one child element.", element.Source);
+            if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
+                throw new WclException("ContentPresenter Content cannot be set both as an attribute and as a child element.", element.Source);
+
+            var dataTemplate = CreateRuntimeDataTemplate(element);
+            if (dataTemplate is not null && element.Children.Count == 1)
+                throw new WclException("ContentPresenter cannot combine visual child content and ContentTemplate in this WCL subset.", element.Source);
+            ApplyRuntimeLeafProperties(runtimePresenter, element);
+            if (dataTemplate is not null) runtimePresenter.ContentTemplate = dataTemplate;
+            if (element.Children.Count == 1)
+            {
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
+                runtimePresenter.Content = runtimeChild;
+            }
+            return runtimePresenter;
+        }
+
+        if (descriptor.Kind is not (WclControlKind.Grid or WclControlKind.StackPanel))
+            return BuildControl(element, BuildControl);
+
+        var presenter = BuildRuntimePresenter(element, descriptor.Kind);
+        if (!string.IsNullOrWhiteSpace(element.Name)) presenter.Name = element.Name;
+        ApplyRuntimeFrameworkProperties(presenter.RuntimeRoot, element);
+        ApplyProperties(presenter, element);
+        WireEvents(presenter, element, descriptor.Kind);
+        return presenter;
+    }
+
+    private WclAvaloniaPresenter BuildRuntimePresenter(WclElement element, WclControlKind kind)
+    {
+        WclPanel runtimeRoot = kind switch
+        {
+            WclControlKind.Grid => new WclGrid(),
+            WclControlKind.StackPanel => new WclStackPanel(),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        if (runtimeRoot is WclGrid grid)
+            ApplyRuntimeGridDefinitions(grid, element);
+
+        var nativeControls = new List<Control>();
+        foreach (var childElement in element.Children)
+        {
+            if (kind != WclControlKind.Grid)
+                RejectGridAttachedPropertiesOutsideGrid(childElement, element.TypeName);
+
+            var builtChild = BuildRuntimeControl(childElement);
+            var nativeControl = GetNativeControl(builtChild);
+            FrameworkElement runtimeChild = builtChild is IWclAvaloniaRuntimeControl
+                ? (FrameworkElement)builtChild
+                : new WclAvaloniaElementProxy(nativeControl);
+            WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeControl);
+            nativeControls.Add(nativeControl);
+
+            if (runtimeRoot is WclGrid)
+            {
+                runtimeChild.SetValue(WclGridProperties.RowProperty, ReadGridIndex(childElement, "Grid.Row", 0));
+                runtimeChild.SetValue(WclGridProperties.ColumnProperty, ReadGridIndex(childElement, "Grid.Column", 0));
+                runtimeChild.SetValue(WclGridProperties.RowSpanProperty, ReadGridIndex(childElement, "Grid.RowSpan", 1));
+                runtimeChild.SetValue(WclGridProperties.ColumnSpanProperty, ReadGridIndex(childElement, "Grid.ColumnSpan", 1));
+            }
+            runtimeRoot.AddChild(runtimeChild);
+        }
+
+        return new WclAvaloniaPresenter(runtimeRoot, nativeControls);
+    }
+
+    private static FrameworkElement? GetRuntimeElement(object builtControl) => builtControl switch
+    {
+        WclAvaloniaPresenter presenter => presenter.RuntimeRoot,
+        FrameworkElement frameworkElement => frameworkElement,
+        _ => null
+    };
+
+    private WclDataTemplate? CreateRuntimeDataTemplate(WclElement owner)
+    {
+        var declarations = owner.PropertyElements.Where(property => property.Name == "ContentTemplate").ToArray();
+        if (declarations.Length == 0) return null;
+        if (declarations.Length != 1 || declarations[0].DataTemplate is null)
+            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", declarations[0].Source);
+
+        var visualRoot = declarations[0].DataTemplate.VisualRoot;
+        var inheritedScopes = resourceScopes.ToArray();
+        return new WclDataTemplate(content =>
+        {
+            var pushedScopes = 0;
+            try
+            {
+                for (var index = inheritedScopes.Length - 1; index >= 0; index--)
+                {
+                    resourceScopes.Push(inheritedScopes[index]);
+                    pushedScopes++;
+                }
+                var built = BuildRuntimeControl(visualRoot);
+                var runtimeRoot = GetRuntimeElement(built)
+                    ?? throw new WclException("The DataTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
+                runtimeRoot.DataContext = content;
+                return runtimeRoot;
+            }
+            finally
+            {
+                while (pushedScopes > 0) { resourceScopes.Pop(); pushedScopes--; }
+            }
+        });
+    }
+
+    private WclControlTemplate? CreateRuntimeControlTemplate(WclElement owner)
+    {
+        var declarations = owner.PropertyElements.Where(property => property.Name == "Template").ToArray();
+        if (declarations.Length == 0) return null;
+        if (declarations.Length != 1 || declarations[0].ControlTemplate is null)
+            throw new WclException("Template requires exactly one supported ControlTemplate.", declarations[0].Source);
+
+        var visualRoot = declarations[0].ControlTemplate.VisualRoot;
+        ValidateTemplateNames(visualRoot);
+        var inheritedScopes = resourceScopes.ToArray();
+        return new WclControlTemplate(templatedParent =>
+        {
+            var pushedScopes = 0;
+            templateParents.Push(templatedParent);
+            try
+            {
+                for (var index = inheritedScopes.Length - 1; index >= 0; index--)
+                {
+                    resourceScopes.Push(inheritedScopes[index]);
+                    pushedScopes++;
+                }
+                var built = BuildRuntimeControl(visualRoot);
+                var runtimeRoot = GetRuntimeElement(built)
+                    ?? throw new WclException("The ControlTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
+                ApplyRuntimeVisualStateGroups(runtimeRoot, visualRoot);
+                return runtimeRoot;
+            }
+            finally
+            {
+                templateParents.Pop();
+                while (pushedScopes > 0) { resourceScopes.Pop(); pushedScopes--; }
+            }
+        });
+    }
+
+
+    private static void ApplyRuntimeVisualStateGroups(UIElement root, WclElement definition)
+    {
+        if (definition.VisualStateGroups is not { } groupsDefinition)
+            return;
+
+        var groups = WclVisualStateManager.GetVisualStateGroups(root);
+        foreach (var groupDefinition in groupsDefinition.Groups)
+        {
+            var group = new WclVisualStateGroup(groupDefinition.Name);
+            foreach (var stateDefinition in groupDefinition.States)
+            {
+                var state = new WclVisualState(stateDefinition.Name);
+                foreach (var setterDefinition in stateDefinition.Setters)
+                    state.AddSetter(CreateRuntimeVisualStateSetter(setterDefinition));
+                group.AddState(state);
+            }
+            groups.Add(group);
+        }
+    }
+
+    private static WclVisualStateSetter CreateRuntimeVisualStateSetter(
+        WclVisualStateSetterDefinition definition)
+    {
+        var separator = definition.Target.LastIndexOf('.');
+        var targetName = definition.Target[..separator];
+        var propertyName = definition.Target[(separator + 1)..];
+        try
+        {
+            return propertyName switch
+            {
+                "Width" => WclVisualStateManager.Setter<FrameworkElement, double>(
+                    targetName, FrameworkElement.WidthProperty, ParseSetterSize(definition)),
+                "Height" => WclVisualStateManager.Setter<FrameworkElement, double>(
+                    targetName, FrameworkElement.HeightProperty, ParseSetterSize(definition)),
+                "Margin" => WclVisualStateManager.Setter<FrameworkElement, WclThickness>(
+                    targetName, FrameworkElement.MarginProperty, ParseSetterThickness(definition)),
+                "HorizontalAlignment" => WclVisualStateManager.Setter<FrameworkElement, WclHorizontalAlignment>(
+                    targetName, FrameworkElement.HorizontalAlignmentProperty,
+                    Enum.Parse<WclHorizontalAlignment>(definition.Value, true)),
+                "VerticalAlignment" => WclVisualStateManager.Setter<FrameworkElement, WclVerticalAlignment>(
+                    targetName, FrameworkElement.VerticalAlignmentProperty,
+                    Enum.Parse<WclVerticalAlignment>(definition.Value, true)),
+                "Visibility" => WclVisualStateManager.Setter<FrameworkElement, WclVisibility>(
+                    targetName, FrameworkElement.VisibilityProperty,
+                    Enum.Parse<WclVisibility>(definition.Value, true)),
+                "IsEnabled" => WclVisualStateManager.Setter<FrameworkElement, bool>(
+                    targetName, FrameworkElement.IsEnabledProperty, bool.Parse(definition.Value)),
+                "Opacity" => WclVisualStateManager.Setter<FrameworkElement, double>(
+                    targetName, FrameworkElement.OpacityProperty, ParseSetterDouble(definition)),
+                "Text" => WclVisualStateManager.Setter<WclTextBlock, string>(
+                    targetName, WclTextBlock.TextProperty, definition.Value),
+                "Padding" => CreatePaddingSetter(targetName, definition),
+                _ => throw new WclException(
+                    $"Visual-state Setter property '{propertyName}' is not supported in this WCL subset.",
+                    definition.Source)
+            };
+        }
+        catch (WclException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException(
+                $"Invalid value '{definition.Value}' for visual-state Setter target '{definition.Target}'.",
+                definition.Source,
+                exception);
+        }
+    }
+
+    private static WclVisualStateSetter CreatePaddingSetter(string targetName, WclVisualStateSetterDefinition definition)
+    {
+        var value = ParseSetterThickness(definition);
+        return WclVisualStateManager.Setter<WclContentControl, WclThickness>(
+            targetName, WclContentControl.PaddingProperty, value);
+    }
+
+    private static double ParseSetterDouble(WclVisualStateSetterDefinition definition)
+    {
+        if (!double.TryParse(definition.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
+            !double.IsFinite(value))
+            throw new FormatException("Value must be a finite number.");
+        return value;
+    }
+
+    private static double ParseSetterSize(WclVisualStateSetterDefinition definition)
+    {
+        if (string.Equals(definition.Value, "Auto", StringComparison.OrdinalIgnoreCase))
+            return double.NaN;
+        var value = ParseSetterDouble(definition);
+        if (value < 0)
+            throw new FormatException("Size cannot be negative.");
+        return value;
+    }
+
+    private static WclThickness ParseSetterThickness(WclVisualStateSetterDefinition definition)
+    {
+        var value = ParseThickness(definition.Value, definition.Source);
+        return new WclThickness(value.Left, value.Top, value.Right, value.Bottom);
+    }
+
+    private static void ValidateTemplateNames(WclElement root)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<WclElement>();
+        pending.Push(root);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (!string.IsNullOrWhiteSpace(current.Name) && !names.Add(current.Name))
+                throw new WclException(
+                    $"The ControlTemplate contains duplicate name '{current.Name}'. Names must be unique within one template instance.",
+                    current.Source);
+
+            for (var index = current.Children.Count - 1; index >= 0; index--)
+                pending.Push(current.Children[index]);
+        }
+    }
+
+    private FrameworkElement BuildRuntimeChild(WclElement element, out Control nativeControl)
+    {
+        var builtChild = BuildRuntimeControl(element);
+        nativeControl = GetNativeControl(builtChild);
+        return builtChild switch
+        {
+            WclAvaloniaPresenter nestedPresenter => nestedPresenter.RuntimeRoot,
+            FrameworkElement frameworkElement => frameworkElement,
+            _ => new WclAvaloniaElementProxy(nativeControl)
+        };
+    }
+
+    private static Control GetNativeControl(object builtControl) => builtControl switch
+    {
+        IWclAvaloniaRuntimeControl runtimeControl => runtimeControl.NativeControl,
+        Control control => control,
+        _ => throw new InvalidOperationException($"Unsupported runtime control object '{builtControl.GetType().FullName}'.")
+    };
+
+    private bool TryApplyRuntimeTemplateBinding(FrameworkElement runtimeElement, WclElement element, WclProperty property)
+    {
+        if (property.TemplateBindingReference is not { } templateBinding)
+            return false;
+
+        if (templateParents.Count == 0)
+            throw new WclException("TemplateBinding can be used only inside a ControlTemplate.", property.Source);
+
+        var templatedParent = templateParents.Peek();
+        if (property.Name != templateBinding.Path)
+            throw new WclException(
+                $"TemplateBinding path '{templateBinding.Path}' must match target property '{property.Name}' in this WCL subset.",
+                property.Source);
+
+        switch (property.Name)
+        {
+            case "Content" when runtimeElement is WclContentPresenter contentPresenter:
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => contentPresenter.Content = value);
+                return true;
+            case "Padding" when runtimeElement is WclContentControl contentControl:
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => contentControl.Padding = (WclThickness)value!);
+                return true;
+            case "Width":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Width = (double)value!);
+                return true;
+            case "Height":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Height = (double)value!);
+                return true;
+            case "Margin":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Margin = (WclThickness)value!);
+                return true;
+            case "HorizontalAlignment":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.HorizontalAlignment = (WclHorizontalAlignment)value!);
+                return true;
+            case "VerticalAlignment":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.VerticalAlignment = (WclVerticalAlignment)value!);
+                return true;
+            case "Visibility":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Visibility = (WclVisibility)value!);
+                return true;
+            case "IsEnabled":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.IsEnabled = (bool)value!);
+                return true;
+            case "Opacity":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Opacity = (double)value!);
+                return true;
+            default:
+                throw new WclException(
+                    $"TemplateBinding '{templateBinding.Path}' is not supported for property '{property.Name}' on '{element.TypeName}'.",
+                    property.Source);
+        }
+    }
+
+    private void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
+    {
+        foreach (var property in element.Properties)
+        {
+            var value = property.Value.Trim();
+            EnsureStaticResourcePropertySupported(property);
+            if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
+                continue;
+            try
+            {
+                switch (property.Name)
+                {
+                    case "Width": runtimeElement.Width = ParseSizeProperty(property); break;
+                    case "Height": runtimeElement.Height = ParseSizeProperty(property); break;
+                    case "Margin": runtimeElement.Margin = ParseRuntimeThicknessProperty(property); break;
+                    case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
+                    case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
+                    case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
+                    case "Opacity": runtimeElement.Opacity = ParseDoubleProperty(property); break;
+                    case "Visibility": runtimeElement.Visibility = Enum.Parse<WclVisibility>(value, true); break;
+                }
+            }
+            catch (WclException) { throw; }
+            catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+            {
+                throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
+            }
+        }
+    }
+
+    private void ApplyRuntimeLeafProperties(FrameworkElement runtimeElement, WclElement element)
+    {
+        foreach (var property in element.Properties)
+        {
+            var value = property.Value.Trim();
+            EnsureStaticResourcePropertySupported(property);
+            if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
+                continue;
+            if (property.BindingReference is { } binding)
+            {
+                switch (property.Name)
+                {
+                    case "Text" when runtimeElement is WclTextBlock textBlock:
+                        _ = WclBindingExpression.Bind(runtimeElement, binding.Path, x => textBlock.Text = x?.ToString() ?? string.Empty);
+                        continue;
+                    case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
+                        _ = WclBindingExpression.Bind(runtimeElement, binding.Path, x => textBox.Text = x?.ToString() ?? string.Empty);
+                        continue;
+                    default: throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
+                }
+            }
+            try
+            {
+                switch (property.Name)
+                {
+                    case "Content" when runtimeElement is WclContentPresenter contentPresenter:
+                        contentPresenter.Content = property.Value;
+                        break;
+                    case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
+                        textBox.Text = property.Value;
+                        break;
+                    case "Text" when runtimeElement is WclTextBlock textBlock:
+                        textBlock.Text = property.Value;
+                        break;
+                    case "Content" when runtimeElement is WclTextBlock textBlock:
+                        textBlock.Text = property.Value;
+                        break;
+                    case "Background":
+                        SetBackground(GetNativeControl(runtimeElement), ParseBrushProperty(property), property.Source);
+                        break;
+                    case "Foreground":
+                        SetForeground(GetNativeControl(runtimeElement), ParseBrushProperty(property), property.Source);
+                        break;
+                    case "Padding" when runtimeElement is Wcl.Runtime.WclButton button:
+                        button.Padding = ParseRuntimeThicknessProperty(property);
+                        break;
+                    case "Padding" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
+                        textBox.Padding = ParseRuntimeThicknessProperty(property);
+                        break;
+                    case "Width": runtimeElement.Width = ParseSizeProperty(property); break;
+                    case "Height": runtimeElement.Height = ParseSizeProperty(property); break;
+                    case "Margin": runtimeElement.Margin = ParseRuntimeThicknessProperty(property); break;
+                    case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
+                    case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
+                    case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
+                    case "Opacity": runtimeElement.Opacity = ParseDoubleProperty(property); break;
+                    case "Visibility": runtimeElement.Visibility = Enum.Parse<WclVisibility>(value, true); break;
+                    case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan": break;
+                    default: throw new WclException($"The WCL Runtime control does not support property '{property.Name}' on '{element.TypeName}'.", property.Source);
+                }
+            }
+            catch (WclException) { throw; }
+            catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+            {
+                throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
+            }
+        }
+    }
+
+    private static WclThickness ParseRuntimeThickness(string value, WclSourceLocation source)
+    {
+        var thickness = ParseThickness(value, source);
+        return new WclThickness(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
+    }
+
+    private void WireRuntimeEvents(WclAvaloniaButtonProxy button, WclElement element)
+    {
+        foreach (var xamlEvent in element.Events)
+        {
+            if (xamlEvent.Name != "Click")
+                throw new WclException($"The WCL Runtime control does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
+            if (eventHandlerResolver is null)
+                throw new WclException($"Click handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
+            var handler = eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, element);
+            button.AddHandler(Wcl.Runtime.WclButton.ClickEvent,
+                (_, _) => handler(button.NativeControl, new RoutedEventArgs()));
+        }
+    }
+
+    private static void ApplyRuntimeGridDefinitions(WclGrid grid, WclElement element)
+    {
+        var rowDefinitions = element.PropertyElements.Where(x => x.Name == "RowDefinitions").ToArray();
+        var columnDefinitions = element.PropertyElements.Where(x => x.Name == "ColumnDefinitions").ToArray();
+        if (rowDefinitions.Length > 1 || columnDefinitions.Length > 1)
+            throw new WclException("Grid can declare each definitions collection only once.", element.Source);
+
+        if (rowDefinitions.Length == 1)
+        {
+            foreach (var definition in rowDefinitions[0].Items)
+            {
+                if (definition.TypeName != "RowDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.RowDefinitions may contain only empty RowDefinition elements.", definition.Source);
+                EnsureOnlyDefinitionProperties(definition, "Height", "MinHeight", "MaxHeight");
+                var row = new WclRowDefinition(ParseWclGridLength(definition.FindProperty("Height")?.Value ?? "*", definition.Source));
+                if (definition.FindProperty("MinHeight") is { } min) row.MinHeight = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxHeight") is { } max) row.MaxHeight = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.RowDefinitions.Add(row);
+            }
+        }
+
+        if (columnDefinitions.Length == 1)
+        {
+            foreach (var definition in columnDefinitions[0].Items)
+            {
+                if (definition.TypeName != "ColumnDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.ColumnDefinitions may contain only empty ColumnDefinition elements.", definition.Source);
+                EnsureOnlyDefinitionProperties(definition, "Width", "MinWidth", "MaxWidth");
+                var column = new WclColumnDefinition(ParseWclGridLength(definition.FindProperty("Width")?.Value ?? "*", definition.Source));
+                if (definition.FindProperty("MinWidth") is { } min) column.MinWidth = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxWidth") is { } max) column.MaxWidth = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.ColumnDefinitions.Add(column);
+            }
+        }
+    }
+
+    private static WclGridLength ParseWclGridLength(string value, WclSourceLocation source)
+    {
+        try
+        {
+            var parsed = GridLength.Parse(value.Trim());
+            if (!double.IsFinite(parsed.Value) || parsed.Value < 0)
+                throw new FormatException("Grid length must be finite and non-negative.");
+            if (parsed.IsAuto) return WclGridLength.Auto;
+            if (parsed.IsStar) return WclGridLength.Star(parsed.Value);
+            return WclGridLength.Pixel(parsed.Value);
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException($"Invalid Grid length '{value}'.", source, exception);
+        }
+    }
+
+    private static double ParseDefinitionConstraint(string value, WclSourceLocation source)
+    {
+        try
+        {
+            var parsed = double.Parse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (double.IsNaN(parsed) || double.IsNegativeInfinity(parsed) || parsed < 0)
+                throw new FormatException("A definition constraint must be non-negative and finite or positive infinity.");
+            return parsed;
+        }
+        catch (Exception exception) when (exception is FormatException or OverflowException)
+        {
+            throw new WclException($"Invalid Grid definition constraint '{value}'.", source, exception);
+        }
+    }
+
+    private static void EnsureOnlyDefinitionProperties(WclElement definition, params string[] allowedProperties)
+    {
+        var unsupported = definition.Properties.FirstOrDefault(property => !allowedProperties.Contains(property.Name, StringComparer.Ordinal));
+        if (unsupported is not null)
+            throw new WclException($"Property '{unsupported.Name}' is not supported on '{definition.TypeName}'.", unsupported.Source);
+    }
+
+    private Control BuildControl(WclElement element) => BuildControl(element, BuildControl);
+
+    private Control BuildControl(WclElement element, Func<WclElement, Control> buildChild)
+    {
+        var descriptor = WclCompatibilityRegistry.Resolve(element);
+        var templateBinding = element.Properties.FirstOrDefault(property => property.TemplateBindingReference is not null);
+        if (templateBinding is not null)
+            throw new WclException("TemplateBinding is available only in the WCL runtime ControlTemplate path.", templateBinding.Source);
+        var unsupportedTemplate = element.PropertyElements.FirstOrDefault(property => property.Name is "ContentTemplate" or "Template");
+        if (unsupportedTemplate is not null)
+            throw new WclException("Template rendering is available only through BuildRuntimeWindow in this WCL subset.", unsupportedTemplate.Source);
+
+        Control control = descriptor.Kind switch
+        {
+            WclControlKind.Grid => new Grid(),
+            WclControlKind.StackPanel => new StackPanel(),
+            WclControlKind.Border => new Border(),
+            WclControlKind.ContentPresenter => new ContentControl(),
+            WclControlKind.TextBlock => new TextBlock(),
+            WclControlKind.Button => new Wcl.Controls.WclButton(),
+            WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
+            WclControlKind.Window => throw new WclException(
+                "A Window cannot be nested inside another control.",
+                element.Source),
+            _ => throw new WclException(
+                $"No Avalonia backend exists for '{element.TypeName}'.",
+                element.Source)
+        };
+
+        if (!string.IsNullOrWhiteSpace(element.Name))
+            control.Name = element.Name;
+
+        ApplyProperties(control, element);
+        ApplyChildren(control, element, descriptor.Kind, buildChild);
+        WireEvents(control, element, descriptor.Kind);
+        return control;
+    }
+
+    private void ApplyChildren(Control control, WclElement element, WclControlKind kind,
+        Func<WclElement, Control> buildChild)
+    {
+        if (kind != WclControlKind.Grid)
+        {
+            foreach (var childElement in element.Children)
+                RejectGridAttachedPropertiesOutsideGrid(childElement, element.TypeName);
+        }
+
+        switch (kind)
+        {
+            case WclControlKind.Grid:
+                var grid = (Grid)control;
+                ApplyGridDefinitions(grid, element);
+                foreach (var childElement in element.Children)
+                {
+                    var child = buildChild(childElement);
+                    Grid.SetRow(child, ReadGridIndex(childElement, "Grid.Row", 0));
+                    Grid.SetColumn(child, ReadGridIndex(childElement, "Grid.Column", 0));
+                    Grid.SetRowSpan(child, ReadGridIndex(childElement, "Grid.RowSpan", 1));
+                    Grid.SetColumnSpan(child, ReadGridIndex(childElement, "Grid.ColumnSpan", 1));
+                    grid.Children.Add(child);
+                }
+                break;
+
+            case WclControlKind.StackPanel:
+                var stackPanel = (StackPanel)control;
+                foreach (var childElement in element.Children)
+                    stackPanel.Children.Add(buildChild(childElement));
+                break;
+
+            case WclControlKind.Border:
+                if (element.Children.Count > 1)
+                    throw new WclException("Border can contain at most one child element.", element.Source);
+                if (element.Children.Count == 1)
+                    ((Border)control).Child = buildChild(element.Children[0]);
+                break;
+
+            case WclControlKind.ContentPresenter:
+                if (element.Children.Count > 1)
+                    throw new WclException("ContentPresenter can contain only one child element.", element.Source);
+                if (element.Children.Count == 1)
+                    ((ContentControl)control).Content = buildChild(element.Children[0]);
+                break;
+
+            case WclControlKind.Button:
+                if (element.Children.Count > 1)
+                    throw new WclException("Button can contain at most one child element.", element.Source);
+                if (element.Children.Count == 1)
+                {
+                    if (element.FindProperty("Content") is not null)
+                        throw new WclException(
+                            "Button Content cannot be set both as an attribute and as a child element.",
+                            element.Source);
+                    ((Button)control).Content = buildChild(element.Children[0]);
+                }
+                break;
+
+            case WclControlKind.TextBlock:
+            case WclControlKind.TextBox:
+                if (element.Children.Count > 0)
+                    throw new WclException(
+                        $"{element.TypeName} cannot contain child controls in the current WCL subset.",
+                        element.Source);
+                break;
+        }
+    }
+
+    private void ApplyProperties(Control control, WclElement element)
+    {
+        foreach (var property in element.Properties)
+        {
+            var value = property.Value.Trim();
+            EnsureStaticResourcePropertySupported(property);
+
+            try
+            {
+                switch (property.Name)
+                {
+                    case "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan":
+                        // Attached values are applied by the containing Grid, not to the child control.
+                        break;
+                    case "Title" when control is Window window:
+                        window.Title = property.Value;
+                        break;
+                    case "Content":
+                        SetContent(control, property.Value, property.Source);
+                        break;
+                    case "Width":
+                        control.Width = ParseSize(value);
+                        break;
+                    case "Height":
+                        control.Height = ParseSize(value);
+                        break;
+                    case "IsEnabled":
+                        control.IsEnabled = bool.Parse(value);
+                        break;
+                    case "Opacity":
+                        control.Opacity = double.Parse(value, CultureInfo.InvariantCulture);
+                        break;
+                    case "Visibility":
+                        control.IsVisible = Enum.Parse<WclVisibility>(value, ignoreCase: true) == WclVisibility.Visible;
+                        break;
+                    case "Margin":
+                        control.Margin = ParseThicknessProperty(property);
+                        break;
+                    case "Padding":
+                        SetPadding(control, ParseThicknessProperty(property), property.Source);
+                        break;
+                    case "Background":
+                        SetBackground(control, ParseBrushProperty(property), property.Source);
+                        break;
+                    case "Foreground":
+                        SetForeground(control, ParseBrushProperty(property), property.Source);
+                        break;
+                    case "HorizontalAlignment":
+                        control.HorizontalAlignment =
+                            Enum.Parse<HorizontalAlignment>(value, ignoreCase: true);
+                        break;
+                    case "VerticalAlignment":
+                        control.VerticalAlignment =
+                            Enum.Parse<VerticalAlignment>(value, ignoreCase: true);
+                        break;
+                    case "Text":
+                        SetText(control, property.Value, property.Source);
+                        break;
+                    case "Orientation" when control is StackPanel stackPanel:
+                        stackPanel.Orientation = Enum.Parse<Orientation>(value, ignoreCase: true);
+                        break;
+                    case "Spacing" when control is StackPanel stackPanel:
+                        stackPanel.Spacing = ParseSize(value);
+                        break;
+                    case "RowSpacing" when control is Grid grid:
+                        grid.RowSpacing = ParseSize(value);
+                        break;
+                    case "ColumnSpacing" when control is Grid grid:
+                        grid.ColumnSpacing = ParseSize(value);
+                        break;
+                    case "Orientation" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclStackPanel runtimeStack:
+                        runtimeStack.Orientation = Enum.Parse<WclOrientation>(value, ignoreCase: true);
+                        break;
+                    case "Spacing" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclStackPanel runtimeStack:
+                        runtimeStack.Spacing = ParseSize(value);
+                        break;
+                    case "RowSpacing" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclGrid runtimeGrid:
+                        runtimeGrid.RowSpacing = ParseSize(value);
+                        break;
+                    case "ColumnSpacing" when control is WclAvaloniaPresenter presenter && presenter.RuntimeRoot is WclGrid runtimeGrid:
+                        runtimeGrid.ColumnSpacing = ParseSize(value);
+                        break;
+                    default:
+                        throw new WclException(
+                            $"The Avalonia backend cannot apply property '{property.Name}' to '{element.TypeName}'.",
+                            property.Source);
+                }
+            }
+            catch (WclException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (
+                exception is FormatException or ArgumentException or OverflowException)
+            {
+                throw new WclException(
+                    $"Invalid value '{property.Value}' for property '{property.Name}'.",
+                    property.Source,
+                    exception);
+            }
+        }
+    }
+
+
+    private static void ApplyGridDefinitions(Grid grid, WclElement element)
+    {
+        var rowDefinitions = element.PropertyElements
+            .Where(property => property.Name == "RowDefinitions")
+            .ToArray();
+        var columnDefinitions = element.PropertyElements
+            .Where(property => property.Name == "ColumnDefinitions")
+            .ToArray();
+
+        if (rowDefinitions.Length > 1 || columnDefinitions.Length > 1)
+            throw new WclException("Grid can declare each definitions collection only once.", element.Source);
+
+        if (rowDefinitions.Length == 1)
+        {
+            foreach (var definition in rowDefinitions[0].Items)
+            {
+                if (definition.TypeName != "RowDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.RowDefinitions may contain only empty RowDefinition elements.", definition.Source);
+                var height = definition.FindProperty("Height");
+                EnsureOnlyDefinitionProperties(definition, "Height", "MinHeight", "MaxHeight");
+                var row = new RowDefinition(ParseGridLength(height?.Value ?? "*", height?.Source ?? definition.Source));
+                if (definition.FindProperty("MinHeight") is { } min) row.MinHeight = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxHeight") is { } max) row.MaxHeight = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.RowDefinitions.Add(row);
+            }
+        }
+
+        if (columnDefinitions.Length == 1)
+        {
+            foreach (var definition in columnDefinitions[0].Items)
+            {
+                if (definition.TypeName != "ColumnDefinition" || definition.Children.Count != 0 || definition.PropertyElements.Count != 0)
+                    throw new WclException("Grid.ColumnDefinitions may contain only empty ColumnDefinition elements.", definition.Source);
+                var width = definition.FindProperty("Width");
+                EnsureOnlyDefinitionProperties(definition, "Width", "MinWidth", "MaxWidth");
+                var column = new ColumnDefinition(ParseGridLength(width?.Value ?? "*", width?.Source ?? definition.Source));
+                if (definition.FindProperty("MinWidth") is { } min) column.MinWidth = ParseDefinitionConstraint(min.Value, min.Source);
+                if (definition.FindProperty("MaxWidth") is { } max) column.MaxWidth = ParseDefinitionConstraint(max.Value, max.Source);
+                grid.ColumnDefinitions.Add(column);
+            }
+        }
+    }
+
+
+    private static GridLength ParseGridLength(string value, WclSourceLocation source)
+    {
+        try
+        {
+            var parsed = GridLength.Parse(value.Trim());
+            if (parsed.Value < 0 || double.IsNaN(parsed.Value) || double.IsInfinity(parsed.Value))
+                throw new FormatException("Grid length must be finite and non-negative.");
+            return parsed;
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException($"Invalid Grid length '{value}'.", source, exception);
+        }
+    }
+
+    private static int ReadGridIndex(WclElement child, string propertyName, int defaultValue)
+    {
+        var property = child.FindProperty(propertyName);
+        if (property is null)
+            return defaultValue;
+
+        if (!int.TryParse(property.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 0)
+            throw new WclException($"'{propertyName}' must be a non-negative integer.", property.Source);
+        if (propertyName.EndsWith("Span", StringComparison.Ordinal) && value == 0)
+            throw new WclException($"'{propertyName}' must be greater than zero.", property.Source);
+        return value;
+    }
+
+    private static void RejectGridAttachedPropertiesOutsideGrid(WclElement child, string parentType)
+    {
+        var attached = child.Properties.FirstOrDefault(property =>
+            property.Name is "Grid.Row" or "Grid.Column" or "Grid.RowSpan" or "Grid.ColumnSpan");
+        if (attached is not null)
+            throw new WclException(
+                $"'{attached.Name}' can only be used on a direct child of Grid, not '{parentType}'.",
+                attached.Source);
+    }
+
+    private void WireEvents(Control control, WclElement element, WclControlKind kind)
+    {
+        foreach (var xamlEvent in element.Events)
+        {
+            if (xamlEvent.Name == "Click" && kind == WclControlKind.Button)
+            {
+                if (eventHandlerResolver is null)
+                {
+                    throw new WclException(
+                        $"Click handler '{xamlEvent.HandlerName}' is retained in the IR, " +
+                        "but no code-behind event resolver was supplied.",
+                        xamlEvent.Source);
+                }
+
+                ((Button)control).Click +=
+                    eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, element);
+                continue;
+            }
+
+            throw new WclException(
+                $"The Avalonia backend does not implement event '{xamlEvent.Name}'.",
+                xamlEvent.Source);
+        }
+    }
+
+    private static void SetContent(Control control, string value, WclSourceLocation source)
+    {
+        switch (control)
+        {
+            case Window window:
+                window.Content = value;
+                break;
+            case Button button:
+                button.Content = value;
+                break;
+            case TextBlock textBlock:
+                textBlock.Text = value;
+                break;
+            default:
+                throw new WclException(
+                    $"Content is not valid for '{control.GetType().Name}'.",
+                    source);
+        }
+    }
+
+    private static void SetText(Control control, string value, WclSourceLocation source)
+    {
+        switch (control)
+        {
+            case TextBlock textBlock:
+                textBlock.Text = value;
+                break;
+            case TextBox textBox:
+                textBox.Text = value;
+                break;
+            default:
+                throw new WclException(
+                    $"Text is not valid for '{control.GetType().Name}'.",
+                    source);
+        }
+    }
+
+    private static void SetBackground(Control control, IBrush brush, WclSourceLocation source)
+    {
+        switch (control)
+        {
+            case Window window:
+                window.Background = brush;
+                break;
+            case Panel panel:
+                panel.Background = brush;
+                break;
+            case Border border:
+                border.Background = brush;
+                break;
+            case TemplatedControl templatedControl:
+                templatedControl.Background = brush;
+                break;
+            default:
+                throw new WclException(
+                    $"Background is not implemented for '{control.GetType().Name}'.",
+                    source);
+        }
+    }
+
+    private static void SetForeground(Control control, IBrush brush, WclSourceLocation source)
+    {
+        switch (control)
+        {
+            case TextBlock textBlock:
+                textBlock.Foreground = brush;
+                break;
+            case TemplatedControl templatedControl:
+                templatedControl.Foreground = brush;
+                break;
+            default:
+                throw new WclException(
+                    $"Foreground is not implemented for '{control.GetType().Name}'.",
+                    source);
+        }
+    }
+
+    private static void SetPadding(Control control, Thickness padding, WclSourceLocation source)
+    {
+        switch (control)
+        {
+            case Border border:
+                border.Padding = padding;
+                break;
+            case TemplatedControl templatedControl:
+                templatedControl.Padding = padding;
+                break;
+            default:
+                throw new WclException(
+                    $"Padding is not implemented for '{control.GetType().Name}'.",
+                    source);
+        }
+    }
+
+    private sealed record ResourceScope(
+        WclResourceDictionary Dictionary,
+        IReadOnlyList<KeyValuePair<string, object>> Entries);
+
+    private ResourceScope CreateResourceScope(WclElement element)
+    {
+        var resourceElements = element.PropertyElements
+            .Where(property => property.Name == "Resources")
+            .ToArray();
+        if (resourceElements.Length > 1)
+            throw new WclException("An element can declare Resources only once in this WCL subset.", element.Source);
+
+        var dictionary = new WclResourceDictionary();
+        var entries = new List<KeyValuePair<string, object>>();
+        if (resourceElements.Length == 0)
+            return new ResourceScope(dictionary, entries);
+
+        foreach (var resource in resourceElements[0].Items)
+        {
+            object value;
+            switch (resource.TypeName)
+            {
+                case "SolidColorBrush":
+                {
+                    if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
+                        throw new WclException("SolidColorBrush resources cannot contain child or property elements.", resource.Source);
+
+                    var unsupported = resource.Properties.FirstOrDefault(property => property.Name != "Color");
+                    if (unsupported is not null)
+                        throw new WclException(
+                            $"Property '{unsupported.Name}' is not supported on SolidColorBrush resources.",
+                            unsupported.Source);
+
+                    var color = resource.FindProperty("Color");
+                    if (color is null || string.IsNullOrWhiteSpace(color.Value))
+                        throw new WclException("SolidColorBrush resources require a non-empty Color property.", resource.Source);
+                    if (color.StaticResourceReference is not null)
+                        throw new WclException("A SolidColorBrush Color cannot itself use StaticResource in this subset.", color.Source);
+
+                    _ = ParseBrush(color.Value.Trim(), color.Source);
+                    value = new WclSolidColorBrush(color.Value.Trim());
+                    break;
+                }
+                case "Double":
+                {
+                    if (!string.Equals(resource.NamespaceUri, "http://schemas.microsoft.com/winfx/2006/xaml", StringComparison.Ordinal))
+                        throw new WclException("Double resources must use the XAML language namespace (x:Double).", resource.Source);
+                    if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
+                        throw new WclException("Double resources cannot contain child or property elements.", resource.Source);
+                    if (resource.Properties.Any(property => property.Name != "Value"))
+                        throw new WclException("Double resources support only inline numeric text.", resource.Source);
+                    var number = resource.FindProperty("Value");
+                    if (number is null || string.IsNullOrWhiteSpace(number.Value))
+                        throw new WclException("Double resources require a non-empty numeric value.", resource.Source);
+                    if (number.StaticResourceReference is not null)
+                        throw new WclException("A Double resource cannot itself use StaticResource in this subset.", number.Source);
+                    if (!double.TryParse(number.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
+                        !double.IsFinite(parsed) || parsed < 0)
+                        throw new WclException($"Invalid Double resource value '{number.Value}'. Values must be finite and non-negative.", number.Source);
+                    value = parsed;
+                    break;
+                }
+                case "Thickness":
+                {
+                    if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
+                        throw new WclException("Thickness resources cannot contain child or property elements.", resource.Source);
+
+                    var unsupported = resource.Properties.FirstOrDefault(property => property.Name != "Value");
+                    if (unsupported is not null)
+                        throw new WclException(
+                            $"Property '{unsupported.Name}' is not supported on Thickness resources.",
+                            unsupported.Source);
+
+                    var thickness = resource.FindProperty("Value");
+                    if (thickness is null || string.IsNullOrWhiteSpace(thickness.Value))
+                        throw new WclException("Thickness resources require a non-empty text value.", resource.Source);
+                    if (thickness.StaticResourceReference is not null)
+                        throw new WclException("A Thickness value cannot itself use StaticResource in this subset.", thickness.Source);
+
+                    try
+                    {
+                        value = ParseRuntimeThickness(thickness.Value.Trim(), thickness.Source);
+                    }
+                    catch (WclException) { throw; }
+                    catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+                    {
+                        throw new WclException(
+                            $"Invalid Thickness resource value '{thickness.Value}'.",
+                            thickness.Source,
+                            exception);
+                    }
+                    if (value is WclThickness parsedThickness && !parsedThickness.IsValid)
+                        throw new WclException("Thickness resource values must be valid and non-negative.", thickness.Source);
+                    break;
+                }
+                default:
+                    throw new WclException(
+                        $"Resource type '{resource.TypeName}' is not supported. The current allow-list contains SolidColorBrush, Thickness and x:Double.",
+                        resource.Source);
+            }
+
+            try
+            {
+                dictionary.Add(resource.ResourceKey!, value);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new WclException(
+                    $"Resource key '{resource.ResourceKey}' is declared more than once in this dictionary.",
+                    resource.Source,
+                    exception);
+            }
+            entries.Add(new KeyValuePair<string, object>(resource.ResourceKey!, value));
+        }
+
+        return new ResourceScope(dictionary, entries);
+    }
+
+    private double ParseDoubleProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+        {
+            if (!double.TryParse(property.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
+                !double.IsFinite(parsed))
+                throw new WclException($"Invalid numeric value '{property.Value}' for '{property.Name}'.", property.Source);
+            return parsed;
+        }
+
+        return ResolveResourceValue(property) is double number
+            ? number
+            : throw new WclException(
+                $"StaticResource '{property.StaticResourceReference.Key}' has a value type that is not Double, but property '{property.Name}' requires Double.",
+                property.Source);
+    }
+
+    private double ParseSizeProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseSize(property.Value.Trim());
+
+        return ParseDoubleProperty(property);
+    }
+
+    private object ResolveResourceValue(WclProperty property)
+    {
+        var key = property.StaticResourceReference?.Key
+            ?? throw new ArgumentException("The property does not contain a StaticResource reference.", nameof(property));
+        foreach (var scope in resourceScopes)
+        {
+            if (scope.TryGetValue(key, out var value))
+                return value!;
+        }
+
+        throw new WclException(
+            $"StaticResource '{key}' was not found in the current element or any parent resource scope.",
+            property.Source);
+    }
+
+    private IBrush ParseBrushProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseBrush(property.Value.Trim(), property.Source);
+
+        var resource = ResolveResourceValue(property);
+        if (resource is not WclSolidColorBrush solidColorBrush)
+        {
+            var actualType = resource.GetType().Name;
+            throw new WclException(
+                $"StaticResource '{property.StaticResourceReference.Key}' has type '{actualType}', but property '{property.Name}' requires a brush.",
+                property.Source);
+        }
+        return ParseBrush(solidColorBrush.Color, property.Source);
+    }
+
+    private WclThickness ParseRuntimeThicknessProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseRuntimeThickness(property.Value.Trim(), property.Source);
+
+        return ResolveResourceValue(property) is WclThickness thickness
+            ? thickness
+            : throw new WclException(
+                $"StaticResource '{property.StaticResourceReference.Key}' has a value type that is not Thickness, but property '{property.Name}' requires Thickness.",
+                property.Source);
+    }
+
+    private Thickness ParseThicknessProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseThickness(property.Value.Trim(), property.Source);
+
+        var thickness = ParseRuntimeThicknessProperty(property);
+        return new Thickness(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
+    }
+
+    private static void EnsureStaticResourcePropertySupported(WclProperty property)
+    {
+        if (property.StaticResourceReference is not null &&
+            property.Name is not ("Background" or "Foreground" or "Padding" or "Margin" or "Width" or "Height" or "Opacity"))
+        {
+            throw new WclException(
+                $"StaticResource is currently supported only for Background, Foreground, Padding, Margin, Width, Height and Opacity, not '{property.Name}'.",
+                property.Source);
+        }
+    }
+
+    private static IBrush ParseBrush(string value, WclSourceLocation source)
+    {
+        try
+        {
+            return Brush.Parse(value);
+        }
+        catch (Exception exception) when (
+            exception is FormatException or ArgumentException)
+        {
+            throw new WclException($"Invalid color or brush '{value}'.", source, exception);
+        }
+    }
+
+    private static double ParseSize(string value)
+    {
+        if (string.Equals(value, "Auto", StringComparison.OrdinalIgnoreCase))
+            return double.NaN;
+
+        var size = double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
+        if (size < 0)
+            throw new FormatException("Size cannot be negative.");
+        return size;
+    }
+
+    private static Thickness ParseThickness(string value, WclSourceLocation source)
+    {
+        var pieces = value.Split(
+            new[] { ',', ' ' },
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var numbers = pieces
+            .Select(piece => double.Parse(piece, NumberStyles.Float, CultureInfo.InvariantCulture))
+            .ToArray();
+
+        return numbers.Length switch
+        {
+            1 => new Thickness(numbers[0]),
+            2 => new Thickness(numbers[0], numbers[1]),
+            4 => new Thickness(numbers[0], numbers[1], numbers[2], numbers[3]),
+            _ => throw new WclException(
+                $"Thickness '{value}' must contain 1, 2, or 4 numbers.",
+                source)
+        };
+    }
+}

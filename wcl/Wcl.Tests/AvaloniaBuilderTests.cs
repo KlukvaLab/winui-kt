@@ -1,0 +1,1259 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Interactivity;
+using Wcl.Avalonia;
+using Wcl.Controls;
+using Wcl.IR;
+using Wcl.Parser;
+using Wcl.Runtime;
+using Xunit;
+
+namespace Wcl.Tests;
+
+[Collection(AvaloniaHeadlessCollection.Name)]
+public sealed class AvaloniaBuilderTests
+{
+    private const string Sample = """
+        <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                Title="WCL test" Width="640" Height="360">
+            <StackPanel Margin="8">
+                <TextBlock Text="Hello from XAML" />
+                <Button Content="Click me" Padding="12,6" />
+                <TextBox Text="Editable" Width="240" />
+            </StackPanel>
+        </Window>
+        """;
+
+    public AvaloniaBuilderTests(AvaloniaHeadlessFixture fixture)
+    {
+        _ = fixture;
+    }
+
+    private sealed class TemplateAwareButton : global::Wcl.Runtime.WclButton
+    {
+        public UIElement? AppliedPart { get; private set; }
+        public int ApplyCount { get; private set; }
+
+        protected override void OnApplyTemplate()
+        {
+            ApplyCount++;
+            AppliedPart = GetTemplateChild("PART_ContentPresenter");
+        }
+
+        public UIElement? GetTemplatePartForTest(string name) => GetTemplateChild(name);
+    }
+
+
+    [Fact]
+    public void RuntimeBuilderMaterializesVisualStatesAndAppliesTypedSetters()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <Button>
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="Surface">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Label.Text" Value="Ready" />
+                                                    <Setter Target="Surface.Opacity" Value="1" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                            <VisualState x:Name="PointerOver">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Label.Text" Value="Hovered" />
+                                                    <Setter Target="Surface.Opacity" Value="0.6" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                    <TextBlock x:Name="Label" Text="Default" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<WclControl>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var label = Assert.IsAssignableFrom<WclTextBlock>(button.FindTemplateName("Label"));
+        var surface = Assert.IsAssignableFrom<WclBorder>(button.PresentedContent);
+
+        Assert.True(WclVisualStateManager.GoToState(button, "Normal"));
+        Assert.Equal("Ready", label.Text);
+        Assert.Equal(1d, surface.Opacity);
+
+        Assert.True(WclVisualStateManager.GoToState(button, "PointerOver"));
+        Assert.Equal("Hovered", label.Text);
+        Assert.Equal(0.6d, surface.Opacity);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsUnsupportedVisualStateSetterPropertyWithSourceLocation()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <Button>
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border>
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Surface.Background" Value="Red" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("not supported", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
+    public void RuntimeBuilderVisualStateSetterRejectsInvalidTypedValuesBeforeStateChange()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <Button>
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="Surface">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Invalid">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Surface.Opacity" Value="2.5" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<WclControl>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+
+        Assert.Throws<ArgumentException>(() => WclVisualStateManager.GoToState(button, "Invalid"));
+    }
+
+    [Fact]
+    public void RuntimeBuilderResolvesWindowSolidColorBrushResources()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <SolidColorBrush x:Key="AccentBrush" Color="#336699" />
+                </Window.Resources>
+                <TextBlock Text="Ready" Foreground="{StaticResource AccentBrush}" />
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var text = Assert.IsType<TextBlock>(window.Content);
+        var brush = Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground);
+        Assert.Equal(Color.Parse("#336699"), brush.Color);
+    }
+
+    [Fact]
+    public void RuntimeBuilderResolvesNearestNestedResourceScope()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <SolidColorBrush x:Key="AccentBrush" Color="#112233" />
+                </Window.Resources>
+                <Grid>
+                    <Grid.Resources>
+                        <SolidColorBrush x:Key="AccentBrush" Color="#AABBCC" />
+                    </Grid.Resources>
+                    <TextBlock Text="Nested" Foreground="{StaticResource AccentBrush}" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(Assert.Single(runtimeGrid.VisualChildren));
+        var nativeText = Assert.IsType<TextBlock>(Assert.Single(presenter.Children));
+        var brush = Assert.IsAssignableFrom<ISolidColorBrush>(nativeText.Foreground);
+
+        Assert.Equal(Color.Parse("#AABBCC"), brush.Color);
+        Assert.True(runtimeGrid.Resources.TryGetValue("AccentBrush", out var resource));
+        Assert.IsType<WclSolidColorBrush>(resource);
+        Assert.True(runtimeText.TryFindResource("AccentBrush", out var inherited));
+        Assert.Equal(resource, inherited);
+    }
+
+    [Fact]
+    public void RuntimeBuilderReportsMissingStaticResourceAtUseSite()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Foreground="{StaticResource MissingBrush}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("MissingBrush", exception.Message, StringComparison.Ordinal);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsUnsupportedResourceTypesWithoutActivation()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Object x:Key="Dangerous" />
+                </Window.Resources>
+                <TextBlock Text="Safe" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("not supported", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SolidColorBrush", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsStaticResourceOnUnsupportedProperty()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Text="{StaticResource SomeText}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("only for Background, Foreground, Padding, Margin, Width, Height and Opacity", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderResolvesDoubleResourcesForWidthHeightAndOpacity()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <x:Double x:Key="ControlWidth">240</x:Double>
+                    <x:Double x:Key="ControlHeight">48</x:Double>
+                    <x:Double x:Key="FadedOpacity">0.65</x:Double>
+                </Window.Resources>
+                <Grid>
+                    <Button Content="Run"
+                            Width="{StaticResource ControlWidth}"
+                            Height="{StaticResource ControlHeight}"
+                            Opacity="{StaticResource FadedOpacity}" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(runtimeGrid.VisualChildren[0]);
+
+        Assert.Equal(240, button.Width);
+        Assert.Equal(48, button.Height);
+        Assert.Equal(0.65, button.Opacity);
+        Assert.True(runtimeGrid.Resources.TryGetValue("ControlWidth", out var resource));
+        Assert.Equal(240d, Assert.IsType<double>(resource));
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsInvalidDoubleResourceValues()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <x:Double x:Key="BadWidth">NaN</x:Double>
+                </Window.Resources>
+                <Button Width="{StaticResource BadWidth}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("finite and non-negative", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderResolvesThicknessResourcesForPaddingAndMargin()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Thickness x:Key="ButtonPadding">8,4</Thickness>
+                    <Thickness x:Key="OuterMargin">1,2,3,4</Thickness>
+                </Window.Resources>
+                <Grid>
+                    <Button Content="Padded" Padding="{StaticResource ButtonPadding}" />
+                    <TextBlock Text="Margin" Margin="{StaticResource OuterMargin}" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(runtimeGrid.VisualChildren[0]);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(runtimeGrid.VisualChildren[1]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var nativeText = Assert.IsType<TextBlock>(presenter.Children[1]);
+
+        Assert.Equal(new WclThickness(8, 4), runtimeButton.Padding);
+        Assert.Equal(new Thickness(8, 4), nativeButton.Padding);
+        Assert.Equal(new WclThickness(1, 2, 3, 4), runtimeText.Margin);
+        // WCL Runtime owns Margin and applies it during its own layout pass; it is not copied to the native child.
+        Assert.True(runtimeGrid.Resources.TryGetValue("ButtonPadding", out var resource));
+        Assert.Equal(new WclThickness(8, 4), Assert.IsType<WclThickness>(resource));
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsThicknessResourceUsedAsBrush()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Thickness x:Key="Spacing">4</Thickness>
+                </Window.Resources>
+                <TextBlock Foreground="{StaticResource Spacing}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("requires a brush", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BuildsAvaloniaWindowAndNestedControls()
+    {
+        var document = WclXamlParser.Parse(Sample);
+        var window = new WclAvaloniaBuilder().BuildWindow(document);
+
+        Assert.Equal("WCL test", window.Title);
+        Assert.Equal(640d, window.Width);
+        Assert.Equal(360d, window.Height);
+
+        var panel = Assert.IsType<StackPanel>(window.Content);
+        Assert.Equal(3, panel.Children.Count);
+        Assert.Equal(new Thickness(8), panel.Margin);
+
+        var text = Assert.IsType<TextBlock>(panel.Children[0]);
+        Assert.Equal("Hello from XAML", text.Text);
+
+        var button = Assert.IsType<Wcl.Controls.WclButton>(panel.Children[1]);
+        Assert.Equal("Click me", button.Content);
+        Assert.Equal(new Thickness(12, 6), button.Padding);
+        Assert.Equal(typeof(Button), button.StyleKey);
+
+        var textBox = Assert.IsType<Wcl.Controls.WclTextBox>(panel.Children[2]);
+        Assert.Equal("Editable", textBox.Text);
+        Assert.Equal(typeof(TextBox), textBox.StyleKey);
+        Assert.Equal(240d, textBox.Width);
+    }
+
+    [Fact]
+    public void BuildsGridDefinitionsAndAttachedChildPlacement()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="2*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Header" Grid.Row="0" Grid.Column="0" />
+                    <Button Content="Main" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="1" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml));
+        var grid = Assert.IsType<Grid>(window.Content);
+
+        Assert.Equal(2, grid.RowDefinitions.Count);
+        Assert.True(grid.RowDefinitions[0].Height.IsAuto);
+        Assert.True(grid.RowDefinitions[1].Height.IsStar);
+        Assert.Equal(2, grid.RowDefinitions[1].Height.Value);
+        Assert.Equal(2, grid.ColumnDefinitions.Count);
+        Assert.Equal(120, grid.ColumnDefinitions[0].Width.Value);
+        Assert.True(grid.ColumnDefinitions[1].Width.IsStar);
+
+        var header = Assert.IsType<TextBlock>(grid.Children[0]);
+        Assert.Equal(0, Grid.GetRow(header));
+        Assert.Equal(0, Grid.GetColumn(header));
+        var main = Assert.IsAssignableFrom<Button>(grid.Children[1]);
+        Assert.Equal(1, Grid.GetRow(main));
+        Assert.Equal(1, Grid.GetColumn(main));
+        Assert.Equal(1, Grid.GetColumnSpan(main));
+    }
+
+    [Fact]
+    public void RuntimeBuilderUsesWclGridForMeasureAndArrange()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid RowSpacing="5" ColumnSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="30" />
+                        <RowDefinition Height="*" MinHeight="40" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="*" MinWidth="60" MaxWidth="400" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Header" Grid.Row="0" Grid.Column="0" />
+                    <Button Content="Main" Grid.Row="1" Grid.Column="1" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        Assert.Equal(5, grid.RowSpacing);
+        Assert.Equal(10, grid.ColumnSpacing);
+        Assert.Equal(40, grid.RowDefinitions[1].MinHeight);
+        Assert.Equal(60, grid.ColumnDefinitions[1].MinWidth);
+        Assert.Equal(400, grid.ColumnDefinitions[1].MaxWidth);
+
+        presenter.Measure(new Size(400, 200));
+        presenter.Arrange(new Rect(0, 0, 400, 200));
+
+        Assert.Equal(100, grid.ColumnDefinitions[0].ActualWidth);
+        Assert.Equal(290, grid.ColumnDefinitions[1].ActualWidth);
+        Assert.Equal(30, grid.RowDefinitions[0].ActualHeight);
+        Assert.Equal(165, grid.RowDefinitions[1].ActualHeight);
+        var header = Assert.IsAssignableFrom<FrameworkElement>(grid.Children[0]);
+        var main = Assert.IsAssignableFrom<FrameworkElement>(grid.Children[1]);
+        Assert.Equal(new WclRect(0, 0, 100, 30), header.LayoutSlot);
+        Assert.Equal(new WclRect(110, 35, 290, 165), main.LayoutSlot);
+        Assert.IsType<TextBlock>(presenter.Children[0]);
+        Assert.IsAssignableFrom<Button>(presenter.Children[1]);
+    }
+
+    [Fact]
+    public void RuntimeLayoutInvalidationSchedulesAvaloniaMeasureAgain()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="100" />
+                    </Grid.ColumnDefinitions>
+                    <Button Content="Before" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var button = Assert.IsAssignableFrom<FrameworkElement>(grid.Children[0]);
+
+        presenter.Measure(new Size(300, 120));
+        presenter.Arrange(new Rect(0, 0, 300, 120));
+        Assert.True(presenter.IsMeasureValid);
+        Assert.True(presenter.IsArrangeValid);
+
+        button.Margin = new WclThickness(8);
+
+        Assert.False(button.IsMeasureValid);
+        Assert.False(grid.IsMeasureValid);
+        Assert.False(presenter.IsMeasureValid);
+    }
+
+    [Fact]
+    public void RuntimeTextBlockAndFrameworkStateSynchronizeWithAvalonia()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid IsEnabled="False">
+                    <TextBlock Text="Before" IsEnabled="False" Opacity="0.5" Visibility="Hidden" />
+                    <Button Content="Run" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        Assert.False(presenter.RuntimeRoot.IsEnabled);
+        Assert.False(presenter.IsEnabled);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeText = Assert.IsType<TextBlock>(presenter.Children[0]);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[1]);
+        var nativeButton = Assert.IsAssignableFrom<global::Avalonia.Controls.Button>(presenter.Children[1]);
+
+        Assert.Equal("Before", nativeText.Text);
+        Assert.False(nativeText.IsEnabled);
+        Assert.Equal(0.5, nativeText.Opacity);
+        Assert.False(nativeText.IsVisible);
+
+        runtimeText.Text = "After";
+        runtimeText.IsEnabled = true;
+        runtimeButton.IsEnabled = false;
+        runtimeButton.Opacity = 0.25;
+
+        Assert.Equal("After", nativeText.Text);
+        Assert.True(nativeText.IsEnabled);
+        Assert.False(nativeButton.IsEnabled);
+        Assert.Equal(0.25, nativeButton.Opacity);
+    }
+
+    [Fact]
+    public void RuntimeBuilderBindsTextBlockToInheritedDataContextAndPropertyChanges()
+    {
+        const string xaml="""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><StackPanel><TextBlock Text="{Binding Title}" /></StackPanel></Window>""";
+        var model=new BindingTestModel("Initial title");var window=new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml),model);
+        var presenter=Assert.IsType<WclAvaloniaPresenter>(window.Content);var runtimeText=Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[0]);var nativeText=Assert.IsType<TextBlock>(presenter.Children[0]);
+        Assert.Equal("Initial title",runtimeText.Text);Assert.Equal("Initial title",nativeText.Text);model.Title="Updated title";Assert.Equal("Updated title",nativeText.Text);
+        presenter.RuntimeRoot.DataContext=new BindingTestModel("Replacement context");Assert.Equal("Replacement context",nativeText.Text);
+    }
+    [Fact]
+    public void RuntimeBuilderBindsTextBoxTextToDataContext()
+    {
+        const string xaml="""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBox Text="{Binding Name}" /></Window>""";
+        var model=new BindingTestModel("Ignored"){Name="Bound name"};var window=new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml),model);
+        Assert.Equal("Bound name",Assert.IsType<Wcl.Controls.WclTextBox>(window.Content).Text);
+    }
+    private sealed class BindingTestModel(string title):System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _title=title;
+        public string Title{get=>_title;set{if(_title==value)return;_title=value;PropertyChanged?.Invoke(this,new System.ComponentModel.PropertyChangedEventArgs(nameof(Title)));}}
+        public string Name{get;set;}=title;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+    [Fact]
+    public void RuntimeButtonAppliesControlTemplateAndTemplateBinding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Original">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border Padding="2" Background="#FF336699">
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var firstBorder = Assert.IsType<Border>(nativeButton.Content);
+        var firstContentHost = Assert.IsType<Border>(firstBorder.Child);
+        Assert.Equal("Original", Assert.IsType<TextBlock>(firstContentHost.Child).Text);
+
+        button.Content = "Updated";
+        var updatedBorder = Assert.IsType<Border>(nativeButton.Content);
+        Assert.Same(firstBorder, updatedBorder);
+        var updatedContentHost = Assert.IsType<Border>(updatedBorder.Child);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
+
+        button.Template = new WclControlTemplate(parent => new WclTextBlock { Text = $"Replacement: {parent.Content}" });
+        Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+        button.Content = "After replacement";
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
+        Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
+    public void RuntimeButtonTemplateBindsCommonPropertiesAndUpdatesWithoutRebuilding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Initial" Padding="4" IsEnabled="False" Opacity="0.5">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border Padding="{TemplateBinding Padding}"
+                                        IsEnabled="{TemplateBinding IsEnabled}"
+                                        Opacity="{TemplateBinding Opacity}">
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var button = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var border = Assert.IsAssignableFrom<WclBorder>(runtimeButton.PresentedContent);
+        var nativeBorder = Assert.IsType<Border>(button.Content);
+
+        Assert.Equal(new WclThickness(4), border.Padding);
+        Assert.False(border.IsEnabled);
+        Assert.Equal(0.5, border.Opacity);
+        Assert.Equal(new Thickness(4), nativeBorder.Padding);
+        Assert.False(nativeBorder.IsEnabled);
+        Assert.Equal(0.5, nativeBorder.Opacity);
+
+        runtimeButton.Padding = new WclThickness(9);
+        runtimeButton.IsEnabled = true;
+        runtimeButton.Opacity = 0.8;
+
+        Assert.Same(border, runtimeButton.PresentedContent);
+        Assert.Equal(new WclThickness(9), border.Padding);
+        Assert.True(border.IsEnabled);
+        Assert.Equal(0.8, border.Opacity);
+        Assert.Equal(new Thickness(9), nativeBorder.Padding);
+        Assert.True(nativeBorder.IsEnabled);
+        Assert.Equal(0.8, nativeBorder.Opacity);
+    }
+
+    [Fact]
+    public void ControlTemplateCreatesAnIsolatedNamescopePerInstance()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <TextBlock x:Name="Outside" Text="Outside" />
+                    <Button x:Name="FirstButton" Content="First">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="TemplateRoot">
+                                    <Grid x:Name="TemplateLayout">
+                                        <ContentPresenter x:Name="ContentSlot" Content="{TemplateBinding Content}" />
+                                    </Grid>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <Button x:Name="SecondButton" Content="Second">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="TemplateRoot">
+                                    <Grid x:Name="TemplateLayout">
+                                        <ContentPresenter x:Name="ContentSlot" Content="{TemplateBinding Content}" />
+                                    </Grid>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var first = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[1]);
+        var second = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[2]);
+
+        var firstRoot = Assert.IsAssignableFrom<WclBorder>(first.FindTemplateName("TemplateRoot"));
+        var firstLayout = Assert.IsType<WclGrid>(first.FindTemplateName("TemplateLayout"));
+        var firstContent = Assert.IsAssignableFrom<WclContentPresenter>(first.FindTemplateName("ContentSlot"));
+        var secondRoot = Assert.IsAssignableFrom<WclBorder>(second.FindTemplateName("TemplateRoot"));
+
+        Assert.Same(firstRoot, first.PresentedContent);
+        Assert.Same(first, firstRoot.Parent);
+        Assert.Same(firstLayout, firstContent.Parent);
+        Assert.NotSame(firstRoot, secondRoot);
+        Assert.Null(first.FindTemplateName("Outside"));
+        Assert.Null(first.FindTemplateName("MissingPart"));
+        Assert.Equal("FirstButton", first.Name);
+        Assert.Equal("SecondButton", second.Name);
+
+        first.Template = new WclControlTemplate(_ => new WclTextBlock { Name = "ReplacementPart", Text = "Replacement" });
+        Assert.Null(first.FindTemplateName("TemplateRoot"));
+        Assert.NotNull(first.FindTemplateName("ReplacementPart"));
+        Assert.Null(first.FindTemplateName("ContentSlot"));
+        Assert.NotSame(first.TemplateNameScope, second.TemplateNameScope);
+    }
+
+    [Fact]
+    public void ControlTemplateRejectsDuplicateNamesWithinOneTemplateScope()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Button>
+                    <Button.Template>
+                        <ControlTemplate>
+                            <Grid>
+                                <TextBlock x:Name="Repeated" Text="A" />
+                                <TextBlock x:Name="Repeated" Text="B" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("duplicate name 'Repeated'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ControlTemplateInvokesApplyHookAfterNamescopeIsReadyAndOnReplacementOrClear()
+    {
+        var button = new TemplateAwareButton();
+        var firstPart = new WclTextBlock { Name = "PART_ContentPresenter", Text = "First" };
+
+        button.Template = new WclControlTemplate(_ => firstPart);
+
+        Assert.Equal(1, button.ApplyCount);
+        Assert.Same(firstPart, button.AppliedPart);
+        Assert.Same(firstPart, button.GetTemplatePartForTest("PART_ContentPresenter"));
+
+        button.Content = "Updated content";
+        Assert.Equal(1, button.ApplyCount);
+
+        var secondPart = new WclBorder { Name = "PART_ContentPresenter" };
+        button.Template = new WclControlTemplate(_ => secondPart);
+
+        Assert.Equal(2, button.ApplyCount);
+        Assert.Same(secondPart, button.AppliedPart);
+        Assert.Null(button.FindTemplateName("OldPart"));
+
+        button.Template = null;
+
+        Assert.Equal(3, button.ApplyCount);
+        Assert.Null(button.AppliedPart);
+        Assert.Null(button.FindTemplateName("PART_ContentPresenter"));
+    }
+
+    [Fact]
+    public void DirectBuilderRejectsTemplateBindingWithoutRuntimeTemplateContext()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ContentPresenter Content="{TemplateBinding Content}" />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("TemplateBinding is available only", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeButtonMaterializesContentTemplateAndBindsItsContent()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Hello"><Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding Length}" /></DataTemplate></Button.ContentTemplate></Button>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
+        Assert.Equal("5", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
+    public void RuntimeContentPresenterMaterializesTemplateWithDataContextAndParentResources()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources><SolidColorBrush x:Key="AccentBrush" Color="#FF336699" /></Window.Resources>
+                <Grid><ContentPresenter Content="placeholder"><ContentPresenter.ContentTemplate><DataTemplate><TextBlock Text="{Binding Title}" Foreground="{StaticResource AccentBrush}" /></DataTemplate></ContentPresenter.ContentTemplate></ContentPresenter></Grid>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var contentPresenter = Assert.IsAssignableFrom<WclContentPresenter>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeHost = Assert.IsType<Border>(Assert.Single(presenter.Children));
+        var first = new TemplateItem("First"); contentPresenter.Content = first;
+        var firstRuntime = Assert.IsAssignableFrom<WclTextBlock>(contentPresenter.PresentedContent);
+        var firstNative = Assert.IsType<TextBlock>(nativeHost.Child);
+        Assert.Equal("First", firstNative.Text);
+        Assert.Equal(Color.Parse("#FF336699"), Assert.IsAssignableFrom<ISolidColorBrush>(firstNative.Foreground).Color);
+        var second = new TemplateItem("Second"); contentPresenter.Content = second;
+        var secondNative = Assert.IsType<TextBlock>(nativeHost.Child);
+        Assert.Equal("Second", secondNative.Text);
+        first.Title = "Detached update";
+        Assert.Equal("First", firstRuntime.Text);
+        Assert.Equal("Second", secondNative.Text);
+    }
+
+    private sealed class TemplateItem(string title) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _title = title;
+        public string Title { get => _title; set { if (_title == value) return; _title = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Title))); } }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    [Fact]
+    public void RuntimeButtonAndTextBoxSynchronizeWithAvaloniaAndRouteClick()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Initial" Padding="3" />
+                    <TextBox Text="Before" Padding="2" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var runtimeTextBox = Assert.IsAssignableFrom<Wcl.Runtime.WclTextBox>(presenter.RuntimeRoot.VisualChildren[1]);
+        var nativeButton = Assert.IsAssignableFrom<global::Avalonia.Controls.Button>(presenter.Children[0]);
+        var nativeTextBox = Assert.IsType<Wcl.Controls.WclTextBox>(presenter.Children[1]);
+
+        runtimeButton.Content = "Updated";
+        runtimeButton.Padding = new WclThickness(7);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+        Assert.Equal(new Thickness(7), nativeButton.Padding);
+
+        runtimeTextBox.Text = "Runtime update";
+        Assert.Equal("Runtime update", nativeTextBox.Text);
+        nativeTextBox.Text = "Platform update";
+        Assert.Equal("Platform update", runtimeTextBox.Text);
+
+        WclRoutedEventArgs? routedArgs = null;
+        presenter.RuntimeRoot.AddHandler(Wcl.Runtime.WclButton.ClickEvent, (_, args) => routedArgs = args);
+        nativeButton.RaiseEvent(new RoutedEventArgs(global::Avalonia.Controls.Button.ClickEvent));
+        Assert.NotNull(routedArgs);
+        Assert.Same(runtimeButton, routedArgs!.OriginalSource);
+    }
+
+    [Fact]
+    public void RuntimeBuilderAppliesGridAttachedPropertiesToBorderChildren()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="1" Grid.Column="0" Grid.RowSpan="1" Padding="8">
+                        <TextBlock Text="Placed border" />
+                    </Border>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var border = Assert.IsAssignableFrom<WclBorder>(Assert.Single(grid.VisualChildren));
+
+        Assert.Equal(1, border.GetValue(WclGridProperties.RowProperty));
+        Assert.Equal(0, border.GetValue(WclGridProperties.ColumnProperty));
+        Assert.Equal(1, border.GetValue(WclGridProperties.RowSpanProperty));
+    }
+
+    [Fact]
+    public void RuntimeBuilderKeepsNestedGridInsideBorderOnWclLayoutPath()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Border Padding="4">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Nested" Grid.Row="0" />
+                        <Button Content="Body" Grid.Row="1" />
+                    </Grid>
+                </Border>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var nativeBorder = Assert.IsType<Border>(window.Content);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(nativeBorder.Child);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        Assert.Equal(2, grid.RowDefinitions.Count);
+        Assert.IsAssignableFrom<WclBorder>(grid.Parent);
+        Assert.IsType<TextBlock>(presenter.Children[0]);
+        Assert.IsAssignableFrom<Button>(presenter.Children[1]);
+    }
+
+    [Fact]
+    public void RuntimeBorderOwnsContentAndSynchronizesPaddingAndFrameworkState()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Border Padding="6,4" IsEnabled="False" Opacity="0.75">
+                        <TextBlock Text="Inside" />
+                    </Border>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var border = Assert.IsAssignableFrom<WclBorder>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeBorder = Assert.IsType<Border>(Assert.Single(presenter.Children));
+        var child = Assert.IsAssignableFrom<WclTextBlock>(border.Content);
+        var nativeText = Assert.IsType<TextBlock>(nativeBorder.Child);
+
+        Assert.Same(border, child.Parent);
+        Assert.Equal(new WclThickness(6, 4), border.Padding);
+        Assert.Equal(new Thickness(6, 4), nativeBorder.Padding);
+        Assert.False(nativeBorder.IsEnabled);
+        Assert.Equal(0.75, nativeBorder.Opacity);
+        Assert.Equal("Inside", child.Text);
+
+        presenter.Measure(new Size(240, 120));
+        presenter.Arrange(new Rect(0, 0, 240, 120));
+        Assert.True(border.IsMeasureValid);
+        Assert.True(child.IsArrangeValid);
+
+        border.Padding = new WclThickness(9);
+        border.IsEnabled = true;
+        child.Text = "Updated";
+
+        Assert.Equal(new Thickness(9), nativeBorder.Padding);
+        Assert.True(nativeBorder.IsEnabled);
+        Assert.Equal("Updated", nativeText.Text);
+    }
+
+    [Fact]
+    public void RuntimeContentPresenterOwnsContentAndHostsNativeChild()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <ContentPresenter IsEnabled="False">
+                        <TextBlock Text="Presented" />
+                    </ContentPresenter>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var contentPresenter = Assert.IsAssignableFrom<WclContentPresenter>(
+            Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(contentPresenter.Content);
+        var nativeHost = Assert.IsType<Border>(Assert.Single(presenter.Children));
+        var nativeText = Assert.IsType<TextBlock>(nativeHost.Child);
+
+        Assert.Same(contentPresenter, runtimeText.Parent);
+        Assert.Equal("Presented", nativeText.Text);
+        Assert.False(nativeHost.IsEnabled);
+
+        presenter.Measure(new Size(240, 120));
+        presenter.Arrange(new Rect(0, 0, 240, 120));
+        runtimeText.Text = "Updated";
+        Assert.Equal("Updated", nativeText.Text);
+    }
+
+    [Fact]
+    public void RuntimeButtonCanPresentVisualXamlContent()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Padding="8">
+                        <TextBlock Text="Nested button content" />
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(button.PresentedContent);
+        var nativeText = Assert.IsType<TextBlock>(nativeButton.Content);
+
+        Assert.Same(button, runtimeText.Parent);
+        Assert.Equal("Nested button content", nativeText.Text);
+        runtimeText.Text = "Updated child";
+        Assert.Equal("Updated child", nativeText.Text);
+
+        button.ContentTemplate = new WclDataTemplate(value =>
+            new WclTextBlock { Text = $"Template: {value}" });
+        button.Content = "template data";
+        Assert.Equal("Template: template data", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
+    public void RuntimeContentPresenterRendersDataContentAndUpdatesIt()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <ContentPresenter Content="Data item" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeContent = Assert.IsAssignableFrom<WclContentPresenter>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeHost = Assert.IsType<Border>(presenter.Children[0]);
+        Assert.Equal("Data item", Assert.IsType<TextBlock>(nativeHost.Child).Text);
+
+        runtimeContent.Content = 123;
+        Assert.Equal("123", Assert.IsType<TextBlock>(nativeHost.Child).Text);
+    }
+
+    [Fact]
+    public void RuntimeBuilderUsesWclStackPanelOrientationAndSpacing()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="A" />
+                    <Button Content="B" />
+                </StackPanel>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var stack = Assert.IsType<WclStackPanel>(presenter.RuntimeRoot);
+        Assert.Equal(WclOrientation.Horizontal, stack.Orientation);
+        Assert.Equal(12, stack.Spacing);
+    }
+
+    [Fact]
+    public void SupportsContentPresenterInDirectAvaloniaBuilder()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ContentPresenter>
+                    <TextBlock Text="Direct path" />
+                </ContentPresenter>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml));
+        var contentPresenter = Assert.IsType<ContentControl>(window.Content);
+        var child = Assert.IsType<TextBlock>(contentPresenter.Content);
+
+        Assert.Equal("Direct path", child.Text);
+    }
+
+    [Fact]
+    public void RejectsGridAttachedPropertiesOutsideGrid()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <TextBlock Text="Not in a Grid" Grid.Row="1" />
+                </StackPanel>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("direct child of Grid", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsZeroGridSpan()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Grid.RowSpan="0" />
+                </Grid>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("greater than zero", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsInvalidGridDefinitionLength()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="-2*" />
+                    </Grid.RowDefinitions>
+                </Grid>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("Grid length", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SupportsNestedGridAndRowColumnSpans()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Nested header" Grid.Row="0" />
+                        <Button Content="Nested body" Grid.Row="1" Grid.RowSpan="1" />
+                    </Grid>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml));
+        var outer = Assert.IsType<Grid>(window.Content);
+        var nested = Assert.IsType<Grid>(outer.Children[0]);
+
+        Assert.Equal(1, Grid.GetRow(nested));
+        Assert.Equal(0, Grid.GetColumn(nested));
+        Assert.Equal(2, Grid.GetColumnSpan(nested));
+        Assert.Equal(2, nested.RowDefinitions.Count);
+        Assert.Equal(0, Grid.GetRow(nested.Children[0]));
+        Assert.Equal(1, Grid.GetRow(nested.Children[1]));
+        Assert.Equal(1, Grid.GetRowSpan(nested.Children[1]));
+    }
+
+    [Fact]
+    public void ConvertsThicknessColorsAndEnums()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Border Padding="1,2,3,4" Background="#FFFF0000">
+                    <StackPanel Orientation="Horizontal" />
+                </Border>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml));
+        var border = Assert.IsType<Border>(window.Content);
+
+        Assert.Equal(new Thickness(1, 2, 3, 4), border.Padding);
+        Assert.Equal(Color.Parse("#FFFF0000"), ((ISolidColorBrush)border.Background!).Color);
+        Assert.Equal(
+            Orientation.Horizontal,
+            Assert.IsType<StackPanel>(border.Child).Orientation);
+    }
+
+    [Fact]
+    public void DoesNotSilentlyIgnoreUnknownProperties()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button UnknownProperty="0.5" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("UnknownProperty", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WiresClickHandlerThroughResolver()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Run" Click="OnRun" />
+            </Window>
+            """;
+        var resolver = new RecordingClickResolver();
+        var window = new WclAvaloniaBuilder(resolver).BuildWindow(WclXamlParser.Parse(xaml));
+        var button = Assert.IsAssignableFrom<Button>(window.Content);
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.True(resolver.WasInvoked);
+        Assert.Equal("OnRun", resolver.HandlerName);
+    }
+
+    private sealed class RecordingClickResolver : IWclEventHandlerResolver
+    {
+        public bool WasInvoked { get; private set; }
+        public string? HandlerName { get; private set; }
+
+        public EventHandler<RoutedEventArgs> ResolveClick(string handlerName, WclElement source)
+        {
+            HandlerName = handlerName;
+            return (_, _) => WasInvoked = true;
+        }
+    }
+
+    [Fact]
+    public void RequiresResolverForCodeBehindClickHandlers()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Run" Click="OnRun" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("event resolver", exception.Message, StringComparison.Ordinal);
+    }
+}

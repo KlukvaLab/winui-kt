@@ -1,0 +1,168 @@
+using System.Reflection;
+
+namespace Wcl.Runtime;
+
+/// <summary>Backend-neutral base for controls whose visual tree is supplied by a ControlTemplate.</summary>
+public class WclControl : WclContentControl
+{
+    public static readonly DependencyProperty<WclControlTemplate?> TemplateProperty =
+        DependencyProperty<WclControlTemplate?>.Register<WclControl>(
+            nameof(Template), new PropertyMetadata<WclControlTemplate?>(null, propertyChanged: OnTemplateChanged));
+
+    public WclControlTemplate? Template { get => GetValue(TemplateProperty); set => SetValue(TemplateProperty, value); }
+
+    private WclNameScope _templateNameScope = new();
+    private IReadOnlyList<WclTemplatePartValidationIssue> _templatePartValidationIssues =
+        Array.Empty<WclTemplatePartValidationIssue>();
+
+    /// <summary>Gets the isolated namescope for the currently instantiated ControlTemplate.</summary>
+    public WclNameScope TemplateNameScope => _templateNameScope;
+
+    /// <summary>Finds a named element in the current template instance, or null when absent.</summary>
+    public UIElement? FindTemplateName(string name) => _templateNameScope.FindName(name);
+
+    /// <summary>Gets the validation issues found in the current template instance.</summary>
+    public IReadOnlyList<WclTemplatePartValidationIssue> TemplatePartValidationIssues =>
+        _templatePartValidationIssues;
+
+    /// <summary>Gets a named child from the currently applied ControlTemplate.</summary>
+    protected UIElement? GetTemplateChild(string childName) => _templateNameScope.FindName(childName);
+
+    /// <summary>Gets a named child as the requested UIElement type.</summary>
+    protected T? GetTemplateChild<T>(string childName) where T : UIElement =>
+        GetTemplateChild(childName) as T;
+
+    /// <summary>Called after a ControlTemplate has been instantiated and its namescope is ready.</summary>
+    protected virtual void OnApplyTemplate() { }
+
+    protected override UIElement? CreatePresentedContent()
+    {
+        if (Template is null)
+        {
+            _templateNameScope = new WclNameScope();
+            return base.CreatePresentedContent();
+        }
+
+        var root = Template.Build(this);
+        _templateNameScope = WclNameScope.CreateFromVisualTree(root);
+        return root;
+    }
+
+    protected override void OnContentChanged()
+    {
+        if (Template is null)
+        {
+            base.OnContentChanged();
+            return;
+        }
+        InvalidateMeasure();
+        NotifyStateChanged();
+    }
+
+    private void ValidateTemplateParts()
+    {
+        if (Template is null)
+        {
+            _templatePartValidationIssues = Array.Empty<WclTemplatePartValidationIssue>();
+            return;
+        }
+
+        var issues = new List<WclTemplatePartValidationIssue>();
+        foreach (var contract in GetType().GetCustomAttributes<WclTemplatePartAttribute>(inherit: true))
+        {
+            var part = GetTemplateChild(contract.Name);
+            if (part is null)
+            {
+                if (contract.IsRequired)
+                {
+                    issues.Add(new WclTemplatePartValidationIssue(
+                        contract.Name, contract.Type, null, WclTemplatePartValidationIssueKind.MissingRequired));
+                }
+                continue;
+            }
+
+            if (!contract.Type.IsInstanceOfType(part))
+            {
+                issues.Add(new WclTemplatePartValidationIssue(
+                    contract.Name, contract.Type, part.GetType(), WclTemplatePartValidationIssueKind.TypeMismatch));
+            }
+        }
+
+        _templatePartValidationIssues = Array.AsReadOnly(issues.ToArray());
+    }
+
+    private static void OnTemplateChanged(DependencyObject target, WclControlTemplate? oldValue, WclControlTemplate? newValue)
+    {
+        var control = (WclControl)target;
+        control.RefreshPresentedContent();
+        control.ValidateTemplateParts();
+        control.OnApplyTemplate();
+    }
+}
+
+/// <summary>Backend-neutral button state and routed Click event.</summary>
+public class WclButton : WclControl
+{
+    /// <summary>Raised after the platform backend reports an activation.</summary>
+    public static readonly WclRoutedEvent ClickEvent =
+        WclRoutedEvent.Register<WclButton>("Click", WclRoutingStrategy.Bubble);
+
+    /// <summary>Raises the WCL Click event.</summary>
+    public void RaiseClick() => RaiseEvent(new WclRoutedEventArgs(ClickEvent));
+}
+
+/// <summary>Backend-neutral editable text state.</summary>
+/// <summary>Backend-neutral editable text state.</summary>
+public class WclTextBox : FrameworkElement
+{
+    /// <summary>Dependency property backing <see cref="Text"/>.</summary>
+    public static readonly DependencyProperty<string> TextProperty =
+        DependencyProperty<string>.Register<WclTextBox>(
+            nameof(Text), new PropertyMetadata<string>(string.Empty, propertyChanged: OnTextChanged));
+
+    /// <summary>Dependency property backing <see cref="Padding"/>.</summary>
+    public static readonly DependencyProperty<WclThickness> PaddingProperty =
+        DependencyProperty<WclThickness>.Register<WclTextBox>(
+            nameof(Padding), new PropertyMetadata<WclThickness>(default, value => value.IsValid, OnPaddingChanged));
+
+    /// <summary>Gets or sets the editable text.</summary>
+    public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value ?? string.Empty); }
+    /// <summary>Gets or sets inner padding.</summary>
+    public WclThickness Padding { get => GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
+
+    /// <summary>Updates text from a platform editing event without requiring backend-specific state.</summary>
+    public void UpdateTextFromPlatform(string? text) => Text = text ?? string.Empty;
+
+    private static void OnTextChanged(DependencyObject target, string oldValue, string newValue)
+    {
+        var textBox = (WclTextBox)target;
+        textBox.InvalidateMeasure();
+        textBox.NotifyStateChanged();
+    }
+
+    private static void OnPaddingChanged(DependencyObject target, WclThickness oldValue, WclThickness newValue)
+    {
+        var textBox = (WclTextBox)target;
+        textBox.InvalidateMeasure();
+        textBox.NotifyStateChanged();
+    }
+}
+
+/// <summary>Backend-neutral text display state.</summary>
+public class WclTextBlock : FrameworkElement
+{
+    /// <summary>Dependency property backing <see cref="Text"/>.</summary>
+    public static readonly DependencyProperty<string> TextProperty =
+        DependencyProperty<string>.Register<WclTextBlock>(
+            nameof(Text), new PropertyMetadata<string>(string.Empty, propertyChanged: OnTextChanged));
+
+    /// <summary>Gets or sets the displayed text.</summary>
+    public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value ?? string.Empty); }
+
+    private static void OnTextChanged(DependencyObject target, string oldValue, string newValue)
+    {
+        var textBlock = (WclTextBlock)target;
+        textBlock.InvalidateMeasure();
+        textBlock.NotifyStateChanged();
+    }
+}

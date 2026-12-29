@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Wcl.Avalonia</AssemblyName>
+    <RootNamespace>Wcl.Avalonia</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <ProjectReference Include="../Wcl.IR/Wcl.IR.csproj" />
+    <ProjectReference Include="../Wcl.Compat/Wcl.Compat.csproj" />
+    <ProjectReference Include="../Wcl.Controls/Wcl.Controls.csproj" />
+    <ProjectReference Include="../Wcl.Runtime/Wcl.Runtime.csproj" />
+  </ItemGroup>
+</Project>
