@@ -151,7 +151,10 @@ public static class WclXamlParser
                     localName,
                     namespaceUri,
                     attribute.Value,
-                    attributeLocation));
+                    attributeLocation)
+                {
+                    StaticResourceReference = ParseStaticResourceReference(attribute.Value, attributeLocation)
+                });
             }
         }
 
@@ -250,6 +253,39 @@ public static class WclXamlParser
             PropertyElements = propertyElements,
             ResourceKey = resourceKey
         };
+    }
+
+    private static WclStaticResourceReference? ParseStaticResourceReference(
+        string value,
+        WclSourceLocation source)
+    {
+        var expression = value.Trim();
+        const string prefix = "{StaticResource";
+        if (!expression.StartsWith(prefix, StringComparison.Ordinal))
+            return null;
+
+        if (!expression.EndsWith("}", StringComparison.Ordinal))
+            throw new WclException("StaticResource markup extension must end with '}'.", source);
+
+        var body = expression[1..^1].Trim();
+        const string extensionName = "StaticResource";
+        if (!body.StartsWith(extensionName, StringComparison.Ordinal))
+            return null;
+        if (body.Length > extensionName.Length && !char.IsWhiteSpace(body[extensionName.Length]))
+            return null;
+
+        var key = body[extensionName.Length..].Trim();
+        if (key.Length == 0 ||
+            key.Any(char.IsWhiteSpace) ||
+            key.Contains('{') ||
+            key.Contains('}'))
+        {
+            throw new WclException(
+                "StaticResource requires exactly one non-empty resource key.",
+                source);
+        }
+
+        return new WclStaticResourceReference(key);
     }
 
     private static WclSourceLocation GetLocation(XObject node)
