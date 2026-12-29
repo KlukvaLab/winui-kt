@@ -26,7 +26,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add `Wcl.Runtime`, with no Avalonia package or project reference.
 - [x] Implement `DependencyObject`, `DependencyProperty`, metadata, validation, change callbacks, local values, defaults, and clear-value behavior.
 - [x] Add owner/attached-property registration semantics and tests for them.
-- [x] Define property value precedence and inheritance as explicitly deferred capabilities (do not imply full WinUI DependencyProperty parity).
+- [x] Document full property precedence and inheritance as deferred; retain a narrow local/visual-state overlay as a separate template prerequisite.
 - [x] Document public API and invariants in `wcl/Wcl.Runtime/README.md`.
 
 **Exit criteria:** Runtime builds independently; tests prove default/local/clear/validation/callback and attached-property behavior; dependency graph confirms no Avalonia reference.
@@ -68,7 +68,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add per-instance ControlTemplate namescopes, runtime element names, duplicate-name validation, and scope replacement when a template is replaced.
 - [x] Add protected template-part lookup and an `OnApplyTemplate` lifecycle hook invoked after replacement or clearing.
 - [x] Add declarative `[WclTemplatePart]` contracts with required/optional part validation and structured diagnostics.
-- [ ] Add dependency-property value-source precedence for local and visual-state values.
+- [x] Add dependency-property value-source precedence for local and visual-state values.
 - [ ] Implement setter-based visual-state groups and manual `GoToState` after value-source precedence is stable.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
