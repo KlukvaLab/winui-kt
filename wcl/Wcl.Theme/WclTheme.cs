@@ -55,17 +55,17 @@ public static class WclTheme
             }
         });
 
-        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class("pointerover"))
+        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":pointerover"))
         {
             Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF3A8FBF" : "#FF005A9E"))) }
         });
 
-        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class("pressed"))
+        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":pressed"))
         {
             Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF246080" : "#FF004578"))) }
         });
 
-        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class("disabled"))
+        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":disabled"))
         {
             Setters =
             {
