@@ -126,6 +126,36 @@ public class WclButton : WclControl
     public void RaiseClick() => RaiseEvent(new WclRoutedEventArgs(ClickEvent));
 }
 
+/// <summary>Backend-neutral two-state checkbox with routed state-change events.</summary>
+public class WclCheckBox : WclControl
+{
+    public static readonly WclRoutedEvent ClickEvent =
+        WclRoutedEvent.Register<WclCheckBox>("Click", WclRoutingStrategy.Bubble);
+
+    /// <summary>Raises the WCL Click event after a platform activation.</summary>
+    public void RaiseClick() => RaiseEvent(new WclRoutedEventArgs(ClickEvent));
+
+    public static readonly DependencyProperty<bool> IsCheckedProperty =
+        DependencyProperty<bool>.Register<WclCheckBox>(
+            nameof(IsChecked), new PropertyMetadata<bool>(false, propertyChanged: OnIsCheckedChanged));
+
+    public static readonly WclRoutedEvent CheckedEvent =
+        WclRoutedEvent.Register<WclCheckBox>("Checked", WclRoutingStrategy.Bubble);
+
+    public static readonly WclRoutedEvent UncheckedEvent =
+        WclRoutedEvent.Register<WclCheckBox>("Unchecked", WclRoutingStrategy.Bubble);
+
+    /// <summary>Gets or sets whether the checkbox is checked. Indeterminate state is not supported yet.</summary>
+    public bool IsChecked { get => GetValue(IsCheckedProperty); set => SetValue(IsCheckedProperty, value); }
+
+    private static void OnIsCheckedChanged(DependencyObject target, bool oldValue, bool newValue)
+    {
+        var checkBox = (WclCheckBox)target;
+        checkBox.RaiseEvent(new WclRoutedEventArgs(newValue ? CheckedEvent : UncheckedEvent));
+        checkBox.NotifyStateChanged();
+    }
+}
+
 /// <summary>Backend-neutral editable text state.</summary>
 /// <summary>Backend-neutral editable text state.</summary>
 public class WclTextBox : FrameworkElement

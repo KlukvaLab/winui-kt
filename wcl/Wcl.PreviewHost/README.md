@@ -42,3 +42,8 @@ precedence. Run it with `dotnet run --project wcl/Wcl.PreviewHost -- --xaml
 wcl/Wcl.PreviewHost/Samples/Styles.xaml`. This is a deliberately bounded subset:
 style setters must be literals, setters are limited to the documented property set,
 and selectors, BasedOn, triggers, and dynamic style replacement are not implemented.
+
+
+## CheckBox sample
+
+`Samples/CheckBox.xaml` demonstrates the WCL-owned CheckBox template with unchecked, checked, disabled, and disabled-checked controls. The current subset is two-state (`IsChecked` is a Boolean); `Checked`, `Unchecked`, and `Click` are represented in the event model and require an explicit event resolver. `IsChecked` supports literal values and OneWay Binding; indeterminate and ThreeState behavior are not implemented.

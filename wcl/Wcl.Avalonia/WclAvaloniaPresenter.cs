@@ -170,6 +170,45 @@ internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeCon
     }
 }
 
+internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntimeControl
+{
+    public WclAvaloniaCheckBoxProxy(global::Wcl.Controls.WclCheckBox nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => SyncToNative();
+        NativeControl.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)
+                IsChecked = NativeControl.IsChecked == true;
+        };
+        NativeControl.Click += (_, _) => RaiseClick();
+        SyncToNative();
+    }
+
+    public global::Wcl.Controls.WclCheckBox NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        _ = base.MeasureOverride(availableSize);
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        base.ArrangeOverride(finalSize);
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+
+    private void SyncToNative()
+    {
+        NativeControl.IsChecked = IsChecked;
+        NativeControl.Content = WclAvaloniaControlSync.GetNativeContent(PresentedContent);
+        WclAvaloniaControlSync.Sync(this, NativeControl);
+    }
+}
+
 internal sealed class WclAvaloniaTextBoxProxy : WclTextBox, IWclAvaloniaRuntimeControl
 {
     public WclAvaloniaTextBoxProxy(Wcl.Controls.WclTextBox nativeControl)

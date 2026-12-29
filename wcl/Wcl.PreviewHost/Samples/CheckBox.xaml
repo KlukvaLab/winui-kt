@@ -1,0 +1,11 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL CheckBox" Width="560" Height="340">
+    <StackPanel Margin="24" Spacing="14">
+        <TextBlock Text="WCL-owned CheckBox template" />
+        <CheckBox Content="Subscribe to updates" />
+        <CheckBox Content="Accepted terms" IsChecked="True" />
+        <CheckBox Content="Disabled option" IsEnabled="False" />
+        <CheckBox Content="Disabled and checked" IsChecked="True" IsEnabled="False" />
+        <TextBlock Text="Two-state checkbox: IsChecked supports literal values and OneWay Binding." />
+    </StackPanel>
+</Window>

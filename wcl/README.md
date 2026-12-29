@@ -63,9 +63,10 @@ unqualified Name alias are retained as the element name.
 
 Button.Click is represented in the IR. Executing code-behind is deliberately
 not automatic: the Avalonia builder requires an explicit IWclEventHandlerResolver
-before it can connect a handler. WCL Button and TextBox are backed by Avalonia
+before it can connect a handler. WCL Button, CheckBox and TextBox are backed by Avalonia
 controls. Button pointer, pressed, capture-loss, focus and enabled-state changes
-drive the supported CommonStates / FocusStates visual-state groups.
+drive the supported CommonStates / FocusStates visual-state groups. CheckBox state
+and Click / Checked / Unchecked events synchronize through the WCL runtime model.
 
 ControlTemplate supports a single visual root, per-instance namescopes, template-part
 validation, TemplateBinding for the documented common properties, and a bounded
@@ -92,7 +93,7 @@ From the repository root:
     dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
     dotnet run --project wcl/Wcl.PreviewHost/Wcl.PreviewHost.csproj
 
-The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. A visual-state sample demonstrates independent `CommonStates` and `FocusStates` on a templated Button; run `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/VisualStates.xaml` from the repository root. A second sample demonstrates scoped `StaticResource` values: run `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/Resources.xaml` to preview it. The sample uses SolidColorBrush, Thickness and x:Double resources for brushes, layout spacing, button dimensions and opacity. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime. Button, TextBox and TextBlock have WCL-owned text state; Border uses a WCL content-control model with single-child ownership and Padding-aware layout; ContentPresenter owns and lays out one visual child without padding. Avalonia adapters synchronize those properties, propagate Button Click through WCL routed events, and synchronize TextBox edits back into the runtime model. Framework properties including IsEnabled, Opacity and Visibility are mirrored to native controls. Native Avalonia controls provide leaf rendering and intrinsic measurement.
+The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. A visual-state sample demonstrates independent `CommonStates` and `FocusStates` on a templated Button; run `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/VisualStates.xaml` from the repository root. A second sample demonstrates scoped `StaticResource` values: run `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/Resources.xaml` to preview it. The sample uses SolidColorBrush, Thickness and x:Double resources for brushes, layout spacing, button dimensions and opacity. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime. Button, CheckBox, TextBox and TextBlock have WCL-owned state models; Border uses a WCL content-control model with single-child ownership and Padding-aware layout; ContentPresenter owns and lays out one visual child without padding. Avalonia adapters synchronize those properties, propagate Button Click through WCL routed events, and synchronize TextBox edits back into the runtime model. Framework properties including IsEnabled, Opacity and Visibility are mirrored to native controls. Native Avalonia controls provide leaf rendering and intrinsic measurement.
 A custom document and theme can be selected with:
 
     dotnet run --project wcl/Wcl.PreviewHost -- --xaml ./path/to/view.xaml --theme dark
@@ -137,3 +138,6 @@ remain unsupported. Preview it with `wcl/Wcl.PreviewHost/Samples/Styles.xaml`.
 
 
 `Wcl.Theme` now supplies the first WCL-owned native control template: `WclButton` has a WCL `Border`/`ContentPresenter` template, template-bound content and surface properties, and WCL palette states for pointer-over, pressed and disabled. It no longer selects Avalonia's Fluent Button template. `WclTextBox` still uses Avalonia's native Fluent template so text editing, selection, caret and scrolling behavior are not regressed by an incomplete replacement. Preview the button template with `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/ButtonTemplate.xaml`. This is an initial WCL visual baseline, not full WinUI visual or accessibility parity.
+
+
+`CheckBox` is available in the initial two-state subset. `IsChecked` is a Boolean dependency property, supports literal values, implicit/keyed Style setters and OneWay Binding, and synchronizes with the Avalonia control in both directions. `Click`, `Checked`, and `Unchecked` are routed through WCL in `BuildRuntimeWindow`; the legacy direct builder also connects them through the explicit event resolver. `IsThreeState` / indeterminate state, TwoWay Binding, command support and the full WinUI focus/accessibility contract remain unsupported. WCL supplies its own indicator/checkmark/content template instead of using Avalonia Fluent's CheckBox template. Preview it with `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/CheckBox.xaml`.

@@ -17,6 +17,12 @@ namespace Wcl.Avalonia;
 public interface IWclEventHandlerResolver
 {
     EventHandler<RoutedEventArgs> ResolveClick(string handlerName, WclElement source);
+
+    EventHandler<RoutedEventArgs> ResolveChecked(string handlerName, WclElement source) =>
+        ResolveClick(handlerName, source);
+
+    EventHandler<RoutedEventArgs> ResolveUnchecked(string handlerName, WclElement source) =>
+        ResolveClick(handlerName, source);
 }
 
 /// <summary>
@@ -226,6 +232,25 @@ public sealed class WclAvaloniaBuilder
             }
             WireRuntimeEvents(runtimeButton, element);
             return runtimeButton;
+        }
+        if (descriptor.Kind == WclControlKind.CheckBox)
+        {
+            var runtimeCheckBox = new WclAvaloniaCheckBoxProxy(new Wcl.Controls.WclCheckBox());
+            ApplyElementStyle(runtimeCheckBox, element);
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeCheckBox.NativeControl.Name = element.Name;
+            if (element.Children.Count > 1)
+                throw new WclException("CheckBox can contain at most one content element.", element.Source);
+            if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
+                throw new WclException("CheckBox Content cannot be set both as an attribute and as a child element.", element.Source);
+            ApplyRuntimeLeafProperties(runtimeCheckBox, element);
+            if (element.Children.Count == 1)
+            {
+                var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeChild);
+                runtimeCheckBox.Content = runtimeChild;
+            }
+            WireRuntimeEvents(runtimeCheckBox, element);
+            return runtimeCheckBox;
         }
         if (descriptor.Kind == WclControlKind.TextBox)
         {
@@ -927,6 +952,7 @@ public sealed class WclAvaloniaBuilder
                     "Text" when runtimeElement is WclTextBlock textBlock => x => textBlock.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox => x => textBox.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Content" when runtimeElement is WclContentPresenter contentPresenter => x => contentPresenter.Content = x,
+                    "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox => x => checkBox.IsChecked = BindingBoolean(x, property),
                     "Width" => x => runtimeElement.Width = BindingSize(x, property),
                     "Height" => x => runtimeElement.Height = BindingSize(x, property),
                     "Margin" => x => runtimeElement.Margin = BindingThickness(x, property),
@@ -963,6 +989,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
                         textBox.Text = property.Value;
+                        break;
+                    case "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox:
+                        checkBox.IsChecked = bool.Parse(value);
                         break;
                     case "Text" when runtimeElement is WclTextBlock textBlock:
                         textBlock.Text = property.Value;
@@ -1009,6 +1038,36 @@ public sealed class WclAvaloniaBuilder
     {
         var thickness = ParseThickness(value, source);
         return new WclThickness(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
+    }
+
+    private void WireRuntimeEvents(WclAvaloniaCheckBoxProxy checkBox, WclElement element)
+    {
+        foreach (var xamlEvent in element.Events)
+        {
+            if (eventHandlerResolver is null)
+                throw new WclException($"{xamlEvent.Name} handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
+
+            switch (xamlEvent.Name)
+            {
+                case "Click":
+                    var clickHandler = eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, element);
+                    checkBox.AddHandler(Wcl.Runtime.WclCheckBox.ClickEvent,
+                        (_, _) => clickHandler(checkBox.NativeControl, new RoutedEventArgs()));
+                    break;
+                case "Checked":
+                    var checkedHandler = eventHandlerResolver.ResolveChecked(xamlEvent.HandlerName, element);
+                    checkBox.AddHandler(Wcl.Runtime.WclCheckBox.CheckedEvent,
+                        (_, _) => checkedHandler(checkBox.NativeControl, new RoutedEventArgs()));
+                    break;
+                case "Unchecked":
+                    var uncheckedHandler = eventHandlerResolver.ResolveUnchecked(xamlEvent.HandlerName, element);
+                    checkBox.AddHandler(Wcl.Runtime.WclCheckBox.UncheckedEvent,
+                        (_, _) => uncheckedHandler(checkBox.NativeControl, new RoutedEventArgs()));
+                    break;
+                default:
+                    throw new WclException($"The WCL Runtime CheckBox does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
+            }
+        }
     }
 
     private void WireRuntimeEvents(WclAvaloniaButtonProxy button, WclElement element)
@@ -1120,6 +1179,7 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.ContentPresenter => new ContentControl(),
             WclControlKind.TextBlock => new TextBlock(),
             WclControlKind.Button => new Wcl.Controls.WclButton(),
+            WclControlKind.CheckBox => new Wcl.Controls.WclCheckBox(),
             WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
             WclControlKind.Window => throw new WclException(
                 "A Window cannot be nested inside another control.",
@@ -1184,15 +1244,16 @@ public sealed class WclAvaloniaBuilder
                 break;
 
             case WclControlKind.Button:
+            case WclControlKind.CheckBox:
                 if (element.Children.Count > 1)
-                    throw new WclException("Button can contain at most one child element.", element.Source);
+                    throw new WclException($"{element.TypeName} can contain at most one child element.", element.Source);
                 if (element.Children.Count == 1)
                 {
                     if (element.FindProperty("Content") is not null)
                         throw new WclException(
-                            "Button Content cannot be set both as an attribute and as a child element.",
+                            $"{element.TypeName} Content cannot be set both as an attribute and as a child element.",
                             element.Source);
-                    ((Button)control).Content = buildChild(element.Children[0]);
+                    ((ContentControl)control).Content = buildChild(element.Children[0]);
                 }
                 break;
 
@@ -1244,6 +1305,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "MinHeight" when control is Window window:
                         window.MinHeight = ParseSize(value);
+                        break;
+                    case "IsChecked" when control is CheckBox checkBox:
+                        checkBox.IsChecked = bool.Parse(value);
                         break;
                     case "IsEnabled":
                         control.IsEnabled = bool.Parse(value);
@@ -1427,6 +1491,35 @@ public sealed class WclAvaloniaBuilder
                 continue;
             }
 
+            if (kind == WclControlKind.CheckBox && control is CheckBox checkBox)
+            {
+                if (eventHandlerResolver is null)
+                    throw new WclException($"{xamlEvent.Name} handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
+                switch (xamlEvent.Name)
+                {
+                    case "Click":
+                        checkBox.Click += eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, element);
+                        break;
+                    case "Checked":
+                        var checkedHandler = eventHandlerResolver.ResolveChecked(xamlEvent.HandlerName, element);
+                        checkBox.AddHandler(ToggleButton.IsCheckedChangedEvent, (sender, args) =>
+                        {
+                            if (checkBox.IsChecked == true) checkedHandler(sender, args);
+                        });
+                        break;
+                    case "Unchecked":
+                        var uncheckedHandler = eventHandlerResolver.ResolveUnchecked(xamlEvent.HandlerName, element);
+                        checkBox.AddHandler(ToggleButton.IsCheckedChangedEvent, (sender, args) =>
+                        {
+                            if (checkBox.IsChecked != true) uncheckedHandler(sender, args);
+                        });
+                        break;
+                    default:
+                        throw new WclException($"The Avalonia backend does not implement CheckBox event '{xamlEvent.Name}'.", xamlEvent.Source);
+                }
+                continue;
+            }
+
             throw new WclException(
                 $"The Avalonia backend does not implement event '{xamlEvent.Name}'.",
                 xamlEvent.Source);
@@ -1440,8 +1533,8 @@ public sealed class WclAvaloniaBuilder
             case Window window:
                 window.Content = value;
                 break;
-            case Button button:
-                button.Content = value;
+            case ContentControl contentControl:
+                contentControl.Content = value;
                 break;
             case TextBlock textBlock:
                 textBlock.Text = value;
@@ -1536,6 +1629,7 @@ public sealed class WclAvaloniaBuilder
             "FrameworkElement" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
             "Grid" or "StackPanel" or "ContentPresenter" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
             "Button" or "Border" or "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding" },
+            "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked" },
             "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping" },
             _ => throw new WclException($"Style TargetType '{definition.TargetType}' is not supported.", definition.Source)
         };
@@ -1563,6 +1657,7 @@ public sealed class WclAvaloniaBuilder
                     "VerticalAlignment" => ParseStyleEnum<WclVerticalAlignment>(setter.Value),
                     "Visibility" => ParseStyleEnum<WclVisibility>(setter.Value),
                     "IsEnabled" => bool.Parse(setter.Value),
+                    "IsChecked" => bool.Parse(setter.Value),
                     "Opacity" => ParseStyleOpacity(setter.Value),
                     "Text" => setter.Value,
                     "TextWrapping" => ParseStyleEnum<WclTextWrapping>(setter.Value),
@@ -1674,6 +1769,8 @@ public sealed class WclAvaloniaBuilder
                     target.SetValueFromStyle(FrameworkElement.IsEnabledProperty, setter, enabled); break;
                 case "Opacity" when setter.Value is double opacity:
                     target.SetValueFromStyle(FrameworkElement.OpacityProperty, setter, opacity); break;
+                case "IsChecked" when setter.Value is bool isChecked && target is Wcl.Runtime.WclCheckBox checkBox:
+                    checkBox.SetValueFromStyle(Wcl.Runtime.WclCheckBox.IsCheckedProperty, setter, isChecked); break;
                 case "Padding" when setter.Value is WclThickness padding && target is Wcl.Runtime.WclButton button:
                     button.SetValueFromStyle(WclContentControl.PaddingProperty, setter, padding); break;
                 case "Padding" when setter.Value is WclThickness padding && target is Wcl.Runtime.WclTextBox textBox:

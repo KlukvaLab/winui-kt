@@ -39,6 +39,30 @@ public sealed class WclThemeTests
         Assert.Equal(new Thickness(8), surface.Padding);
 
         window.Close();
+
+        var checkBox = new WclCheckBox { Content = "Remember selection" };
+        var checkBoxWindow = new Window { Width = 320, Height = 120, Content = checkBox };
+        checkBoxWindow.Show();
+        checkBox.ApplyTemplate();
+
+        Assert.NotNull(checkBox.Template);
+        var indicator = Assert.Single(checkBox.GetVisualDescendants().OfType<Border>());
+        var checkmark = Assert.Single(checkBox.GetVisualDescendants().OfType<global::Avalonia.Controls.Shapes.Path>());
+        var contentPresenter = Assert.Single(checkBox.GetVisualDescendants().OfType<ContentPresenter>());
+        Assert.Equal("Remember selection", contentPresenter.Content);
+        Assert.Equal(0d, checkmark.Opacity);
+
+        checkBox.IsChecked = true;
+        Assert.Equal(1d, checkmark.Opacity);
+        Assert.Equal(
+            Assert.IsType<SolidColorBrush>(checkBox.FindResource("Wcl.Accent")).Color,
+            Assert.IsType<SolidColorBrush>(indicator.Background).Color);
+        checkBox.IsChecked = false;
+        Assert.Equal(0d, checkmark.Opacity);
+        checkBox.IsEnabled = false;
+        Assert.Equal(0.55d, checkBox.Opacity);
+
+        checkBoxWindow.Close();
     }
 
 }

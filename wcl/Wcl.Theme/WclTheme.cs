@@ -18,8 +18,8 @@ public enum WclThemeVariant
 }
 
 /// <summary>
-/// Small WCL-owned theme layer. Avalonia Fluent supplies the baseline control templates
-/// and interaction states; WCL adds a few stable tokens and sizing defaults.
+/// WCL-owned theme tokens and first-party control templates. Avalonia supplies the
+/// rendering and input primitives; WCL supplies its own Button and CheckBox visuals.
 /// </summary>
 public static class WclTheme
 {
@@ -74,6 +74,22 @@ public static class WclTheme
             }
         });
 
+        var checkBoxAccent = new SolidColorBrush(Color.Parse(palette.Accent));
+        application.Styles.Add(new Style(selector => selector.OfType<WclCheckBox>())
+        {
+            Setters =
+            {
+                new Setter(Layoutable.MinHeightProperty, 28d),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
+                new Setter(TemplatedControl.TemplateProperty, CreateCheckBoxTemplate(checkBoxAccent))
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<WclCheckBox>().Class(":disabled"))
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0.55d) }
+        });
+
         application.Styles.Add(new Style(selector => selector.OfType<WclTextBox>())
         {
             Setters =
@@ -83,6 +99,70 @@ public static class WclTheme
             }
         });
     }
+
+    private static FuncControlTemplate<WclCheckBox> CreateCheckBoxTemplate(IBrush accent) =>
+        new((checkBox, nameScope) =>
+        {
+            var checkmark = new Avalonia.Controls.Shapes.Path
+            {
+                Name = "PART_Checkmark",
+                Data = Geometry.Parse("M 2,8 L 6,12 L 14,3"),
+                Stroke = Brushes.White,
+                StrokeThickness = 2,
+                StrokeLineCap = PenLineCap.Round,
+                StrokeJoin = PenLineJoin.Round,
+                Margin = new Thickness(1),
+                Opacity = 0
+            };
+            var uncheckedBorder = new SolidColorBrush(Color.Parse("#FF777777"));
+            var indicator = new Border
+            {
+                Name = "PART_Indicator",
+                Width = 18,
+                Height = 18,
+                CornerRadius = new CornerRadius(3),
+                BorderThickness = new Thickness(1),
+                BorderBrush = uncheckedBorder,
+                Background = Brushes.Transparent,
+                Child = checkmark
+            };
+
+            void UpdateCheckVisual()
+            {
+                var isChecked = checkBox.IsChecked == true;
+                checkmark.Opacity = isChecked ? 1 : 0;
+                indicator.Background = isChecked ? accent : Brushes.Transparent;
+                indicator.BorderBrush = isChecked ? accent : uncheckedBorder;
+            }
+
+            checkBox.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == ToggleButton.IsCheckedProperty)
+                    UpdateCheckVisual();
+            };
+            UpdateCheckVisual();
+            var contentPresenter = new ContentPresenter
+            {
+                Name = "PART_ContentPresenter",
+                [!ContentPresenter.ContentProperty] = new TemplateBinding(ContentControl.ContentProperty),
+                [!ContentPresenter.ContentTemplateProperty] = new TemplateBinding(ContentControl.ContentTemplateProperty),
+                [!ContentPresenter.ForegroundProperty] = new TemplateBinding(TemplatedControl.ForegroundProperty),
+                [!ContentPresenter.HorizontalAlignmentProperty] = new TemplateBinding(ContentControl.HorizontalContentAlignmentProperty),
+                [!ContentPresenter.VerticalAlignmentProperty] = new TemplateBinding(ContentControl.VerticalContentAlignmentProperty)
+            };
+
+            nameScope.Register("PART_Indicator", indicator);
+            nameScope.Register("PART_Checkmark", checkmark);
+            nameScope.Register("PART_ContentPresenter", contentPresenter);
+
+            return new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { indicator, contentPresenter }
+            };
+        });
 
     private static FuncControlTemplate<WclButton> CreateButtonTemplate() =>
         new((button, _) => new Border

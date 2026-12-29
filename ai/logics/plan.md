@@ -88,7 +88,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ### Phase 5 — Controls and input
 
-- [ ] Expand controls incrementally: Button, TextBox, CheckBox, ComboBox, ScrollViewer, ItemsControl/ListView, then NavigationView based on demand.
+- [x] Add an initial two-state CheckBox with a WCL-owned indicator template, IsChecked state/OneWay Binding, and Click/Checked/Unchecked event paths. IsThreeState, indeterminate state, TwoWay Binding and complete focus/accessibility semantics remain deferred.
+- [ ] Expand controls incrementally: ComboBox, ScrollViewer, ItemsControl/ListView, then NavigationView based on demand.
 - [ ] Specify keyboard, pointer, focus, disabled, pressed, hover, and accessibility behavior for each control.
 - [ ] Keep control semantics in WCL and rendering details in the backend.
 
@@ -125,7 +126,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 1. Finish responsive layout hardening: resize-driven remeasurement and nested Grid/StackPanel constraints now have regression coverage; continue with Grid Auto/Pixel/Star edge cases and verify clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
 2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
-3. Expand controls with CheckBox and ScrollViewer, then define keyboard, focus, pointer, and accessibility behavior for each.
+3. Expand controls with ScrollViewer, then define keyboard, focus, pointer, and accessibility behavior for each. CheckBox has an initial two-state implementation; keyboard/focus parity and indeterminate state remain open.
 4. Extend Binding with OneTime and validation only after the remaining target lifecycle and disposal behavior has regression coverage.
 
 ## Verification commands

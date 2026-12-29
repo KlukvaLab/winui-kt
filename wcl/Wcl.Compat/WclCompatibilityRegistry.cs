@@ -11,6 +11,7 @@ public enum WclControlKind
     ContentPresenter,
     TextBlock,
     Button,
+    CheckBox,
     TextBox
 }
 
@@ -52,6 +53,10 @@ public static class WclCompatibilityRegistry
                 new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Content",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
                 new[] { "Click" }),
+            ["CheckBox"] = Create("CheckBox", "WCL.CheckBox", WclControlKind.CheckBox,
+                new[] { "Style", "Width", "Height", "Margin", "Content", "Foreground", "IsChecked",
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
+                new[] { "Click", "Checked", "Unchecked" }),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
                 new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" })
