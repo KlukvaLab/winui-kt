@@ -274,8 +274,8 @@ public static class WclXamlParser
         var key = body["StaticResource".Length..].Trim();
         if (key.Length == 0 ||
             key.Any(char.IsWhiteSpace) ||
-            key.Contains('{', StringComparison.Ordinal) ||
-            key.Contains('}', StringComparison.Ordinal))
+            key.Contains('{') ||
+            key.Contains('}'))
         {
             throw new WclException(
                 "StaticResource requires exactly one non-empty resource key.",

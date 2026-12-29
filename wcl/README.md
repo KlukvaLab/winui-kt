@@ -68,9 +68,7 @@ disabled behavior is inherited by WCL Button and TextBox controls.
 
 Unknown elements, properties, event names, namespaces and invalid property values
 produce diagnostics with source line/column information when available. They are
-not silently dropped. The parser recognizes the narrow `{StaticResource Key}`
-attribute syntax as a typed, data-only IR reference; it does not resolve the key,
-execute the extension, or activate CLR types.
+not silently dropped.
 
 ## Build and run
 
@@ -91,13 +89,13 @@ You can also pass the XAML path as the first positional argument.
 ## Explicit limitations
 
 This prototype does not implement full Microsoft.UI.Xaml, WinUI binary compatibility,
-COM/WinRT, full DependencyProperty precedence/inheritance, bindings, markup-extension
-execution, resource instantiation/resolution, styles from XAML, attached properties beyond the listed Grid
+COM/WinRT, full DependencyProperty precedence/inheritance, bindings, markup extensions,
+resource dictionaries, styles from XAML, attached properties beyond the listed Grid
 placement subset, template instantiation,
 VisualStateManager, Composition, code-behind compilation, navigation or arbitrary CLR
 type activation. It does not execute markup extensions or instantiate types named by
 untrusted XAML.
 
-The parser preserves keyed entries inside element-level `Resources` property elements as IR data and represents the narrow `StaticResource` reference syntax as a typed IR value, but the backend does not yet resolve references or instantiate resource values. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
+The parser preserves keyed entries inside element-level `Resources` property elements as IR data, but the backend does not yet resolve `StaticResource` references or instantiate resource values. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
 xaml-core model; a future bridge can exchange document text/diagnostics and explicit
 IR edits over a versioned IPC protocol.
