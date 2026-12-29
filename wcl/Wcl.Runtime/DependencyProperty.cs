@@ -129,8 +129,18 @@ public class DependencyObject
     {
         ValidateAndValidateValue(property, value);
         var oldValue = GetValue(property);
+        var hadLocalValue = _localValues.TryGetValue(property, out var previousLocalValue);
         _localValues[property] = value;
-        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        try
+        {
+            NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        }
+        catch
+        {
+            if (hadLocalValue) _localValues[property] = previousLocalValue;
+            else _localValues.Remove(property);
+            throw;
+        }
     }
 
     /// <summary>Removes the local value and reveals the next active source or metadata default.</summary>
@@ -138,10 +148,18 @@ public class DependencyObject
     {
         ValidateTarget(property);
         var oldValue = GetValue(property);
-        if (!_localValues.Remove(property))
+        if (!_localValues.Remove(property, out var previousLocalValue))
             return;
 
-        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        try
+        {
+            NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        }
+        catch
+        {
+            _localValues[property] = previousLocalValue;
+            throw;
+        }
     }
 
     /// <summary>Returns whether this object currently has a local value for the property.</summary>
@@ -171,8 +189,19 @@ public class DependencyObject
             _visualStateValues.Add(property, sources);
         }
 
+        var hadPreviousValue = sources.TryGetValue(source, out var previousEntry);
         sources[source] = new ValueEntry(value, ++_valueSequence);
-        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        try
+        {
+            NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        }
+        catch
+        {
+            if (hadPreviousValue) sources[source] = previousEntry!;
+            else sources.Remove(source);
+            if (sources.Count == 0) _visualStateValues.Remove(property);
+            throw;
+        }
     }
 
     /// <summary>Removes one source's visual-state value and reveals the next effective value.</summary>
@@ -184,11 +213,25 @@ public class DependencyObject
             return false;
 
         var oldValue = GetValue(property);
+        var previousEntry = sources[source];
         sources.Remove(source);
         if (sources.Count == 0)
             _visualStateValues.Remove(property);
 
-        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        try
+        {
+            NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+        }
+        catch
+        {
+            if (!_visualStateValues.TryGetValue(property, out sources))
+            {
+                sources = new Dictionary<object, ValueEntry>(ReferenceEqualityComparer.Instance);
+                _visualStateValues.Add(property, sources);
+            }
+            sources[source] = previousEntry;
+            throw;
+        }
         return true;
     }
 

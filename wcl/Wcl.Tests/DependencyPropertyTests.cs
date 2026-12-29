@@ -125,6 +125,44 @@ public sealed class DependencyPropertyTests
         Assert.Equal(12, owner.GetValue(SampleOwner.CountProperty));
     }
 
+    [Fact]
+    public void ThrowingPropertyChangedCallbackRollsBackValueSourceMutation()
+    {
+        var owner = new ThrowingOwner();
+        var group = new object();
+
+        Assert.Throws<InvalidOperationException>(() => owner.SetValue(ThrowingOwner.ValueProperty, 9));
+        Assert.Equal(0, owner.GetValue(ThrowingOwner.ValueProperty));
+        Assert.False(owner.HasLocalValue(ThrowingOwner.ValueProperty));
+
+        owner.SetValue(ThrowingOwner.ValueProperty, 4);
+        Assert.Throws<InvalidOperationException>(() => owner.ClearValue(ThrowingOwner.ValueProperty));
+        Assert.Equal(4, owner.GetValue(ThrowingOwner.ValueProperty));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            owner.SetValueFromVisualState(ThrowingOwner.ValueProperty, group, 9));
+        Assert.False(owner.HasVisualStateValue(ThrowingOwner.ValueProperty, group));
+        Assert.Equal(4, owner.GetValue(ThrowingOwner.ValueProperty));
+
+        owner.SetValueFromVisualState(ThrowingOwner.ValueProperty, group, 6);
+        Assert.Throws<InvalidOperationException>(() =>
+            owner.ClearValueFromVisualState(ThrowingOwner.ValueProperty, group));
+        Assert.True(owner.HasVisualStateValue(ThrowingOwner.ValueProperty, group));
+        Assert.Equal(6, owner.GetValue(ThrowingOwner.ValueProperty));
+    }
+
+    private sealed class ThrowingOwner : DependencyObject
+    {
+        public static readonly DependencyProperty<int> ValueProperty =
+            DependencyProperty<int>.Register<ThrowingOwner>(
+                "Value",
+                new PropertyMetadata<int>(0, propertyChanged: (_, _, newValue) =>
+                {
+                    if (newValue is 0 or 9)
+                        throw new InvalidOperationException("Synthetic callback failure.");
+                }));
+    }
+
     private sealed class SampleOwner : DependencyObject
     {
         public (int OldValue, int NewValue)? LastChange { get; private set; }
