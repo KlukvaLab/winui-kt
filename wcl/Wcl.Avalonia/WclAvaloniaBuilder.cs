@@ -29,6 +29,7 @@ public sealed class WclAvaloniaBuilder
     private readonly Stack<WclResourceDictionary> resourceScopes = new();
     private readonly Stack<WclControl> templateParents = new();
     private readonly Stack<WclNameScope> bindingNameScopes = new();
+    private readonly List<Action> pendingDynamicResourceBindings = new();
 
     public WclAvaloniaBuilder(
         IWclEventHandlerResolver? eventHandlerResolver = null,
@@ -88,6 +89,7 @@ public sealed class WclAvaloniaBuilder
             throw new WclException($"The document root must be Window, not '{root.TypeName}'.", root.Source);
 
         RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
+        pendingDynamicResourceBindings.Clear();
         var window = new Window();
         if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
 
@@ -127,10 +129,14 @@ public sealed class WclAvaloniaBuilder
                     window.Closed += (_, _) => runtimeRoot.DisposeBindings();
                 }
             }
+            foreach (var bind in pendingDynamicResourceBindings.ToArray())
+                bind();
+            pendingDynamicResourceBindings.Clear();
             return window;
         }
         finally
         {
+            pendingDynamicResourceBindings.Clear();
             resourceScopes.Pop();
             if (applicationResources is not null)
                 resourceScopes.Pop();
@@ -220,6 +226,8 @@ public sealed class WclAvaloniaBuilder
             {
                 var value = property.Value.Trim();
                 EnsureStaticResourcePropertySupported(property);
+                if (TryQueueDynamicResource(runtimeBorder, property))
+                    continue;
                 if (TryApplyRuntimeTemplateBinding(runtimeBorder, element, property))
                     continue;
                 try
@@ -648,6 +656,8 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
+            if (TryQueueDynamicResource(runtimeElement, property))
+                continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
                 continue;
             try
@@ -678,6 +688,8 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
+            if (TryQueueDynamicResource(runtimeElement, property))
+                continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
                 continue;
             if (property.BindingReference is { } binding)
@@ -1372,6 +1384,56 @@ public sealed class WclAvaloniaBuilder
         }
 
         return new ResourceScope(dictionary, entries);
+    }
+
+    private bool TryQueueDynamicResource(FrameworkElement runtimeElement, WclProperty property)
+    {
+        if (property.DynamicResourceReference is not { } reference)
+            return false;
+
+        var key = reference.Key;
+        switch (property.Name)
+        {
+            case "Background":
+            case "Foreground":
+            {
+                var native = GetNativeControl(runtimeElement);
+                var isBackground = property.Name == "Background";
+                pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<WclSolidColorBrush>(key, brush =>
+                {
+                    var parsed = ParseBrush(brush.Color, property.Source);
+                    if (isBackground) SetBackground(native, parsed, property.Source);
+                    else SetForeground(native, parsed, property.Source);
+                }));
+                return true;
+            }
+            case "Padding":
+                if (runtimeElement is Wcl.Runtime.WclButton button)
+                    pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<WclThickness>(key, value => button.Padding = value));
+                else if (runtimeElement is Wcl.Runtime.WclTextBox textBox)
+                    pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<WclThickness>(key, value => textBox.Padding = value));
+                else if (runtimeElement is WclAvaloniaBorderProxy border)
+                    pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<WclThickness>(key, value => border.Padding = value));
+                else
+                    throw new WclException($"DynamicResource is not supported for Padding on '{runtimeElement.GetType().Name}'.", property.Source);
+                return true;
+            case "Margin":
+                pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<WclThickness>(key, value => runtimeElement.Margin = value));
+                return true;
+            case "Width":
+                pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<double>(key, value => runtimeElement.Width = value));
+                return true;
+            case "Height":
+                pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<double>(key, value => runtimeElement.Height = value));
+                return true;
+            case "Opacity":
+                pendingDynamicResourceBindings.Add(() => runtimeElement.BindDynamicResource<double>(key, value => runtimeElement.Opacity = value));
+                return true;
+            default:
+                throw new WclException(
+                    $"DynamicResource is currently supported only for Background, Foreground, Padding, Margin, Width, Height and Opacity, not '{property.Name}'.",
+                    property.Source);
+        }
     }
 
     private double ParseDoubleProperty(WclProperty property)

@@ -1447,6 +1447,41 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderMaterializesDynamicResourceAndTracksApplicationResourceChanges()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <TextBlock Foreground="{DynamicResource Accent}" />
+                    <Button Width="{DynamicResource ActionWidth}" />
+                </Grid>
+            </Window>
+            """;
+        var applicationResources = new WclResourceDictionary();
+        applicationResources.Add("Accent", new WclSolidColorBrush("#123456"));
+        applicationResources.Add("ActionWidth", 120d);
+
+        var window = new WclAvaloniaBuilder(applicationResources: applicationResources)
+            .BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var textBlock = Assert.IsType<TextBlock>(presenter.Children[0]);
+        var runtimeButton = Assert.IsAssignableFrom<FrameworkElement>(presenter.RuntimeRoot.VisualChildren[1]);
+        Assert.Equal(Brush.Parse("#123456"), textBlock.Foreground);
+        Assert.Equal(120d, runtimeButton.Width);
+
+        applicationResources.Set("Accent", new WclSolidColorBrush("#ABCDEF"));
+        applicationResources.Set("ActionWidth", 240d);
+
+        Assert.Equal(Brush.Parse("#ABCDEF"), textBlock.Foreground);
+        Assert.Equal(240d, runtimeButton.Width);
+
+        window.Show();
+        window.Close();
+        applicationResources.Set("Accent", new WclSolidColorBrush("#FEDCBA"));
+        Assert.Equal(Brush.Parse("#ABCDEF"), textBlock.Foreground);
+    }
+
+    [Fact]
     public void RuntimeBuilderPrefersWindowResourcesOverApplicationResources()
     {
         const string xaml = """
