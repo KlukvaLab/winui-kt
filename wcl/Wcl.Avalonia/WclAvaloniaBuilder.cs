@@ -258,6 +258,8 @@ public sealed class WclAvaloniaBuilder
                     continue;
                 if (property.Name == "Content" && property.BindingReference is { } binding)
                 {
+                    if (binding.Mode == WclBindingMode.TwoWay)
+                        throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
                     Action<object?> apply = content => runtimeBorder.Content = content;
                     if (binding.ElementName is { } elementName)
                     {
@@ -838,16 +840,19 @@ public sealed class WclAvaloniaBuilder
                 };
                 if (apply is null)
                     throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
+                if (binding.Mode == WclBindingMode.TwoWay &&
+                    (property.Name != "Text" || runtimeElement is not Wcl.Runtime.WclTextBox))
+                    throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
                 if (binding.ElementName is { } elementName)
                 {
                     if (!bindingNameScopes.TryPeek(out var scope))
                         throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
-                    _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+                    _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue, binding.Mode == WclBindingMode.TwoWay);
                 }
                 else if (binding.AncestorType is { } ancestorType)
-                    _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+                    _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue, binding.Mode == WclBindingMode.TwoWay);
                 else
-                    _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+                    _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue, binding.Mode == WclBindingMode.TwoWay);
                 continue;
             }
             try

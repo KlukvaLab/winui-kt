@@ -404,6 +404,14 @@ public sealed class ParserTests
         Assert.Equal(WclBindingMode.OneWay, binding.Mode);
     }
 
+    [Fact]
+    public void ParsesExplicitTwoWayBindingMode()
+    {
+        const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBox Text=\"{Binding Title, Mode=TwoWay}\" /></Window>";
+        var binding = WclXamlParser.Parse(xaml).Root.Children[0].FindProperty("Text")!.BindingReference!;
+        Assert.Equal(WclBindingMode.TwoWay, binding.Mode);
+    }
+
     [Theory]
     [InlineData("{Binding Text, ElementName=}")]
     [InlineData("{Binding Text, RelativeSource={RelativeSource Self}}")]

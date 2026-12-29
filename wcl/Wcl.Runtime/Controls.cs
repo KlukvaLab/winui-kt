@@ -146,7 +146,15 @@ public class WclTextBox : FrameworkElement
     public WclThickness Padding { get => GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
 
     /// <summary>Updates text from a platform editing event without requiring backend-specific state.</summary>
-    public void UpdateTextFromPlatform(string? text) => Text = text ?? string.Empty;
+    public event EventHandler? TextEdited;
+
+    public void UpdateTextFromPlatform(string? text)
+    {
+        var normalized = text ?? string.Empty;
+        if (string.Equals(Text, normalized, StringComparison.Ordinal)) return;
+        Text = normalized;
+        TextEdited?.Invoke(this, EventArgs.Empty);
+    }
 
     private static void OnTextChanged(DependencyObject target, string oldValue, string newValue)
     {

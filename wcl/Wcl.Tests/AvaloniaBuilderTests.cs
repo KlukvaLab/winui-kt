@@ -813,6 +813,47 @@ public sealed class AvaloniaBuilderTests
         var model=new BindingTestModel("Ignored"){Name="Bound name"};var window=new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml),model);
         Assert.Equal("Bound name",Assert.IsType<Wcl.Controls.WclTextBox>(window.Content).Text);
     }
+    [Fact]
+    public void RuntimeBuilderSynchronizesTwoWayTextBoxBindingInBothDirections()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBox Text="{Binding Name, Mode=TwoWay}" /></Window>""";
+        var model = new TwoWayBindingModel("Initial");
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var nativeTextBox = Assert.IsType<Wcl.Controls.WclTextBox>(window.Content);
+        Assert.Equal("Initial", nativeTextBox.Text);
+
+        nativeTextBox.Text = "Edited in view";
+        Assert.Equal("Edited in view", model.Name);
+
+        model.Name = "Updated in model";
+        Assert.Equal("Updated in model", nativeTextBox.Text);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsTwoWayBindingOnUnsupportedTargets()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Name, Mode=TwoWay}" /></Window>""";
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), new TwoWayBindingModel("Initial")));
+        Assert.Contains("TextBox.Text", exception.Message);
+    }
+
+    private sealed class TwoWayBindingModel(string name) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _name = name;
+        public string Name
+        {
+            get => _name;
+            set
+            {
+                if (_name == value) return;
+                _name = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
+            }
+        }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
     private sealed class BindingTestModel(string title):System.ComponentModel.INotifyPropertyChanged
     {
         private string _title=title;
