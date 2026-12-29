@@ -93,12 +93,13 @@ public static class DependencyPropertyRegistry
 
 /// <summary>
 /// Base for WCL runtime objects. Effective values currently resolve in this order:
-/// visual-state overlays, local values, then the metadata default. Style, inherited,
+/// visual-state overlays, local values, style values, then the metadata default. Inherited,
 /// binding, and animation sources are not implemented yet.
 /// </summary>
 public class DependencyObject
 {
     private readonly Dictionary<object, object?> _localValues = new();
+    private readonly Dictionary<object, Dictionary<object, object?>> _styleValues = new();
     private readonly Dictionary<object, Dictionary<object, ValueEntry>> _visualStateValues = new();
     private long _valueSequence;
 
@@ -119,9 +120,11 @@ public class DependencyObject
                 return (T)winningEntry.Value!;
         }
 
-        return _localValues.TryGetValue(property, out var value)
-            ? (T)value!
-            : property.Metadata.DefaultValue;
+        if (_localValues.TryGetValue(property, out var value))
+            return (T)value!;
+        if (_styleValues.TryGetValue(property, out var styles) && styles.Count > 0)
+            return (T)styles.Values.Last()!;
+        return property.Metadata.DefaultValue;
     }
 
     /// <summary>Validates and stores a local property value without replacing active visual-state values.</summary>
@@ -160,6 +163,55 @@ public class DependencyObject
             _localValues[property] = previousLocalValue;
             throw;
         }
+    }
+
+    /// <summary>Sets a style value below local values and visual-state overlays.</summary>
+    public void SetValueFromStyle<T>(DependencyProperty<T> property, object source, T value)
+    {
+        ValidateAndValidateValue(property, value);
+        ArgumentNullException.ThrowIfNull(source);
+        var oldValue = GetValue(property);
+        if (!_styleValues.TryGetValue(property, out var styles))
+            _styleValues.Add(property, styles = new Dictionary<object, object?>(ReferenceEqualityComparer.Instance));
+        var hadPrevious = styles.TryGetValue(source, out var previous);
+        styles[source] = value;
+        try { NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property)); }
+        catch
+        {
+            if (hadPrevious) styles[source] = previous;
+            else styles.Remove(source);
+            if (styles.Count == 0) _styleValues.Remove(property);
+            throw;
+        }
+    }
+
+    /// <summary>Removes one style source and reveals a lower-precedence value.</summary>
+    public bool ClearValueFromStyle<T>(DependencyProperty<T> property, object source)
+    {
+        ValidateTarget(property);
+        ArgumentNullException.ThrowIfNull(source);
+        if (!_styleValues.TryGetValue(property, out var styles) || !styles.ContainsKey(source)) return false;
+        var oldValue = GetValue(property);
+        var previous = styles[source];
+        styles.Remove(source);
+        if (styles.Count == 0) _styleValues.Remove(property);
+        try { NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property)); }
+        catch
+        {
+            if (!_styleValues.TryGetValue(property, out styles))
+                _styleValues.Add(property, styles = new Dictionary<object, object?>(ReferenceEqualityComparer.Instance));
+            styles[source] = previous;
+            throw;
+        }
+        return true;
+    }
+
+    /// <summary>Returns whether a style source currently contributes a value.</summary>
+    public bool HasStyleValue<T>(DependencyProperty<T> property, object source)
+    {
+        ValidateTarget(property);
+        ArgumentNullException.ThrowIfNull(source);
+        return _styleValues.TryGetValue(property, out var styles) && styles.ContainsKey(source);
     }
 
     /// <summary>Returns whether this object currently has a local value for the property.</summary>

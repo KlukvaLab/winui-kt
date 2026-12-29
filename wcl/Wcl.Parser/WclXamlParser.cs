@@ -208,9 +208,9 @@ public static class WclXamlParser
                     items = child.Elements().Select(item => ParseElement(item, isResource: true)).ToArray();
                     foreach (var item in items)
                     {
-                        if (string.IsNullOrWhiteSpace(item.ResourceKey))
+                        if (string.IsNullOrWhiteSpace(item.ResourceKey) && item.StyleDefinition is null)
                             throw new WclException(
-                                $"Every item in '{ownerType}.Resources' must declare a non-empty x:Key.",
+                                $"Every item in '{ownerType}.Resources' must declare a non-empty x:Key unless it is an implicit Style.",
                                 item.Source);
                     }
                 }
@@ -312,6 +312,40 @@ public static class WclXamlParser
                 location));
         }
 
+        WclStyleDefinition? styleDefinition = null;
+        if (isResource && element.Name.LocalName == "Style")
+        {
+            if (!string.Equals(element.Name.NamespaceName, PresentationNamespace, StringComparison.Ordinal))
+                throw new WclException("Style must use the WCL presentation namespace.", location);
+            var targetTypeProperty = properties.SingleOrDefault(property => property.Name == "TargetType")
+                ?? throw new WclException("Style requires a TargetType attribute.", location);
+            if (properties.Any(property => property.Name != "TargetType"))
+                throw new WclException("Style supports only the TargetType attribute in this subset.", properties.First(property => property.Name != "TargetType").Source);
+            if (events.Count != 0 || propertyElements.Count != 0 || string.IsNullOrWhiteSpace(targetTypeProperty.Value))
+                throw new WclException("Style attributes and property elements are not supported in this subset.", location);
+            var setters = new List<WclStyleSetterDefinition>();
+            var seenProperties = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var setter in children)
+            {
+                if (setter.NamespaceUri != PresentationNamespace || setter.TypeName != "Setter" ||
+                    setter.Children.Count != 0 || setter.PropertyElements.Count != 0 || setter.Events.Count != 0)
+                    throw new WclException("Style may contain only empty Setter elements.", setter.Source);
+                var property = setter.FindProperty("Property") ?? throw new WclException("Style Setter requires Property.", setter.Source);
+                var value = setter.FindProperty("Value") ?? throw new WclException("Style Setter requires Value.", setter.Source);
+                if (setter.Properties.Count != 2)
+                    throw new WclException("Style Setter supports only Property and Value attributes.", setter.Source);
+                if (string.IsNullOrWhiteSpace(property.Value) || string.IsNullOrWhiteSpace(value.Value))
+                    throw new WclException("Style Setter Property and Value must be non-empty.", setter.Source);
+                if (value.StaticResourceReference is not null || value.DynamicResourceReference is not null ||
+                    value.BindingReference is not null || value.TemplateBindingReference is not null)
+                    throw new WclException("Style Setter values must be literals in this WCL subset.", value.Source);
+                if (!seenProperties.Add(property.Value))
+                    throw new WclException($"Style contains duplicate Setter for '{property.Value}'.", setter.Source);
+                setters.Add(new WclStyleSetterDefinition(property.Value, value.Value, setter.Source));
+            }
+            styleDefinition = new WclStyleDefinition(targetTypeProperty.Value.Trim(), setters, location);
+        }
+
         return new WclElement(
             element.Name.LocalName,
             element.Name.NamespaceName,
@@ -323,7 +357,8 @@ public static class WclXamlParser
         {
             PropertyElements = propertyElements,
             VisualStateGroups = visualStateGroups,
-            ResourceKey = resourceKey
+            ResourceKey = resourceKey,
+            StyleDefinition = styleDefinition
         };
     }
 

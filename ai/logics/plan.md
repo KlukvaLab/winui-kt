@@ -64,7 +64,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add backend-neutral theme dictionaries (Default/Light/Dark/HighContrast), inherited RequestedTheme / ActualTheme, visual-scope theme-aware lookup, and disposable typed DynamicResource expressions that refresh on dictionary, theme, and reparenting changes.
 - [x] Parse typed XAML DynamicResource references and materialize the supported property subset as live Avalonia runtime bindings.
 - [x] Inject application resources as the lowest-precedence scope and allow BuildRuntimeWindow to select the initial application theme for the runtime tree; changing the root RequestedTheme refreshes live theme resources.
-- [ ] Add styles/setters and explicit target-type validation.
+- [x] Add an initial Style/Setter subset with implicit TargetType styles, explicit StaticResource style references, target/property validation, typed common setters, and dependency-property style-source precedence. Selectors, BasedOn, triggers, dynamic replacement and broad property coverage remain deferred.
 - [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
 - [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
 - [x] Extend TemplateBinding to Content, Padding, Width, Height, Margin, alignments, Visibility, IsEnabled, and Opacity, with live updates and target-property validation.
@@ -124,7 +124,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 ## Current execution queue
 
 1. Finish responsive layout hardening: resize-driven remeasurement and nested Grid/StackPanel constraints now have regression coverage; continue with Grid Auto/Pixel/Star edge cases and verify clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
-2. Add styles and setters with explicit target-type validation, then create WCL-owned templates for compatibility controls instead of relying on Avalonia Fluent defaults.
+2. Expand the initial Style/Setter subset only where new controls need it, then create WCL-owned templates for compatibility controls instead of relying on Avalonia Fluent defaults.
 3. Expand controls with CheckBox and ScrollViewer, then define keyboard, focus, pointer, and accessibility behavior for each.
 4. Extend Binding with OneTime and validation only after the remaining target lifecycle and disposal behavior has regression coverage.
 

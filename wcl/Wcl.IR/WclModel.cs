@@ -62,6 +62,15 @@ public sealed record WclDataTemplateDefinition(WclElement VisualRoot, WclSourceL
 /// <summary>A restricted ControlTemplate definition with one visual root.</summary>
 public sealed record WclControlTemplateDefinition(WclElement VisualRoot, WclSourceLocation Source);
 
+/// <summary>Data-only Style declaration with an explicit XAML target type.</summary>
+public sealed record WclStyleDefinition(
+    string TargetType,
+    IReadOnlyList<WclStyleSetterDefinition> Setters,
+    WclSourceLocation Source);
+
+/// <summary>Data-only literal Style Setter declaration.</summary>
+public sealed record WclStyleSetterDefinition(string Property, string Value, WclSourceLocation Source);
+
 /// <summary>Data-only definition of VisualStateManager.VisualStateGroups.</summary>
 public sealed record WclVisualStateGroupsDefinition(
     IReadOnlyList<WclVisualStateGroupDefinition> Groups,
@@ -118,6 +127,9 @@ public sealed record WclElement(
 
     /// <summary>Gets the x:Key assigned when this element is declared inside a resource dictionary.</summary>
     public string? ResourceKey { get; init; }
+
+    /// <summary>Gets the parsed style declaration when this element is a Style resource.</summary>
+    public WclStyleDefinition? StyleDefinition { get; init; }
 
     /// <summary>Finds the first regular or attached property with the specified stored name.</summary>
     public WclProperty? FindProperty(string name) =>

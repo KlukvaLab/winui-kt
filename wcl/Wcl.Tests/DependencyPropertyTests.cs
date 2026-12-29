@@ -78,6 +78,30 @@ public sealed class DependencyPropertyTests
     }
 
     [Fact]
+    public void StyleValueIsBelowLocalValueAndVisualStateAndCanBeCleared()
+    {
+        var owner = new SampleOwner();
+        var style = new object();
+        var group = new object();
+
+        owner.SetValueFromStyle(SampleOwner.CountProperty, style, 18);
+        Assert.Equal(18, owner.GetValue(SampleOwner.CountProperty));
+        Assert.True(owner.HasStyleValue(SampleOwner.CountProperty, style));
+
+        owner.SetValue(SampleOwner.CountProperty, 24);
+        Assert.Equal(24, owner.GetValue(SampleOwner.CountProperty));
+        owner.SetValueFromVisualState(SampleOwner.CountProperty, group, 30);
+        Assert.Equal(30, owner.GetValue(SampleOwner.CountProperty));
+
+        owner.ClearValueFromVisualState(SampleOwner.CountProperty, group);
+        Assert.Equal(24, owner.GetValue(SampleOwner.CountProperty));
+        owner.ClearValue(SampleOwner.CountProperty);
+        Assert.Equal(18, owner.GetValue(SampleOwner.CountProperty));
+        Assert.True(owner.ClearValueFromStyle(SampleOwner.CountProperty, style));
+        Assert.Equal(12, owner.GetValue(SampleOwner.CountProperty));
+    }
+
+    [Fact]
     public void ClearingLocalValueWhileVisualStateIsActiveRevealsMetadataDefaultAfterOverlayEnds()
     {
         var owner = new SampleOwner();
@@ -143,6 +167,22 @@ public sealed class DependencyPropertyTests
             owner.SetValueFromVisualState(ThrowingOwner.ValueProperty, group, 9));
         Assert.False(owner.HasVisualStateValue(ThrowingOwner.ValueProperty, group));
         Assert.Equal(4, owner.GetValue(ThrowingOwner.ValueProperty));
+
+        var invalidStyleOwner = new ThrowingOwner();
+        Assert.Throws<InvalidOperationException>(() =>
+            invalidStyleOwner.SetValueFromStyle(ThrowingOwner.ValueProperty, group, 9));
+        Assert.False(invalidStyleOwner.HasStyleValue(ThrowingOwner.ValueProperty, group));
+        Assert.Equal(0, invalidStyleOwner.GetValue(ThrowingOwner.ValueProperty));
+
+        var styleOwner = new ThrowingOwner();
+        styleOwner.SetValue(ThrowingOwner.ValueProperty, 4);
+        styleOwner.SetValueFromStyle(ThrowingOwner.ValueProperty, group, 6);
+        styleOwner.ClearValue(ThrowingOwner.ValueProperty);
+        Assert.Equal(6, styleOwner.GetValue(ThrowingOwner.ValueProperty));
+        Assert.Throws<InvalidOperationException>(() =>
+            styleOwner.ClearValueFromStyle(ThrowingOwner.ValueProperty, group));
+        Assert.True(styleOwner.HasStyleValue(ThrowingOwner.ValueProperty, group));
+        Assert.Equal(6, styleOwner.GetValue(ThrowingOwner.ValueProperty));
 
         owner.SetValueFromVisualState(ThrowingOwner.ValueProperty, group, 6);
         Assert.Throws<InvalidOperationException>(() =>

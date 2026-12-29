@@ -185,6 +185,35 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesImplicitAndKeyedStylesWithLiteralSetters()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style TargetType="Button">
+                        <Setter Property="Width" Value="180" />
+                    </Style>
+                    <Style x:Key="CompactText" TargetType="TextBlock">
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                </Window.Resources>
+                <Button />
+            </Window>
+            """;
+
+        var resources = Assert.Single(WclXamlParser.Parse(xaml).Root.PropertyElements).Items;
+        Assert.Null(resources[0].ResourceKey);
+        Assert.Equal("Button", resources[0].StyleDefinition?.TargetType);
+        var implicitSetter = Assert.Single(resources[0].StyleDefinition!.Setters);
+        Assert.Equal("Width", implicitSetter.Property);
+        Assert.Equal("180", implicitSetter.Value);
+        Assert.Equal("CompactText", resources[1].ResourceKey);
+        Assert.Equal("TextBlock", resources[1].StyleDefinition?.TargetType);
+        Assert.Equal("TextWrapping", Assert.Single(resources[1].StyleDefinition!.Setters).Property);
+    }
+
+    [Fact]
     public void ParsesXamlDoubleResourceAsTypedTextValue()
     {
         const string xaml = """

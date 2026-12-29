@@ -312,6 +312,177 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderAppliesImplicitStylesAndLocalValuesOverrideStyleSetters()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style TargetType="Button">
+                        <Setter Property="Width" Value="180" />
+                        <Setter Property="Opacity" Value="0.5" />
+                        <Setter Property="Padding" Value="10,6" />
+                    </Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Text" Value="Styled" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                </Window.Resources>
+                <Grid>
+                    <Button Width="240" Content="Action" />
+                    <TextBlock Text="Local" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(grid.VisualChildren[0]);
+        var text = Assert.IsAssignableFrom<WclTextBlock>(grid.VisualChildren[1]);
+
+        Assert.Equal(240, button.Width);
+        Assert.Equal(0.5, button.Opacity);
+        Assert.Equal(new WclThickness(10, 6, 10, 6), button.Padding);
+        Assert.Equal("Local", text.Text);
+        Assert.Equal(WclTextWrapping.Wrap, text.TextWrapping);
+        Assert.True(button.HasStyleValue(FrameworkElement.OpacityProperty,
+            Assert.IsType<WclStyle>(window.Content is WclAvaloniaPresenter p ? p.RuntimeRoot.Resources.Get("__wcl_implicit_style__:Button") : null).Setters[1]));
+    }
+
+    [Fact]
+    public void RuntimeBuilderAppliesExplicitStyleAndRejectsMismatchedTargetType()
+    {
+        const string validXaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style x:Key="CompactButton" TargetType="Button">
+                        <Setter Property="Height" Value="32" />
+                    </Style>
+                </Window.Resources>
+                <Button Style="{StaticResource CompactButton}" />
+            </Window>
+            """;
+        var validWindow = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(validXaml));
+        var validButton = Assert.IsType<Wcl.Controls.WclButton>(validWindow.Content);
+        Assert.Equal(32, validButton.Height);
+
+        const string invalidXaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style x:Key="WrongStyle" TargetType="TextBlock">
+                        <Setter Property="Text" Value="Wrong" />
+                    </Style>
+                </Window.Resources>
+                <Button Style="{StaticResource WrongStyle}" />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(invalidXaml)));
+        Assert.Contains("does not match", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LegacyDirectBuilderRejectsStyleInsteadOfSilentlyIgnoringIt()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Button Style="{StaticResource MissingStyle}" />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("only through BuildRuntimeWindow", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsUnsupportedStyleSetterForTargetType()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style TargetType="Button">
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                </Window.Resources>
+                <Button />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("not supported for TargetType 'Button'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderUsesNearestImplicitStyleResourceScope()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style TargetType="Button">
+                        <Setter Property="Width" Value="120" />
+                    </Style>
+                </Window.Resources>
+                <Grid>
+                    <Grid.Resources>
+                        <Style TargetType="Button">
+                            <Setter Property="Width" Value="240" />
+                        </Style>
+                    </Grid.Resources>
+                    <Button Content="Nearest style" />
+                </Grid>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(Assert.IsType<WclGrid>(presenter.RuntimeRoot).VisualChildren[0]);
+        Assert.Equal(240, button.Width);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsDuplicateImplicitStyleKeys()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style TargetType="Button"><Setter Property="Width" Value="100" /></Style>
+                    <Style TargetType="Button"><Setter Property="Width" Value="200" /></Style>
+                </Window.Resources>
+                <Button />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("Duplicate resource key", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderValidatesStyleSetterValuesEvenWhenStyleIsUnused()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Style x:Key="Unused" TargetType="Button">
+                        <Setter Property="Width" Value="Infinity" />
+                    </Style>
+                </Window.Resources>
+                <TextBlock Text="No Button uses the style" />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("Style Setter value", exception.Message, StringComparison.Ordinal);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
     public void RuntimeBuilderResolvesWindowSolidColorBrushResources()
     {
         const string xaml = """

@@ -202,6 +202,7 @@ public sealed class WclAvaloniaBuilder
         if (descriptor.Kind == WclControlKind.Button)
         {
             var runtimeButton = new WclAvaloniaButtonProxy(new Wcl.Controls.WclButton());
+            ApplyElementStyle(runtimeButton, element);
             if (!string.IsNullOrWhiteSpace(element.Name)) runtimeButton.NativeControl.Name = element.Name;
             if (element.Children.Count > 1)
                 throw new WclException("Button can contain at most one child element.", element.Source);
@@ -229,6 +230,7 @@ public sealed class WclAvaloniaBuilder
         if (descriptor.Kind == WclControlKind.TextBox)
         {
             var runtimeTextBox = new WclAvaloniaTextBoxProxy(new Wcl.Controls.WclTextBox());
+            ApplyElementStyle(runtimeTextBox, element);
             if (!string.IsNullOrWhiteSpace(element.Name)) runtimeTextBox.NativeControl.Name = element.Name;
             ApplyRuntimeLeafProperties(runtimeTextBox, element);
             return runtimeTextBox;
@@ -236,6 +238,7 @@ public sealed class WclAvaloniaBuilder
         if (descriptor.Kind == WclControlKind.TextBlock)
         {
             var runtimeTextBlock = new WclAvaloniaTextBlockProxy(new TextBlock());
+            ApplyElementStyle(runtimeTextBlock, element);
             if (!string.IsNullOrWhiteSpace(element.Name)) runtimeTextBlock.NativeControl.Name = element.Name;
             ApplyRuntimeLeafProperties(runtimeTextBlock, element);
             return runtimeTextBlock;
@@ -244,12 +247,14 @@ public sealed class WclAvaloniaBuilder
         {
             var nativeBorder = new Border();
             var runtimeBorder = new WclAvaloniaBorderProxy(nativeBorder);
+            ApplyElementStyle(runtimeBorder, element);
             if (!string.IsNullOrWhiteSpace(element.Name)) nativeBorder.Name = element.Name;
             if (element.Children.Count > 1)
                 throw new WclException("Border can contain only one child element.", element.Source);
 
             foreach (var property in element.Properties)
             {
+                if (property.Name == "Style") continue;
                 var value = property.Value.Trim();
                 EnsureStaticResourcePropertySupported(property);
                 if (TryQueueDynamicResource(runtimeBorder, property))
@@ -322,6 +327,7 @@ public sealed class WclAvaloniaBuilder
         {
             var nativeHost = new Border();
             var runtimePresenter = new WclAvaloniaContentPresenterProxy(nativeHost);
+            ApplyElementStyle(runtimePresenter, element);
             if (!string.IsNullOrWhiteSpace(element.Name)) nativeHost.Name = element.Name;
             if (element.Children.Count > 1)
                 throw new WclException("ContentPresenter can contain only one child element.", element.Source);
@@ -346,6 +352,7 @@ public sealed class WclAvaloniaBuilder
             return BuildControl(element, BuildControl);
 
         var presenter = BuildRuntimePresenter(element, descriptor.Kind);
+        ApplyElementStyle(presenter.RuntimeRoot, element);
         if (!string.IsNullOrWhiteSpace(element.Name)) presenter.Name = element.Name;
         ApplyRuntimeFrameworkProperties(presenter.RuntimeRoot, element);
         ApplyProperties(presenter, element);
@@ -826,6 +833,7 @@ public sealed class WclAvaloniaBuilder
         foreach (var property in element.Properties)
         {
             var value = property.Value.Trim();
+            if (property.Name == "Style") continue;
             EnsureStaticResourcePropertySupported(property);
             if (TryQueueDynamicResource(runtimeElement, property))
                 continue;
@@ -906,6 +914,7 @@ public sealed class WclAvaloniaBuilder
         foreach (var property in element.Properties)
         {
             var value = property.Value.Trim();
+            if (property.Name == "Style") continue;
             EnsureStaticResourcePropertySupported(property);
             if (TryQueueDynamicResource(runtimeElement, property))
                 continue;
@@ -1201,6 +1210,11 @@ public sealed class WclAvaloniaBuilder
     {
         foreach (var property in element.Properties)
         {
+            if (property.Name == "Style")
+            {
+                if (control is WclAvaloniaPresenter) continue;
+                throw new WclException("Style is supported only through BuildRuntimeWindow in this WCL subset.", property.Source);
+            }
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
             if (property.DynamicResourceReference is not null || property.BindingReference is not null)
@@ -1513,6 +1527,173 @@ public sealed class WclAvaloniaBuilder
         }
     }
 
+    private static string ImplicitStyleKey(string targetType) => $"__wcl_implicit_style__:{targetType}";
+
+    private static void ValidateStyleTargetAndProperties(WclStyleDefinition definition)
+    {
+        var allowed = definition.TargetType switch
+        {
+            "FrameworkElement" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
+            "Grid" or "StackPanel" or "ContentPresenter" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
+            "Button" or "Border" or "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding" },
+            "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping" },
+            _ => throw new WclException($"Style TargetType '{definition.TargetType}' is not supported.", definition.Source)
+        };
+        foreach (var setter in definition.Setters)
+        {
+            if (!allowed.Contains(setter.Property, StringComparer.Ordinal))
+                throw new WclException($"Style Setter property '{setter.Property}' is not supported for TargetType '{definition.TargetType}'.", setter.Source);
+        }
+    }
+
+    private static WclStyle CreateRuntimeStyle(WclStyleDefinition definition)
+    {
+        ValidateStyleTargetAndProperties(definition);
+        var setters = new List<WclStyleSetter>();
+        foreach (var setter in definition.Setters)
+        {
+            object value;
+            try
+            {
+                value = setter.Property switch
+                {
+                    "Width" or "Height" => ParseStyleSize(setter.Value),
+                    "Margin" or "Padding" => ParseRuntimeThickness(setter.Value, setter.Source),
+                    "HorizontalAlignment" => ParseStyleEnum<WclHorizontalAlignment>(setter.Value),
+                    "VerticalAlignment" => ParseStyleEnum<WclVerticalAlignment>(setter.Value),
+                    "Visibility" => ParseStyleEnum<WclVisibility>(setter.Value),
+                    "IsEnabled" => bool.Parse(setter.Value),
+                    "Opacity" => ParseStyleOpacity(setter.Value),
+                    "Text" => setter.Value,
+                    "TextWrapping" => ParseStyleEnum<WclTextWrapping>(setter.Value),
+                    _ => throw new WclException($"Style Setter property '{setter.Property}' is not supported.", setter.Source)
+                };
+            }
+            catch (WclException) { throw; }
+            catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+            {
+                throw new WclException($"Invalid Style Setter value '{setter.Value}' for '{setter.Property}'.", setter.Source, exception);
+            }
+            setters.Add(new WclStyleSetter(setter.Property, value, setter.Source.Line, setter.Source.Column));
+        }
+        return new WclStyle(definition.TargetType, setters, definition.Source.Line, definition.Source.Column);
+    }
+
+    private static double ParseStyleSize(string value)
+    {
+        var size = ParseSize(value.Trim());
+        if (!double.IsNaN(size) && !double.IsFinite(size))
+            throw new FormatException("Style dimensions must be finite or Auto.");
+        return size;
+    }
+
+    private static TEnum ParseStyleEnum<TEnum>(string value) where TEnum : struct, Enum
+    {
+        var parsed = Enum.Parse<TEnum>(value.Trim(), ignoreCase: true);
+        if (!Enum.IsDefined(parsed))
+            throw new FormatException($"'{value}' is not a defined {typeof(TEnum).Name} value.");
+        return parsed;
+    }
+
+    private static double ParseStyleOpacity(string value)
+    {
+        var opacity = double.Parse(value.Trim(), CultureInfo.InvariantCulture);
+        if (!double.IsFinite(opacity) || opacity is < 0 or > 1)
+            throw new FormatException("Opacity must be finite and between zero and one.");
+        return opacity;
+    }
+
+    private void ApplyElementStyle(FrameworkElement target, WclElement element)
+    {
+        WclStyle? style = null;
+        var explicitStyle = element.FindProperty("Style");
+        if (explicitStyle is not null)
+        {
+            var key = explicitStyle.StaticResourceReference?.Key
+                ?? throw new WclException("Style must use a StaticResource reference in this WCL subset.", explicitStyle.Source);
+            foreach (var scope in resourceScopes)
+            {
+                if (scope.TryGetValue(key, target.ActualTheme, out var resource))
+                {
+                    style = resource as WclStyle
+                        ?? throw new WclException($"Resource '{key}' is not a Style.", explicitStyle.Source);
+                    break;
+                }
+            }
+            if (style is null)
+                throw new WclException($"Style resource '{key}' was not found.", explicitStyle.Source);
+        }
+        else
+        {
+            foreach (var scope in resourceScopes)
+            {
+                if (!scope.TryGetValue(ImplicitStyleKey(element.TypeName), target.ActualTheme, out var resource)) continue;
+                style = resource as WclStyle
+                    ?? throw new WclException($"Implicit style resource for '{element.TypeName}' has an invalid value.", element.Source);
+                break;
+            }
+            if (style is null)
+            {
+                foreach (var scope in resourceScopes)
+                {
+                    if (!scope.TryGetValue(ImplicitStyleKey("FrameworkElement"), target.ActualTheme, out var resource)) continue;
+                    style = resource as WclStyle
+                        ?? throw new WclException("Implicit FrameworkElement style has an invalid value.", element.Source);
+                    break;
+                }
+            }
+        }
+
+        if (style is null) return;
+        var styleSource = new WclSourceLocation(style.SourceLine, style.SourceColumn);
+        if (!string.Equals(style.TargetType, element.TypeName, StringComparison.Ordinal) && style.TargetType != "FrameworkElement")
+            throw new WclException($"Style TargetType '{style.TargetType}' does not match element type '{element.TypeName}'.", explicitStyle?.Source ?? styleSource);
+        foreach (var setter in style.Setters)
+            ApplyStyleSetter(target, setter, new WclSourceLocation(setter.SourceLine, setter.SourceColumn));
+    }
+
+    private static void ApplyStyleSetter(FrameworkElement target, WclStyleSetter setter, WclSourceLocation source)
+    {
+        try
+        {
+            switch (setter.PropertyName)
+            {
+                case "Width" when setter.Value is double width:
+                    target.SetValueFromStyle(FrameworkElement.WidthProperty, setter, width); break;
+                case "Height" when setter.Value is double height:
+                    target.SetValueFromStyle(FrameworkElement.HeightProperty, setter, height); break;
+                case "Margin" when setter.Value is WclThickness margin:
+                    target.SetValueFromStyle(FrameworkElement.MarginProperty, setter, margin); break;
+                case "HorizontalAlignment" when setter.Value is WclHorizontalAlignment horizontal:
+                    target.SetValueFromStyle(FrameworkElement.HorizontalAlignmentProperty, setter, horizontal); break;
+                case "VerticalAlignment" when setter.Value is WclVerticalAlignment vertical:
+                    target.SetValueFromStyle(FrameworkElement.VerticalAlignmentProperty, setter, vertical); break;
+                case "Visibility" when setter.Value is WclVisibility visibility:
+                    target.SetValueFromStyle(FrameworkElement.VisibilityProperty, setter, visibility); break;
+                case "IsEnabled" when setter.Value is bool enabled:
+                    target.SetValueFromStyle(FrameworkElement.IsEnabledProperty, setter, enabled); break;
+                case "Opacity" when setter.Value is double opacity:
+                    target.SetValueFromStyle(FrameworkElement.OpacityProperty, setter, opacity); break;
+                case "Padding" when setter.Value is WclThickness padding && target is Wcl.Runtime.WclButton button:
+                    button.SetValueFromStyle(WclContentControl.PaddingProperty, setter, padding); break;
+                case "Padding" when setter.Value is WclThickness padding && target is Wcl.Runtime.WclTextBox textBox:
+                    textBox.SetValueFromStyle(Wcl.Runtime.WclTextBox.PaddingProperty, setter, padding); break;
+                case "Padding" when setter.Value is WclThickness padding && target is Wcl.Runtime.WclBorder border:
+                    border.SetValueFromStyle(WclContentControl.PaddingProperty, setter, padding); break;
+                case "Text" when setter.Value is string text && target is WclTextBlock textBlock:
+                    textBlock.SetValueFromStyle(WclTextBlock.TextProperty, setter, text); break;
+                case "TextWrapping" when setter.Value is WclTextWrapping wrapping && target is WclTextBlock textBlock:
+                    textBlock.SetValueFromStyle(WclTextBlock.TextWrappingProperty, setter, wrapping); break;
+                default: throw new WclException($"Style Setter '{setter.PropertyName}' cannot be applied to '{target.GetType().Name}'.", source);
+            }
+        }
+        catch (WclException) { throw; }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException($"Invalid Style Setter value for '{setter.PropertyName}'.", source, exception);
+        }
+    }
+
     private sealed record ResourceScope(
         WclResourceDictionary Dictionary,
         IReadOnlyList<KeyValuePair<string, object>> Entries);
@@ -1535,6 +1716,18 @@ public sealed class WclAvaloniaBuilder
             object value;
             switch (resource.TypeName)
             {
+                case "Style":
+                {
+                    var definition = resource.StyleDefinition
+                        ?? throw new WclException("Style resource was not parsed into a supported definition.", resource.Source);
+                    value = CreateRuntimeStyle(definition);
+                    var styleKey = resource.ResourceKey ?? ImplicitStyleKey(definition.TargetType);
+                    if (dictionary.TryGetValue(styleKey, out _))
+                        throw new WclException($"Duplicate resource key '{styleKey}'.", resource.Source);
+                    dictionary.Add(styleKey, value);
+                    entries.Add(new KeyValuePair<string, object>(styleKey, value));
+                    continue;
+                }
                 case "SolidColorBrush":
                 {
                     if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
@@ -1762,10 +1955,10 @@ public sealed class WclAvaloniaBuilder
     private static void EnsureStaticResourcePropertySupported(WclProperty property)
     {
         if (property.StaticResourceReference is not null &&
-            property.Name is not ("Background" or "Foreground" or "Padding" or "Margin" or "Width" or "Height" or "Opacity"))
+            property.Name is not ("Background" or "Foreground" or "Padding" or "Margin" or "Width" or "Height" or "Opacity" or "Style"))
         {
             throw new WclException(
-                $"StaticResource is currently supported only for Background, Foreground, Padding, Margin, Width, Height and Opacity, not '{property.Name}'.",
+                $"StaticResource is currently supported only for Background, Foreground, Padding, Margin, Width, Height and Opacity, or Style, not '{property.Name}'.",
                 property.Source);
         }
     }

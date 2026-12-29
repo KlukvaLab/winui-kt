@@ -125,3 +125,12 @@ The `Window` subset supports `MinWidth` and `MinHeight`, which are forwarded to
 Avalonia's native window constraints. Use these to define a practical lower bound
 for a layout that cannot yet adapt below a certain size; they do not replace
 responsive layout or text wrapping.
+
+
+The runtime XAML path supports a restricted Style/Setter subset. Styles can be implicit
+by `TargetType` or referenced explicitly with `Style="{StaticResource Key}"`. Literal
+setters cover common FrameworkElement properties, TextBlock text/wrapping and Padding
+on Button, Border and TextBox. Target types and setter compatibility are validated;
+local property values override style values, and visual-state overlays override both.
+Selectors, BasedOn, triggers, dynamic style replacement and general object-valued setters
+remain unsupported. Preview it with `wcl/Wcl.PreviewHost/Samples/Styles.xaml`.

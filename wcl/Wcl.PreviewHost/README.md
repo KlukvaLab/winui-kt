@@ -32,3 +32,13 @@ Grid rows, a vertical StackPanel, and TextBlocks that explicitly set
 `TextWrapping="Wrap"`. Resize the preview window to check that text reflows within
 the available width and that the Star row uses the remaining height. TextBlock
 retains WinUI's `NoWrap` default; wrapping must be requested explicitly.
+
+
+## Styles sample
+
+`Samples/Styles.xaml` demonstrates an implicit `Button` style selected by `TargetType`,
+an explicit keyed `TextBlock` style, common framework setters, and local-property
+precedence. Run it with `dotnet run --project wcl/Wcl.PreviewHost -- --xaml
+wcl/Wcl.PreviewHost/Samples/Styles.xaml`. This is a deliberately bounded subset:
+style setters must be literals, setters are limited to the documented property set,
+and selectors, BasedOn, triggers, and dynamic style replacement are not implemented.
