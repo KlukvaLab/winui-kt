@@ -31,7 +31,7 @@ public static class WclCompatibilityRegistry
         new Dictionary<string, WclTypeDescriptor>(StringComparer.Ordinal)
         {
             ["Window"] = Create("Window", "WCL.Window", WclControlKind.Window,
-                new[] { "Title", "Content", "Width", "Height", "Margin", "Background",
+                new[] { "Title", "Content", "Width", "Height", "MinWidth", "MinHeight", "Margin", "Background",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["Grid"] = Create("Grid", "WCL.Grid", WclControlKind.Grid,
                 new[] { "Width", "Height", "Margin", "Background", "RowSpacing", "ColumnSpacing",

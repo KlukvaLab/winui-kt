@@ -119,3 +119,9 @@ IR edits over a versioned IPC protocol.
 `NoWrap`, matching the WinUI default. A responsive text layout should set
 `TextWrapping="Wrap"` and place the TextBlock in a parent that measures it with a
 finite width (for example, a Star-sized Grid column or a vertical StackPanel).
+
+
+The `Window` subset supports `MinWidth` and `MinHeight`, which are forwarded to
+Avalonia's native window constraints. Use these to define a practical lower bound
+for a layout that cannot yet adapt below a certain size; they do not replace
+responsive layout or text wrapping.

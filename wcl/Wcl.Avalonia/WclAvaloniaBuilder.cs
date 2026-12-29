@@ -1225,6 +1225,12 @@ public sealed class WclAvaloniaBuilder
                     case "Height":
                         control.Height = ParseSize(value);
                         break;
+                    case "MinWidth" when control is Window window:
+                        window.MinWidth = ParseSize(value);
+                        break;
+                    case "MinHeight" when control is Window window:
+                        window.MinHeight = ParseSize(value);
+                        break;
                     case "IsEnabled":
                         control.IsEnabled = bool.Parse(value);
                         break;

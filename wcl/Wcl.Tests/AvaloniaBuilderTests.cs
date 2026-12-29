@@ -143,6 +143,24 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeWindowAppliesMinimumWidthAndHeightConstraints()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    Width="800" Height="600" MinWidth="480" MinHeight="320">
+                <Grid />
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+
+        Assert.Equal(800d, window.Width);
+        Assert.Equal(600d, window.Height);
+        Assert.Equal(480d, window.MinWidth);
+        Assert.Equal(320d, window.MinHeight);
+    }
+
+    [Fact]
     public void RuntimeTextBlockWrapsWithinTheAvailableWindowWidthWhenRequested()
     {
         const string xaml = """
