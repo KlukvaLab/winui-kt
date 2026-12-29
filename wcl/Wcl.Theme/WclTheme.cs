@@ -140,6 +140,38 @@ public static class WclTheme
             Setters = { new Setter(Visual.OpacityProperty, 0.55d) }
         });
 
+        // ComboBox items live in the native popup, but their visual tokens belong to WCL.
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBoxItem>().Class("wcl-combo-box-item"))
+        {
+            Setters =
+            {
+                new Setter(Layoutable.MinHeightProperty, 32d),
+                new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
+                new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
+                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(3))
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBoxItem>().Class("wcl-combo-box-item").Class(":pointerover"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF3A3A3A" : "#FFEAEAEA"))) }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBoxItem>().Class("wcl-combo-box-item").Class(":selected"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
+                new Setter(TemplatedControl.ForegroundProperty, Brushes.White)
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBoxItem>().Class("wcl-combo-box-item").Class(":disabled"))
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0.5d) }
+        });
+
         application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box"))
         {
             Setters =

@@ -11,6 +11,6 @@
             <ComboBoxItem Content="No initial selection" />
             <ComboBoxItem Content="Another option" />
         </ComboBox>
-        <TextBlock Text="Popup, keyboard navigation and selection visuals use Avalonia's native ComboBox implementation." />
+        <TextBlock Text="The popup and keyboard navigation use Avalonia; WCL styles the selected, hovered and disabled item surfaces." />
     </StackPanel>
 </Window>

@@ -73,7 +73,11 @@ public sealed class WclThemeTests
 
         var comboBox = new WclComboBox
         {
-            Items = { "First", "Second" },
+            Items =
+            {
+                new WclComboBoxItem { Content = "First" },
+                new WclComboBoxItem { Content = "Second" }
+            },
             SelectedIndex = 1
         };
         var window = new Window { Width = 360, Height = 140, Content = comboBox };
@@ -91,6 +95,10 @@ public sealed class WclThemeTests
             Assert.IsType<SolidColorBrush>(comboBox.FindResource("Wcl.Surface")).Color,
             Assert.IsType<SolidColorBrush>(comboBox.Background).Color);
 
+        var selectedItem = Assert.IsType<WclComboBoxItem>(comboBox.Items[1]);
+        Assert.Contains("wcl-combo-box-item", selectedItem.Classes);
+        Assert.Equal(new Thickness(10, 6), selectedItem.Padding);
+        Assert.Equal(new CornerRadius(3), selectedItem.CornerRadius);
         comboBox.SelectedIndex = 0;
         Assert.Equal(0, comboBox.SelectedIndex);
         window.Close();
