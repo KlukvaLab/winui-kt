@@ -767,7 +767,7 @@ public sealed class AvaloniaBuilderTests
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="100" />
-                        <ColumnDefinition Width="*" MinWidth="60" MaxWidth="400" />
+                        <ColumnDefinition Width="*" MinWidth="120" MaxWidth="400" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Header" Grid.Row="0" Grid.Column="0" />
                     <Button Content="Main" Grid.Row="1" Grid.Column="1" />
@@ -782,7 +782,7 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(5, grid.RowSpacing);
         Assert.Equal(10, grid.ColumnSpacing);
         Assert.Equal(40, grid.RowDefinitions[1].MinHeight);
-        Assert.Equal(60, grid.ColumnDefinitions[1].MinWidth);
+        Assert.Equal(120, grid.ColumnDefinitions[1].MinWidth);
         Assert.Equal(400, grid.ColumnDefinitions[1].MaxWidth);
 
         presenter.Measure(new Size(400, 200));
@@ -803,9 +803,10 @@ public sealed class AvaloniaBuilderTests
         // the Star allocation from the previous 400px-wide pass.
         presenter.Measure(new Size(200, 120));
         presenter.Arrange(new Rect(0, 0, 200, 120));
-        Assert.Equal(90, grid.ColumnDefinitions[1].ActualWidth);
+        Assert.Equal(120, grid.ColumnDefinitions[1].ActualWidth);
         Assert.Equal(85, grid.RowDefinitions[1].ActualHeight);
-        Assert.Equal(new WclRect(110, 35, 90, 85), main.LayoutSlot);
+        Assert.Equal(new WclRect(110, 35, 120, 85), main.LayoutSlot);
+        Assert.True(presenter.ClipToBounds);
     }
 
     [Fact]
