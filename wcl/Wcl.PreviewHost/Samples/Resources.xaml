@@ -8,7 +8,7 @@
         <SolidColorBrush x:Key="CardBrush" Color="#F1F5FB" />
         <Thickness x:Key="CardPadding">24</Thickness>
         <Thickness x:Key="CardMargin">0,18,0,0</Thickness>
-        <x:Double x:Key="ActionWidth">180</x:Double>
+        <x:Double x:Key="ActionWidth">240</x:Double>
         <x:Double x:Key="ActionHeight">44</x:Double>
         <x:Double x:Key="ActionOpacity">0.92</x:Double>
     </Window.Resources>
