@@ -563,6 +563,8 @@ public static class WclXamlParser
 
         string? elementName = null;
         string? ancestorType = null;
+        var mode = WclBindingMode.OneWay;
+        var modeSpecified = false;
         var ancestorLevel = 1;
         foreach (var part in parts.Skip(1))
         {
@@ -570,7 +572,12 @@ public static class WclXamlParser
             if (separator <= 0) throw new WclException("Binding options must use Name=Value syntax.", source);
             var key = part[..separator].Trim();
             var option = part[(separator + 1)..].Trim();
-            if (key == "ElementName" && elementName is null && IsSimpleIdentifier(option))
+            if (key == "Mode" && !modeSpecified && option == "OneWay")
+            {
+                mode = WclBindingMode.OneWay;
+                modeSpecified = true;
+            }
+            else if (key == "ElementName" && elementName is null && IsSimpleIdentifier(option))
                 elementName = option;
             else if (key == "RelativeSource" && ancestorType is null &&
                      option.StartsWith("{RelativeSource", StringComparison.Ordinal) && option.EndsWith("}", StringComparison.Ordinal))
@@ -597,7 +604,7 @@ public static class WclXamlParser
         }
         if (elementName is not null && ancestorType is not null)
             throw new WclException("Binding cannot combine ElementName and RelativeSource.", source);
-        return new WclBindingReference(path) { ElementName = elementName, AncestorType = ancestorType, AncestorLevel = ancestorLevel };
+        return new WclBindingReference(path) { Mode = mode, ElementName = elementName, AncestorType = ancestorType, AncestorLevel = ancestorLevel };
     }
 
     private static List<string> SplitBindingArguments(string value)
