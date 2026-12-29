@@ -309,7 +309,7 @@ public sealed class WclAvaloniaBuilder
         _ => throw new InvalidOperationException($"Unsupported runtime control object '{builtControl.GetType().FullName}'.")
     };
 
-    private static void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
+    private void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
     {
         foreach (var property in element.Properties)
         {
