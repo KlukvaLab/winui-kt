@@ -49,7 +49,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Implement initial vertical/horizontal StackPanel measure/arrange algorithms, spacing, collapsed-child exclusion, margin consumption, and alignment geometry.
 - [x] Add TextBlock `NoWrap` / `Wrap` semantics and verify width-sensitive remeasurement in the Avalonia host.
 - [x] Support Window `MinWidth` / `MinHeight` constraints and verify they reach the native Avalonia window.
-- [ ] Complete resize-focused layout validation across Grid track types, nested panels, min/max constraints, and small-window overflow/clipping behavior. Repeated host-size Measure/Arrange passes, nested Grid/StackPanel remeasurement, narrow-window MinWidth overflow, and Avalonia presenter resize are now regression-tested; the Avalonia root presenter now clips overflow at the Window content viewport; per-element clipping parity remains open.
+- [ ] Complete resize-focused layout validation across Grid track types, nested panels, min/max constraints, and small-window overflow/clipping behavior. Regression coverage now includes zero/infinite constraints, Pixel/Auto/Star combinations, empty axes, spans, collapsed children, row/column spacing and repeated host-size Measure/Arrange passes. Nested Grid/StackPanel remeasurement, narrow-window MinWidth overflow and Avalonia presenter resize are also covered; the root presenter clips overflow at the Window content viewport; per-element clipping parity remains open.
 - [x] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
 - [ ] Define focus, enabled-state inheritance, padding, clipping, and transforms behavior.
 
@@ -130,7 +130,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Finish responsive layout hardening: resize-driven remeasurement and nested Grid/StackPanel constraints now have regression coverage; continue with Grid Auto/Pixel/Star edge cases and verify clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
+1. Finish responsive layout hardening: Grid Auto/Pixel/Star edge cases now cover zero/infinite constraints, spacing-adjusted Star allocation, spans, empty axes, collapsed children and Min/Max behavior. Continue with narrow-window clipping/overflow and the `ResponsiveLayout.xaml` manual regression case.
 2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
 3. Validate Tab / Shift+Tab and assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping now exists; full WinUI focus and accessibility parity remains open.
 4. Extend Binding validation and disposal/error lifecycle coverage; OneTime snapshot mode is now implemented. TwoWay target expansion remains deferred.

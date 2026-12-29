@@ -187,6 +187,113 @@ public sealed class WclGridTests
     }
 
     [Fact]
+    public void StarMeasureConstraintsAccountForInterTrackSpacing()
+    {
+        var grid = new WclGrid { ColumnSpacing = 10, RowSpacing = 8 };
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Star()));
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Star()));
+        grid.RowDefinitions.Add(new WclRowDefinition(WclGridLength.Star()));
+        grid.RowDefinitions.Add(new WclRowDefinition(WclGridLength.Star()));
+        var topLeft = new RecordingElement(10, 10);
+        var bottomRight = new RecordingElement(10, 10);
+        bottomRight.SetValue(WclGridProperties.RowProperty, 1);
+        bottomRight.SetValue(WclGridProperties.ColumnProperty, 1);
+        grid.AddChild(topLeft);
+        grid.AddChild(bottomRight);
+
+        grid.Measure(new WclSize(300, 200));
+        grid.Arrange(new WclRect(0, 0, 300, 200));
+
+        Assert.Equal(new WclSize(145, 96), topLeft.Constraints.Single());
+        Assert.Equal(new WclSize(145, 96), bottomRight.Constraints.Single());
+        Assert.Equal(145, grid.ColumnDefinitions[0].ActualWidth);
+        Assert.Equal(145, grid.ColumnDefinitions[1].ActualWidth);
+        Assert.Equal(96, grid.RowDefinitions[0].ActualHeight);
+        Assert.Equal(96, grid.RowDefinitions[1].ActualHeight);
+    }
+
+    [Fact]
+    public void ZeroAvailableSizeKeepsPixelAndMinimumTracksButCollapsesStarSpace()
+    {
+        var grid = new WclGrid();
+        var pixel = new WclColumnDefinition(WclGridLength.Pixel(20));
+        var minimumStar = new WclColumnDefinition(WclGridLength.Star()) { MinWidth = 5 };
+        var zeroStar = new WclColumnDefinition(WclGridLength.Star(0));
+        grid.ColumnDefinitions.Add(pixel);
+        grid.ColumnDefinitions.Add(minimumStar);
+        grid.ColumnDefinitions.Add(zeroStar);
+        var child = new ProbeElement(10, 10);
+        child.SetValue(WclGridProperties.ColumnProperty, 1);
+        grid.AddChild(child);
+
+        grid.Measure(WclSize.Zero);
+        grid.Arrange(new WclRect(0, 0, 0, 0));
+
+        Assert.Equal(20, pixel.ActualWidth);
+        Assert.Equal(5, minimumStar.ActualWidth);
+        Assert.Equal(0, zeroStar.ActualWidth);
+        Assert.Equal(new WclRect(20, 0, 5, 0), child.LayoutSlot);
+        Assert.Equal(WclSize.Zero, grid.DesiredSize);
+    }
+
+    [Fact]
+    public void InfiniteConstraintsTreatStarTracksAsContentSizedOnBothAxes()
+    {
+        var grid = new WclGrid();
+        var column = new WclColumnDefinition(WclGridLength.Star());
+        var row = new WclRowDefinition(WclGridLength.Star());
+        grid.ColumnDefinitions.Add(column);
+        grid.RowDefinitions.Add(row);
+        var child = new ProbeElement(75, 35);
+        grid.AddChild(child);
+
+        grid.Measure(new WclSize(double.PositiveInfinity, double.PositiveInfinity));
+        grid.Arrange(new WclRect(0, 0, 30, 20));
+
+        Assert.Equal(75, column.ActualWidth);
+        Assert.Equal(35, row.ActualHeight);
+        Assert.Equal(new WclRect(0, 0, 75, 35), child.LayoutSlot);
+    }
+
+    [Fact]
+    public void RowSpanUsesTheSameDeficitDistributionRulesAsColumnSpan()
+    {
+        var grid = new WclGrid();
+        var firstRow = new WclRowDefinition(WclGridLength.Pixel(20));
+        var secondRow = new WclRowDefinition(WclGridLength.Auto);
+        grid.RowDefinitions.Add(firstRow);
+        grid.RowDefinitions.Add(secondRow);
+        var spanning = new ProbeElement(10, 120);
+        spanning.SetValue(WclGridProperties.RowSpanProperty, 2);
+        grid.AddChild(spanning);
+
+        grid.Measure(new WclSize(100, 300));
+        grid.Arrange(new WclRect(0, 0, 100, 300));
+
+        Assert.Equal(120, firstRow.ActualHeight);
+        Assert.Equal(0, secondRow.ActualHeight);
+        Assert.Equal(120, spanning.LayoutSlot.Height);
+    }
+
+    [Fact]
+    public void CollapsedChildrenDoNotContributeToAutoTrackOrSpanRequirements()
+    {
+        var grid = new WclGrid();
+        var column = new WclColumnDefinition(WclGridLength.Auto);
+        grid.ColumnDefinitions.Add(column);
+        var visible = new ProbeElement(40, 10);
+        var collapsed = new ProbeElement(240, 20) { Visibility = WclVisibility.Collapsed };
+        grid.AddChild(visible);
+        grid.AddChild(collapsed);
+
+        grid.Measure(new WclSize(300, 100));
+        grid.Arrange(new WclRect(0, 0, 300, 100));
+
+        Assert.Equal(40, column.ActualWidth);
+        Assert.Equal(new WclRect(0, 0, 0, 0), collapsed.ArrangedRect);
+    }
+
+    [Fact]
     public void AutoStarCycleMeasuresGroupTwoTwiceWithBoundedConstraints()
     {
         var grid = new WclGrid();

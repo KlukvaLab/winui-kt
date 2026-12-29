@@ -79,25 +79,25 @@ public sealed class WclGrid : WclPanel
         {
             // WinUI's bounded cycle break: first measure Group 2 with an infinite row constraint.
             MeasureGroup(group2, rows, columns, forceRowToInfinity: true, ignoreRowContribution: true);
-            ResolveStars(columns, availableSize.Width);
+            ResolveStars(columns, availableSize.Width - ColumnSpacing * Math.Max(0, columns.Count - 1));
             MeasureGroup(group3, rows, columns);
-            ResolveStars(rows, availableSize.Height);
+            ResolveStars(rows, availableSize.Height - RowSpacing * Math.Max(0, rows.Count - 1));
             // The second Group 2 pass contributes row requirements, but not additional column width.
             MeasureGroup(group2, rows, columns, ignoreColumnContribution: true);
         }
         else
         {
-            ResolveStars(rows, availableSize.Height);
+            ResolveStars(rows, availableSize.Height - RowSpacing * Math.Max(0, rows.Count - 1));
             MeasureGroup(group2, rows, columns);
-            ResolveStars(columns, availableSize.Width);
+            ResolveStars(columns, availableSize.Width - ColumnSpacing * Math.Max(0, columns.Count - 1));
             MeasureGroup(group3, rows, columns);
         }
 
-        ResolveStars(columns, availableSize.Width);
-        ResolveStars(rows, availableSize.Height);
+        ResolveStars(columns, availableSize.Width - ColumnSpacing * Math.Max(0, columns.Count - 1));
+        ResolveStars(rows, availableSize.Height - RowSpacing * Math.Max(0, rows.Count - 1));
         MeasureGroup(group4, rows, columns);
-        ResolveStars(columns, availableSize.Width);
-        ResolveStars(rows, availableSize.Height);
+        ResolveStars(columns, availableSize.Width - ColumnSpacing * Math.Max(0, columns.Count - 1));
+        ResolveStars(rows, availableSize.Height - RowSpacing * Math.Max(0, rows.Count - 1));
 
         _measuredRows = rows;
         _measuredColumns = columns;
