@@ -99,6 +99,47 @@ public static class WclTheme
             Setters = { new Setter(Visual.OpacityProperty, 0.55d) }
         });
 
+        // Keep Avalonia's ComboBox template, popup and item-container behavior.
+        // WCL owns the control-level palette and interaction-state values.
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box"))
+        {
+            Setters =
+            {
+                new Setter(Layoutable.MinHeightProperty, 32d),
+                new Setter(Layoutable.MinWidthProperty, 120d),
+                new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
+                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF666666" : "#FF8A8A8A"))),
+                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
+                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4))
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box").Class(":pointerover"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF353535" : "#FFF8F8F8"))) }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box").Class(":pressed"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF404040" : "#FFE5E5E5"))) }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box").Class(":focus"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
+                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(2))
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ComboBox>().Class("wcl-combo-box").Class(":disabled"))
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0.55d) }
+        });
+
         application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box"))
         {
             Setters =

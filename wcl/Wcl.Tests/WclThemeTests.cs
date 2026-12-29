@@ -66,6 +66,37 @@ public sealed class WclThemeTests
     }
 
     [Fact]
+    public void WclComboBoxReceivesWclPaletteAndPreservesSelectionBehavior()
+    {
+        var application = Application.Current!;
+        WclTheme.Apply(application, WclThemeVariant.Light);
+
+        var comboBox = new WclComboBox
+        {
+            Items = { "First", "Second" },
+            SelectedIndex = 1
+        };
+        var window = new Window { Width = 360, Height = 140, Content = comboBox };
+        window.Show();
+        comboBox.ApplyTemplate();
+
+        Assert.Contains("wcl-combo-box", comboBox.Classes);
+        Assert.Equal(1, comboBox.SelectedIndex);
+        Assert.Equal(new Thickness(10, 6), comboBox.Padding);
+        Assert.Equal(new Thickness(1), comboBox.BorderThickness);
+        Assert.Equal(new CornerRadius(4), comboBox.CornerRadius);
+        Assert.Equal(32d, comboBox.MinHeight);
+        Assert.Equal(120d, comboBox.MinWidth);
+        Assert.Equal(
+            Assert.IsType<SolidColorBrush>(comboBox.FindResource("Wcl.Surface")).Color,
+            Assert.IsType<SolidColorBrush>(comboBox.Background).Color);
+
+        comboBox.SelectedIndex = 0;
+        Assert.Equal(0, comboBox.SelectedIndex);
+        window.Close();
+    }
+
+    [Fact]
     public void WclTextBoxReceivesWclEditingPaletteWithoutReplacingNativeEditingTemplate()
     {
         var application = Application.Current!;
