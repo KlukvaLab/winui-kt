@@ -59,6 +59,9 @@ public sealed class AvaloniaBuilderTests
                                 <Border x:Name="Surface">
                                     <VisualStateManager.VisualStateGroups>
                                         <VisualStateGroup x:Name="CommonStates">
+                                            <VisualStateGroup.Transitions>
+                                                <VisualTransition GeneratedDuration="0:0:0.2" />
+                                            </VisualStateGroup.Transitions>
                                             <VisualState x:Name="Normal">
                                                 <VisualState.Setters>
                                                     <Setter Target="Label.Text" Value="Ready" />

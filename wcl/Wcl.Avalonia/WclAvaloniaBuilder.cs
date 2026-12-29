@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Animation;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -502,7 +503,10 @@ public sealed class WclAvaloniaBuilder
         var groups = WclVisualStateManager.GetVisualStateGroups(root);
         foreach (var groupDefinition in groupsDefinition.Groups)
         {
-            var group = new WclVisualStateGroup(groupDefinition.Name);
+            var group = new WclVisualStateGroup(groupDefinition.Name)
+            {
+                GeneratedDuration = groupDefinition.GeneratedDuration
+            };
             foreach (var stateDefinition in groupDefinition.States)
             {
                 var state = new WclVisualState(stateDefinition.Name);
@@ -511,7 +515,37 @@ public sealed class WclAvaloniaBuilder
                 group.AddState(state);
             }
             groups.Add(group);
+            if (group.GeneratedDuration is { } duration)
+            {
+                var opacityTargets = groupDefinition.States
+                    .SelectMany(state => state.Setters)
+                    .Where(setter => setter.Target.EndsWith(".Opacity", StringComparison.Ordinal))
+                    .Select(setter => setter.Target[..setter.Target.LastIndexOf('.')])
+                    .Distinct(StringComparer.Ordinal);
+                foreach (var targetName in opacityTargets)
+                {
+                    var target = FindRuntimeNamedElement(root, targetName);
+                    if (target is null || WclAvaloniaControlSync.GetNativeContent(target) is not Control nativeTarget)
+                        throw new WclException($"Visual-transition target '{targetName}' was not found or has no Avalonia control.", groupDefinition.Source);
+                    nativeTarget.Transitions ??= new Transitions();
+                    nativeTarget.Transitions.Add(new DoubleTransition
+                    {
+                        Property = global::Avalonia.Visual.OpacityProperty,
+                        Duration = duration
+                    });
+                }
+            }
         }
+    }
+
+    private static UIElement? FindRuntimeNamedElement(UIElement root, string name)
+    {
+        if (root is FrameworkElement element && string.Equals(element.Name, name, StringComparison.Ordinal))
+            return root;
+        foreach (var child in root.VisualChildren)
+            if (FindRuntimeNamedElement(child, name) is { } found)
+                return found;
+        return null;
     }
 
     private static WclVisualStateSetter CreateRuntimeVisualStateSetter(

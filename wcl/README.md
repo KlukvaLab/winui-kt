@@ -71,8 +71,10 @@ ControlTemplate supports a single visual root, per-instance namescopes, template
 validation, TemplateBinding for the documented common properties, and a bounded
 VisualStateManager subset. XAML visual states support literal Setter targets from
 an explicit property allow-list. Button interaction automatically updates
-CommonStates and FocusStates. Storyboards, VisualTransition, StateTriggers and
-keyframe animations are not implemented.
+CommonStates and FocusStates. A bounded `VisualTransition` supports one
+`VisualTransition` per group with `GeneratedDuration` from zero to one minute;
+its Avalonia backend currently animates only `Opacity` setters. `From`, `To`,
+`Storyboard`, keyframes and `StateTriggers` are not implemented.
 
 Unknown elements, properties, event names, namespaces and invalid property values
 produce diagnostics with source line/column information when available. They are

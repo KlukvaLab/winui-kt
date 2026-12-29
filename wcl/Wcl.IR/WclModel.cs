@@ -62,7 +62,11 @@ public sealed record WclVisualStateGroupsDefinition(
 public sealed record WclVisualStateGroupDefinition(
     string Name,
     IReadOnlyList<WclVisualStateDefinition> States,
-    WclSourceLocation Source);
+    WclSourceLocation Source)
+{
+    /// <summary>Optional generated duration applied to opacity setters in this group.</summary>
+    public TimeSpan? GeneratedDuration { get; init; }
+}
 
 public sealed record WclVisualStateDefinition(
     string Name,
