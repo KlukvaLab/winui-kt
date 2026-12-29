@@ -1,0 +1,16 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL ComboBox" Width="560" Height="340">
+    <StackPanel Margin="24" Spacing="14">
+        <TextBlock Text="Static ComboBox items and selected index" />
+        <ComboBox Width="280" SelectedIndex="1">
+            <ComboBoxItem Content="First option" />
+            <ComboBoxItem Content="Second option" />
+            <ComboBoxItem Content="Unavailable option" IsEnabled="False" />
+        </ComboBox>
+        <ComboBox Width="280">
+            <ComboBoxItem Content="No initial selection" />
+            <ComboBoxItem Content="Another option" />
+        </ComboBox>
+        <TextBlock Text="Popup, keyboard navigation and selection visuals use Avalonia's native ComboBox implementation." />
+    </StackPanel>
+</Window>

@@ -18,7 +18,7 @@ public static class WclXamlParser
 
     private const long MaximumDocumentCharacters = 16 * 1024 * 1024;
     private static readonly HashSet<string> EventAttributes =
-        new(StringComparer.Ordinal) { "Click", "TextChanged", "Checked", "Unchecked" };
+        new(StringComparer.Ordinal) { "Click", "TextChanged", "Checked", "Unchecked", "SelectionChanged" };
 
     public static WclDocument ParseFile(string path)
     {

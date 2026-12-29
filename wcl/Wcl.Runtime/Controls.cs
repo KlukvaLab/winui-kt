@@ -156,6 +156,92 @@ public class WclCheckBox : WclControl
     }
 }
 
+/// <summary>One static item in the initial WCL ComboBox subset.</summary>
+public sealed record WclComboBoxItemData(string Content, bool IsEnabled = true);
+
+/// <summary>Event arguments describing a ComboBox selection change.</summary>
+public sealed class WclSelectionChangedEventArgs : WclRoutedEventArgs
+{
+    public WclSelectionChangedEventArgs(
+        int oldSelectedIndex,
+        int newSelectedIndex,
+        WclComboBoxItemData? oldSelectedItem,
+        WclComboBoxItemData? newSelectedItem)
+        : base(WclComboBox.SelectionChangedEvent)
+    {
+        OldSelectedIndex = oldSelectedIndex;
+        NewSelectedIndex = newSelectedIndex;
+        OldSelectedItem = oldSelectedItem;
+        NewSelectedItem = newSelectedItem;
+    }
+
+    public int OldSelectedIndex { get; }
+    public int NewSelectedIndex { get; }
+    public WclComboBoxItemData? OldSelectedItem { get; }
+    public WclComboBoxItemData? NewSelectedItem { get; }
+}
+
+/// <summary>Backend-neutral ComboBox with a static item collection and index-based selection.</summary>
+public class WclComboBox : WclControl
+{
+    public static readonly DependencyProperty<int> SelectedIndexProperty =
+        DependencyProperty<int>.Register<WclComboBox>(
+            nameof(SelectedIndex), new PropertyMetadata<int>(-1, value => value >= -1, OnSelectedIndexChanged));
+
+    public static readonly WclRoutedEvent SelectionChangedEvent =
+        WclRoutedEvent.Register<WclComboBox>("SelectionChanged", WclRoutingStrategy.Bubble);
+
+    private IReadOnlyList<WclComboBoxItemData> _items = Array.AsReadOnly(Array.Empty<WclComboBoxItemData>());
+
+    /// <summary>Gets the immutable snapshot of the ComboBox's static items.</summary>
+    public IReadOnlyList<WclComboBoxItemData> Items => _items;
+
+    /// <summary>Gets or sets the zero-based selected item index, or -1 when no item is selected.</summary>
+    public int SelectedIndex { get => GetValue(SelectedIndexProperty); set => SetValue(SelectedIndexProperty, value); }
+
+    /// <summary>Gets the selected item, or null when SelectedIndex is -1.</summary>
+    public WclComboBoxItemData? SelectedItem =>
+        SelectedIndex >= 0 && SelectedIndex < _items.Count ? _items[SelectedIndex] : null;
+
+    /// <summary>Replaces all static items while preserving a still-valid selected index.</summary>
+    public void SetItems(IEnumerable<WclComboBoxItemData> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var oldIndex = SelectedIndex;
+        var oldItem = SelectedItem;
+        var replacement = items.ToArray();
+        if (replacement.Any(item => item is null))
+            throw new ArgumentException("ComboBox items cannot contain null entries.", nameof(items));
+
+        if (oldIndex >= replacement.Length)
+            SelectedIndex = -1;
+
+        _items = Array.AsReadOnly(replacement);
+        if (oldIndex >= 0 && oldIndex < replacement.Length && !Equals(oldItem, SelectedItem))
+            RaiseSelectionChanged(oldIndex, oldIndex, oldItem, SelectedItem);
+
+        NotifyStateChanged();
+    }
+
+    private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)
+    {
+        var comboBox = (WclComboBox)target;
+        if (newValue >= comboBox.Items.Count)
+            throw new ArgumentOutOfRangeException(nameof(newValue), newValue,
+                "SelectedIndex must be -1 or refer to an existing ComboBox item.");
+        comboBox.RaiseSelectionChanged(oldValue, newValue,
+            comboBox.GetItem(oldValue), comboBox.GetItem(newValue));
+        comboBox.NotifyStateChanged();
+    }
+
+    private WclComboBoxItemData? GetItem(int index) =>
+        index >= 0 && index < _items.Count ? _items[index] : null;
+
+    private void RaiseSelectionChanged(int oldIndex, int newIndex,
+        WclComboBoxItemData? oldItem, WclComboBoxItemData? newItem) =>
+        RaiseEvent(new WclSelectionChangedEventArgs(oldIndex, newIndex, oldItem, newItem));
+}
+
 /// <summary>Scrollbar visibility policy exposed by the initial WCL ScrollViewer subset.</summary>
 public enum WclScrollBarVisibility
 {

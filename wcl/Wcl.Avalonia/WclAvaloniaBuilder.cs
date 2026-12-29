@@ -23,6 +23,9 @@ public interface IWclEventHandlerResolver
 
     EventHandler<RoutedEventArgs> ResolveUnchecked(string handlerName, WclElement source) =>
         ResolveClick(handlerName, source);
+
+    EventHandler<RoutedEventArgs> ResolveSelectionChanged(string handlerName, WclElement source) =>
+        ResolveClick(handlerName, source);
 }
 
 /// <summary>
@@ -252,6 +255,17 @@ public sealed class WclAvaloniaBuilder
             WireRuntimeEvents(runtimeCheckBox, element);
             return runtimeCheckBox;
         }
+        if (descriptor.Kind == WclControlKind.ComboBox)
+        {
+            var items = ParseRuntimeComboBoxItems(element);
+            var runtimeComboBox = new WclAvaloniaComboBoxProxy(new Wcl.Controls.WclComboBox());
+            runtimeComboBox.SetItems(items);
+            WireRuntimeEvents(runtimeComboBox, element);
+            ApplyElementStyle(runtimeComboBox, element);
+            if (!string.IsNullOrWhiteSpace(element.Name)) runtimeComboBox.NativeControl.Name = element.Name;
+            ApplyRuntimeLeafProperties(runtimeComboBox, element);
+            return runtimeComboBox;
+        }
         if (descriptor.Kind == WclControlKind.ScrollViewer)
         {
             var runtimeScrollViewer = new WclAvaloniaScrollViewerProxy(new Wcl.Controls.WclScrollViewer());
@@ -401,6 +415,31 @@ public sealed class WclAvaloniaBuilder
         ApplyProperties(presenter, element);
         WireEvents(presenter, element, descriptor.Kind);
         return presenter;
+    }
+
+    private static IReadOnlyList<WclComboBoxItemData> ParseRuntimeComboBoxItems(WclElement comboBox)
+    {
+        if (comboBox.FindProperty("Content") is not null)
+            throw new WclException("ComboBox does not accept a Content attribute; declare ComboBoxItem children.", comboBox.FindProperty("Content")!.Source);
+
+        var items = new List<WclComboBoxItemData>(comboBox.Children.Count);
+        foreach (var child in comboBox.Children)
+        {
+            var descriptor = WclCompatibilityRegistry.Resolve(child);
+            if (descriptor.Kind != WclControlKind.ComboBoxItem)
+                throw new WclException("ComboBox can contain only ComboBoxItem elements in this WCL subset.", child.Source);
+            if (child.Children.Count != 0 || child.PropertyElements.Count != 0 || child.Events.Count != 0)
+                throw new WclException("ComboBoxItem must be a leaf with no property elements or events.", child.Source);
+            var content = child.FindProperty("Content")
+                ?? throw new WclException("ComboBoxItem requires a Content attribute in this WCL subset.", child.Source);
+            if (content.BindingReference is not null || content.StaticResourceReference is not null || content.DynamicResourceReference is not null)
+                throw new WclException("ComboBoxItem Content must be a literal string in this WCL subset.", content.Source);
+            var enabled = true;
+            if (child.FindProperty("IsEnabled") is { } isEnabled && !bool.TryParse(isEnabled.Value, out enabled))
+                throw new WclException("ComboBoxItem IsEnabled must be a Boolean.", isEnabled.Source);
+            items.Add(new WclComboBoxItemData(content.Value, enabled));
+        }
+        return items.AsReadOnly();
     }
 
     private WclAvaloniaPresenter BuildRuntimePresenter(WclElement element, WclControlKind kind)
@@ -938,6 +977,14 @@ public sealed class WclAvaloniaBuilder
         return 1d;
     }
 
+    private static int BindingInteger(object? value, WclProperty property)
+    {
+        var text = Convert.ToString(value, CultureInfo.InvariantCulture);
+        return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)
+            ? index
+            : -1;
+    }
+
     private static bool BindingBoolean(object? value, WclProperty property)
     {
         if (value is bool boolean) return boolean;
@@ -971,6 +1018,11 @@ public sealed class WclAvaloniaBuilder
                     "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox => x => textBox.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Content" when runtimeElement is WclContentPresenter contentPresenter => x => contentPresenter.Content = x,
                     "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox => x => checkBox.IsChecked = BindingBoolean(x, property),
+                    "SelectedIndex" when runtimeElement is Wcl.Runtime.WclComboBox comboBox => x =>
+                    {
+                        var index = BindingInteger(x, property);
+                        comboBox.SelectedIndex = index >= -1 && index < comboBox.Items.Count ? index : -1;
+                    },
                     "Width" => x => runtimeElement.Width = BindingSize(x, property),
                     "Height" => x => runtimeElement.Height = BindingSize(x, property),
                     "Margin" => x => runtimeElement.Margin = BindingThickness(x, property),
@@ -1010,6 +1062,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox:
                         checkBox.IsChecked = bool.Parse(value);
+                        break;
+                    case "SelectedIndex" when runtimeElement is Wcl.Runtime.WclComboBox comboBox:
+                        comboBox.SelectedIndex = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
                         break;
                     case "HorizontalScrollBarVisibility" when runtimeElement is Wcl.Runtime.WclScrollViewer scrollViewer:
                         scrollViewer.HorizontalScrollBarVisibility = Enum.Parse<WclScrollBarVisibility>(value, true);
@@ -1094,6 +1149,20 @@ public sealed class WclAvaloniaBuilder
                 default:
                     throw new WclException($"The WCL Runtime CheckBox does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
             }
+        }
+    }
+
+    private void WireRuntimeEvents(WclAvaloniaComboBoxProxy comboBox, WclElement element)
+    {
+        foreach (var xamlEvent in element.Events)
+        {
+            if (xamlEvent.Name != "SelectionChanged")
+                throw new WclException($"The WCL Runtime ComboBox does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
+            if (eventHandlerResolver is null)
+                throw new WclException($"SelectionChanged handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
+            var handler = eventHandlerResolver.ResolveSelectionChanged(xamlEvent.HandlerName, element);
+            comboBox.AddHandler(Wcl.Runtime.WclComboBox.SelectionChangedEvent,
+                (_, _) => handler(comboBox.NativeControl, new RoutedEventArgs()));
         }
     }
 
@@ -1207,6 +1276,8 @@ public sealed class WclAvaloniaBuilder
             WclControlKind.TextBlock => new TextBlock(),
             WclControlKind.Button => new Wcl.Controls.WclButton(),
             WclControlKind.CheckBox => new Wcl.Controls.WclCheckBox(),
+            WclControlKind.ComboBox => new Wcl.Controls.WclComboBox(),
+            WclControlKind.ComboBoxItem => new Wcl.Controls.WclComboBoxItem(),
             WclControlKind.ScrollViewer => new Wcl.Controls.WclScrollViewer(),
             WclControlKind.TextBox => new Wcl.Controls.WclTextBox(),
             WclControlKind.Window => throw new WclException(
@@ -1220,8 +1291,16 @@ public sealed class WclAvaloniaBuilder
         if (!string.IsNullOrWhiteSpace(element.Name))
             control.Name = element.Name;
 
-        ApplyProperties(control, element);
-        ApplyChildren(control, element, descriptor.Kind, buildChild);
+        if (descriptor.Kind == WclControlKind.ComboBox)
+        {
+            ApplyChildren(control, element, descriptor.Kind, buildChild);
+            ApplyProperties(control, element);
+        }
+        else
+        {
+            ApplyProperties(control, element);
+            ApplyChildren(control, element, descriptor.Kind, buildChild);
+        }
         WireEvents(control, element, descriptor.Kind);
         return control;
     }
@@ -1269,6 +1348,26 @@ public sealed class WclAvaloniaBuilder
                     throw new WclException("ContentPresenter can contain only one child element.", element.Source);
                 if (element.Children.Count == 1)
                     ((ContentControl)control).Content = buildChild(element.Children[0]);
+                break;
+
+            case WclControlKind.ComboBox:
+                var comboBox = (ComboBox)control;
+                if (element.FindProperty("Content") is not null)
+                    throw new WclException("ComboBox does not accept a Content attribute; declare ComboBoxItem children.", element.FindProperty("Content")!.Source);
+                foreach (var itemElement in element.Children)
+                {
+                    var itemDescriptor = WclCompatibilityRegistry.Resolve(itemElement);
+                    if (itemDescriptor.Kind != WclControlKind.ComboBoxItem)
+                        throw new WclException("ComboBox can contain only ComboBoxItem elements in this WCL subset.", itemElement.Source);
+                    if (itemElement.Children.Count != 0 || itemElement.PropertyElements.Count != 0 || itemElement.Events.Count != 0 || itemElement.FindProperty("Content") is null)
+                        throw new WclException("ComboBoxItem must be a leaf with a Content attribute in this WCL subset.", itemElement.Source);
+                    comboBox.Items.Add(buildChild(itemElement));
+                }
+                break;
+
+            case WclControlKind.ComboBoxItem:
+                if (element.Children.Count != 0)
+                    throw new WclException("ComboBoxItem cannot contain child controls in this WCL subset.", element.Source);
                 break;
 
             case WclControlKind.Button:
@@ -1337,6 +1436,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "IsChecked" when control is CheckBox checkBox:
                         checkBox.IsChecked = bool.Parse(value);
+                        break;
+                    case "SelectedIndex" when control is ComboBox comboBox:
+                        comboBox.SelectedIndex = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
                         break;
                     case "HorizontalScrollBarVisibility" when control is global::Avalonia.Controls.ScrollViewer scrollViewer:
                         scrollViewer.HorizontalScrollBarVisibility = Enum.Parse<global::Avalonia.Controls.Primitives.ScrollBarVisibility>(value, true);
@@ -1529,6 +1631,16 @@ public sealed class WclAvaloniaBuilder
                 continue;
             }
 
+            if (kind == WclControlKind.ComboBox && control is ComboBox comboBox)
+            {
+                if (xamlEvent.Name != "SelectionChanged")
+                    throw new WclException($"The Avalonia backend does not implement ComboBox event '{xamlEvent.Name}'.", xamlEvent.Source);
+                if (eventHandlerResolver is null)
+                    throw new WclException($"SelectionChanged handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
+                comboBox.SelectionChanged += eventHandlerResolver.ResolveSelectionChanged(xamlEvent.HandlerName, element);
+                continue;
+            }
+
             if (kind == WclControlKind.CheckBox && control is CheckBox checkBox)
             {
                 if (eventHandlerResolver is null)
@@ -1668,6 +1780,7 @@ public sealed class WclAvaloniaBuilder
             "Grid" or "StackPanel" or "ContentPresenter" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity" },
             "Button" or "Border" or "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding" },
             "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked" },
+            "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex" },
             "ScrollViewer" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "HorizontalScrollBarVisibility", "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange" },
             "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping" },
             _ => throw new WclException($"Style TargetType '{definition.TargetType}' is not supported.", definition.Source)
@@ -1697,6 +1810,7 @@ public sealed class WclAvaloniaBuilder
                     "Visibility" => ParseStyleEnum<WclVisibility>(setter.Value),
                     "IsEnabled" => bool.Parse(setter.Value),
                     "IsChecked" => bool.Parse(setter.Value),
+                    "SelectedIndex" => int.Parse(setter.Value, NumberStyles.Integer, CultureInfo.InvariantCulture),
                     "HorizontalScrollBarVisibility" or "VerticalScrollBarVisibility" => ParseStyleEnum<WclScrollBarVisibility>(setter.Value),
                     "BringIntoViewOnFocusChange" => bool.Parse(setter.Value),
                     "Opacity" => ParseStyleOpacity(setter.Value),
@@ -1812,6 +1926,8 @@ public sealed class WclAvaloniaBuilder
                     target.SetValueFromStyle(FrameworkElement.OpacityProperty, setter, opacity); break;
                 case "IsChecked" when setter.Value is bool isChecked && target is Wcl.Runtime.WclCheckBox checkBox:
                     checkBox.SetValueFromStyle(Wcl.Runtime.WclCheckBox.IsCheckedProperty, setter, isChecked); break;
+                case "SelectedIndex" when setter.Value is int selectedIndex && target is Wcl.Runtime.WclComboBox comboBox:
+                    comboBox.SetValueFromStyle(Wcl.Runtime.WclComboBox.SelectedIndexProperty, setter, selectedIndex); break;
                 case "HorizontalScrollBarVisibility" when setter.Value is WclScrollBarVisibility horizontalVisibility && target is Wcl.Runtime.WclScrollViewer horizontalViewer:
                     horizontalViewer.SetValueFromStyle(Wcl.Runtime.WclScrollViewer.HorizontalScrollBarVisibilityProperty, setter, horizontalVisibility); break;
                 case "VerticalScrollBarVisibility" when setter.Value is WclScrollBarVisibility verticalVisibility && target is Wcl.Runtime.WclScrollViewer verticalViewer:

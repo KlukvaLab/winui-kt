@@ -52,3 +52,8 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## ScrollViewer sample
 
 `Samples/ScrollViewer.xaml` demonstrates a bounded vertical viewport around a taller StackPanel. The initial WCL wrapper supports one content element, `HorizontalScrollBarVisibility`, `VerticalScrollBarVisibility`, and `BringIntoViewOnFocusChange`. It delegates actual viewport measurement, offsets, wheel/touch input and scrollbar interaction to Avalonia's native ScrollViewer and its Fluent template.
+
+
+## ComboBox sample
+
+`Samples/ComboBox.xaml` demonstrates static `ComboBoxItem` children, an initial `SelectedIndex`, and a disabled item. The initial subset requires each item to have a literal `Content` string. `SelectedIndex` is a WCL runtime property and supports OneWay Binding and Style setters. The popup, keyboard navigation, selection visuals and native `SelectionChanged` mechanics are delegated to Avalonia's ComboBox.
