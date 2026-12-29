@@ -58,6 +58,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add backend-neutral runtime resource dictionaries, merged dictionaries, and visual-ancestor scoped lookup.
 - [x] Parse the narrow `{StaticResource Key}` syntax into a typed, data-only IR reference without executing markup extensions.
 - [x] Resolve a safe `StaticResource` subset for `Background` / `Foreground` in the Avalonia runtime builder, including local and parent scopes.
+- [x] Add `Thickness` resource materialization and resolve `Padding` / `Margin` references.
 - [ ] Add theme-aware lookup and dynamic resource updates.
 - [ ] Add styles/setters and explicit target-type validation.
 - [ ] Add control/data template subset and visual states.
@@ -104,7 +105,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Extend resource values and property coverage deliberately; add dynamic updates only after resource-change semantics are specified.
+1. Extend the safe resource-value allow-list and property coverage deliberately; specify dynamic update semantics separately.
 2. Add XAML `DataTemplate` parsing and runtime materialization.
 3. Expand runtime resource scopes to application/theme dictionaries and merged-dictionary XAML syntax.
 
