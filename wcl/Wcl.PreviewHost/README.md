@@ -1,9 +1,15 @@
 # WCL Preview Host
 
-Run the preview host with a sample XAML document:
+Run the preview host with a sample XAML document from the repository root:
 
 ```bash
-dotnet run --project Wcl.PreviewHost -- --xaml Samples/VisualStates.xaml
+dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/VisualStates.xaml
+```
+
+Or, from this project directory:
+
+```bash
+dotnet run -- --xaml Samples/VisualStates.xaml
 ```
 
 ## Visual states sample
