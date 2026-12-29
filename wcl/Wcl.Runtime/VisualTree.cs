@@ -232,6 +232,9 @@ public partial class FrameworkElement : UIElement
         _hasLocalDataContext = false;
         RaiseDataContextChanged(DataContext);
     }
+    /// <summary>Gets or sets the XAML name of this element within its owning namescope.</summary>
+    public string? Name { get; set; }
+
     /// <summary>Gets the resources declared directly on this element.</summary>
     public WclResourceDictionary Resources { get; } = new();
 
@@ -444,6 +447,27 @@ public sealed class WclNameScope
         ArgumentNullException.ThrowIfNull(element);
         if (!_elements.TryAdd(name, element))
             throw new InvalidOperationException($"An element named '{name}' is already registered in this namescope.");
+    }
+
+    /// <summary>Creates a namescope containing every named FrameworkElement in a visual subtree.</summary>
+    public static WclNameScope CreateFromVisualTree(UIElement root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        var scope = new WclNameScope();
+        var pending = new Stack<UIElement>();
+        pending.Push(root);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (current is FrameworkElement { Name: { Length: > 0 } name } frameworkElement)
+                scope.Register(name, frameworkElement);
+
+            for (var index = current.VisualChildren.Count - 1; index >= 0; index--)
+                pending.Push(current.VisualChildren[index]);
+        }
+
+        return scope;
     }
 
     /// <summary>Finds a previously registered element, or null if the name is unknown.</summary>
