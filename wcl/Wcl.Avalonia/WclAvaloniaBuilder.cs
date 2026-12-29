@@ -315,10 +315,13 @@ public sealed class WclAvaloniaBuilder
     {
         var declarations = owner.PropertyElements.Where(property => property.Name == "ContentTemplate").ToArray();
         if (declarations.Length == 0) return null;
-        if (declarations.Length != 1 || declarations[0].DataTemplate is null)
-            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", declarations[0].Source);
+        if (declarations.Length != 1)
+            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", owner.Source);
+        var declaration = declarations[0]!;
+        if (declaration.DataTemplate is null)
+            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", declaration.Source);
 
-        var visualRoot = declarations[0].DataTemplate.VisualRoot;
+        var visualRoot = declaration.DataTemplate.VisualRoot;
         var inheritedScopes = resourceScopes.ToArray();
         return new WclDataTemplate(content =>
         {
@@ -348,10 +351,13 @@ public sealed class WclAvaloniaBuilder
     {
         var declarations = owner.PropertyElements.Where(property => property.Name == "Template").ToArray();
         if (declarations.Length == 0) return null;
-        if (declarations.Length != 1 || declarations[0].ControlTemplate is null)
-            throw new WclException("Template requires exactly one supported ControlTemplate.", declarations[0].Source);
+        if (declarations.Length != 1)
+            throw new WclException("Template requires exactly one supported ControlTemplate.", owner.Source);
+        var declaration = declarations[0]!;
+        if (declaration.ControlTemplate is null)
+            throw new WclException("Template requires exactly one supported ControlTemplate.", declaration.Source);
 
-        var visualRoot = declarations[0].ControlTemplate.VisualRoot;
+        var visualRoot = declaration.ControlTemplate.VisualRoot;
         ValidateTemplateNames(visualRoot);
         var inheritedScopes = resourceScopes.ToArray();
         return new WclControlTemplate(templatedParent =>
@@ -485,6 +491,7 @@ public sealed class WclAvaloniaBuilder
     private static void ValidateTemplateNames(WclElement root)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var stateNames = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<WclElement>();
         pending.Push(root);
 
@@ -495,6 +502,17 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException(
                     $"The ControlTemplate contains duplicate name '{current.Name}'. Names must be unique within one template instance.",
                     current.Source);
+
+            if (current.VisualStateGroups is { } groups)
+            {
+                foreach (var state in groups.Groups.SelectMany(group => group.States))
+                {
+                    if (!stateNames.Add(state.Name))
+                        throw new WclException(
+                            $"Visual state '{state.Name}' is duplicated in the ControlTemplate.",
+                            state.Source);
+                }
+            }
 
             for (var index = current.Children.Count - 1; index >= 0; index--)
                 pending.Push(current.Children[index]);

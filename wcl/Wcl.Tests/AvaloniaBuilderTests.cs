@@ -133,7 +133,7 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
-    public void RuntimeBuilderVisualStateSetterRejectsInvalidTypedValuesBeforeStateChange()
+    public void RuntimeBuilderRejectsInvalidVisualStateSetterValuesDuringTemplateMaterialization()
     {
         const string xaml = """
             <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -160,11 +160,61 @@ public sealed class AvaloniaBuilderTests
             </Window>
             """;
 
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("Invalid value", exception.Message, StringComparison.Ordinal);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
+    public void ButtonDisabledVisualStateTracksInheritedAvaloniaEnabledState()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid IsEnabled="False">
+                    <Button>
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="Surface">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Label.Text" Value="Normal" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                            <VisualState x:Name="Disabled">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Label.Text" Value="Disabled" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                    <TextBlock x:Name="Label" Text="Default" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
         var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
-        var button = Assert.IsAssignableFrom<WclControl>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var button = Assert.IsAssignableFrom<WclControl>(Assert.Single(runtimeGrid.VisualChildren));
+        var label = Assert.IsAssignableFrom<WclTextBlock>(button.FindTemplateName("Label"));
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(Assert.Single(presenter.Children));
 
-        Assert.Throws<ArgumentException>(() => WclVisualStateManager.GoToState(button, "Invalid"));
+        Assert.False(nativeButton.IsEffectivelyEnabled);
+        Assert.Equal("Disabled", label.Text);
+
+        runtimeGrid.IsEnabled = true;
+
+        Assert.True(nativeButton.IsEffectivelyEnabled);
+        Assert.Equal("Normal", label.Text);
     }
 
     [Fact]

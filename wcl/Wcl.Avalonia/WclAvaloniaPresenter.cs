@@ -86,6 +86,11 @@ internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeCon
             UpdatePlatformVisualStates();
         };
         NativeControl.Click += (_, _) => RaiseClick();
+        NativeControl.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == InputElement.IsEffectivelyEnabledProperty)
+                UpdatePlatformVisualStates();
+        };
         NativeControl.PointerEntered += (_, _) =>
         {
             _isPointerOver = true;
@@ -151,7 +156,7 @@ internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeCon
 
     private void UpdatePlatformVisualStates()
     {
-        var commonState = !IsEnabled ? "Disabled"
+        var commonState = !NativeControl.IsEffectivelyEnabled ? "Disabled"
             : _isPressed ? "Pressed"
             : _isPointerOver ? "PointerOver"
             : "Normal";

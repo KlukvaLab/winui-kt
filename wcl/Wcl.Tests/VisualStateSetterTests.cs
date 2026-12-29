@@ -86,6 +86,45 @@ public sealed class VisualStateSetterTests
     }
 
     [Fact]
+    public void PublicCreateFactoryProducesAUsableSetter()
+    {
+        var control = new WclButton();
+        var part = new WclTextBlock { Name = "Label", Text = "initial" };
+        var group = new WclVisualStateGroup("CommonStates");
+        var state = new WclVisualState("Ready");
+        state.AddSetter(WclVisualStateSetter.Create<WclTextBlock, string>(
+            "Label", WclTextBlock.TextProperty, "from public factory"));
+        group.AddState(state);
+        var root = new WclStackPanel();
+        root.AddChild(part);
+        WclVisualStateManager.GetVisualStateGroups(root).Add(group);
+        control.Template = new WclControlTemplate(_ => root);
+
+        Assert.True(WclVisualStateManager.GoToState(control, "Ready"));
+        Assert.Equal("from public factory", part.Text);
+    }
+
+    [Fact]
+    public void NullableDependencyPropertyCanBeSetToNull()
+    {
+        var control = new WclButton();
+        var presenter = new WclContentPresenter { Content = "initial" };
+        var group = new WclVisualStateGroup("ContentStates");
+        var clear = new WclVisualState("Clear");
+        clear.AddSetter(WclVisualStateManager.Setter<WclContentPresenter, object?>(
+            "Presenter", WclContentPresenter.ContentProperty, null));
+        group.AddState(clear);
+        var root = new WclStackPanel();
+        presenter.Name = "Presenter";
+        root.AddChild(presenter);
+        WclVisualStateManager.GetVisualStateGroups(root).Add(group);
+        control.Template = new WclControlTemplate(_ => root);
+
+        Assert.True(WclVisualStateManager.GoToState(control, "Clear"));
+        Assert.Null(presenter.Content);
+    }
+
+    [Fact]
     public void IndependentGroupsCanSetDifferentProperties()
     {
         var control = new WclButton();

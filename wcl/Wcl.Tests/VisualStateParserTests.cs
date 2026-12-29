@@ -89,6 +89,58 @@ public sealed class VisualStateParserTests
     }
 
     [Fact]
+    public void PreservesSetterWhitespaceAndEmptyValuesAndUnescapesLiteralBraces()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="A">
+                            <VisualState x:Name="Ready">
+                                <VisualState.Setters>
+                                    <Setter Target="Label.Text" Value="  ready  " />
+                                    <Setter Target="Empty.Text" Value="" />
+                                    <Setter Target="Literal.Text" Value="{}{x}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                </Grid>
+            </Window>
+            """;
+
+        var groups = WclXamlParser.Parse(xaml).Root.Children[0].VisualStateGroups!;
+        var setters = Assert.Single(Assert.Single(groups.Groups).States).Setters;
+        Assert.Equal("  ready  ", setters[0].Value);
+        Assert.Equal("", setters[1].Value);
+        Assert.Equal("{x}", setters[2].Value);
+    }
+
+    [Fact]
+    public void RejectsDuplicateStateNamesAcrossGroupsOnOneTemplateRoot()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                        </VisualStateGroup>
+                        <VisualStateGroup x:Name="FocusStates">
+                            <VisualState x:Name="Normal" />
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                </Grid>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("duplicated in this template", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RejectsDuplicateVisualStateGroupsPropertyElements()
     {
         const string xaml = """
