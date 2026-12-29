@@ -243,6 +243,55 @@ public class DependencyObject
         return _visualStateValues.TryGetValue(property, out var sources) && sources.ContainsKey(source);
     }
 
+    /// <summary>Captures one source's exact visual-state entry for a multi-property transition.</summary>
+    internal object CaptureVisualStateValue<T>(DependencyProperty<T> property, object source)
+    {
+        ValidateTarget(property);
+        ArgumentNullException.ThrowIfNull(source);
+
+        ValueEntry? entry = null;
+        if (_visualStateValues.TryGetValue(property, out var sources))
+            sources.TryGetValue(source, out entry);
+        return new VisualStateSourceSnapshot(entry);
+    }
+
+    /// <summary>
+    /// Restores a previously captured source entry. The stored value is restored before
+    /// notifying listeners, so a throwing rollback callback cannot corrupt the value layer.
+    /// </summary>
+    internal void RestoreVisualStateValue<T>(
+        DependencyProperty<T> property,
+        object source,
+        object snapshot)
+    {
+        ValidateTarget(property);
+        ArgumentNullException.ThrowIfNull(source);
+        if (snapshot is not VisualStateSourceSnapshot typedSnapshot)
+            throw new ArgumentException("The visual-state snapshot is invalid.", nameof(snapshot));
+
+        var oldValue = GetValue(property);
+        if (typedSnapshot.Entry is null)
+        {
+            if (_visualStateValues.TryGetValue(property, out var sources))
+            {
+                sources.Remove(source);
+                if (sources.Count == 0)
+                    _visualStateValues.Remove(property);
+            }
+        }
+        else
+        {
+            if (!_visualStateValues.TryGetValue(property, out var sources))
+            {
+                sources = new Dictionary<object, ValueEntry>(ReferenceEqualityComparer.Instance);
+                _visualStateValues.Add(property, sources);
+            }
+            sources[source] = typedSnapshot.Entry;
+        }
+
+        NotifyIfEffectiveValueChanged(property, oldValue, GetValue(property));
+    }
+
     private void ValidateAndValidateValue<T>(DependencyProperty<T> property, T value)
     {
         ValidateTarget(property);
@@ -268,4 +317,5 @@ public class DependencyObject
     }
 
     private sealed record ValueEntry(object? Value, long Sequence);
+    private sealed record VisualStateSourceSnapshot(ValueEntry? Entry);
 }
