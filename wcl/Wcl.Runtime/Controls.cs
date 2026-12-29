@@ -17,6 +17,12 @@ public class WclControl : WclContentControl
     /// <summary>Finds a named element in the current template instance, or null when absent.</summary>
     public UIElement? FindTemplateName(string name) => _templateNameScope.FindName(name);
 
+    /// <summary>Gets a named child from the currently applied ControlTemplate.</summary>
+    protected UIElement? GetTemplateChild(string childName) => _templateNameScope.FindName(childName);
+
+    /// <summary>Called after a ControlTemplate has been instantiated and its namescope is ready.</summary>
+    protected virtual void OnApplyTemplate() { }
+
     protected override UIElement? CreatePresentedContent()
     {
         if (Template is null)
@@ -41,8 +47,12 @@ public class WclControl : WclContentControl
         NotifyStateChanged();
     }
 
-    private static void OnTemplateChanged(DependencyObject target, WclControlTemplate? oldValue, WclControlTemplate? newValue) =>
-        ((WclControl)target).RefreshPresentedContent();
+    private static void OnTemplateChanged(DependencyObject target, WclControlTemplate? oldValue, WclControlTemplate? newValue)
+    {
+        var control = (WclControl)target;
+        control.RefreshPresentedContent();
+        control.OnApplyTemplate();
+    }
 }
 
 /// <summary>Backend-neutral button state and routed Click event.</summary>
