@@ -348,6 +348,53 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeButtonCanPresentVisualXamlContent()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Padding="8">
+                        <TextBlock Text="Nested button content" />
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(button.PresentedContent);
+        var nativeText = Assert.IsType<TextBlock>(nativeButton.Content);
+
+        Assert.Same(button, runtimeText.Parent);
+        Assert.Equal("Nested button content", nativeText.Text);
+        runtimeText.Text = "Updated child";
+        Assert.Equal("Updated child", nativeText.Text);
+    }
+
+    [Fact]
+    public void RuntimeContentPresenterRendersDataContentAndUpdatesIt()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <ContentPresenter Content="Data item" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeContent = Assert.IsAssignableFrom<WclContentPresenter>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeHost = Assert.IsType<Border>(presenter.Children[0]);
+        Assert.Equal("Data item", Assert.IsType<TextBlock>(nativeHost.Child).Text);
+
+        runtimeContent.Content = 123;
+        Assert.Equal("123", Assert.IsType<TextBlock>(nativeHost.Child).Text);
+    }
+
+    [Fact]
     public void RuntimeBuilderUsesWclStackPanelOrientationAndSpacing()
     {
         const string xaml = """
