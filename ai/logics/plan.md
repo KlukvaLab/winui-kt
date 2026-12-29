@@ -58,7 +58,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Resolve a safe `StaticResource` subset for `Background` / `Foreground` in the Avalonia runtime builder, including local and parent scopes.
 - [x] Add `Thickness` resource materialization and resolve `Padding` / `Margin` references.
 - [x] Add finite non-negative `x:Double` resource materialization and resolve `Width`, `Height` and `Opacity` references.
-- [x] Add backend-neutral theme dictionaries (Default/Light/Dark/HighContrast), inherited RequestedTheme / ActualTheme, visual-scope theme-aware lookup, and disposable typed DynamicResource expressions that refresh on dictionary, theme, and reparenting changes; XAML DynamicResource materialization remains deferred.
+- [x] Add backend-neutral theme dictionaries (Default/Light/Dark/HighContrast), inherited RequestedTheme / ActualTheme, visual-scope theme-aware lookup, and disposable typed DynamicResource expressions that refresh on dictionary, theme, and reparenting changes.
+- [x] Parse typed XAML DynamicResource references and materialize the supported property subset as live Avalonia runtime bindings.
+- [x] Inject application resources as the lowest-precedence scope and allow BuildRuntimeWindow to select the initial application theme for the runtime tree; changing the root RequestedTheme refreshes live theme resources.
 - [ ] Add styles/setters and explicit target-type validation.
 - [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
 - [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
@@ -118,9 +120,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Complete resource support with application-level theme selection (typed XAML DynamicResource parsing/materialization and application resource injection/lookup precedence are implemented).
-2. Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
-3. Expand Binding targets and semantics: modes, fallback/null values, validation, and broader target-property materialization.
+1. Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
+2. Expand Binding targets and semantics: modes, fallback/null values, validation, and broader target-property materialization.
+3. Expand the control set with CheckBox and ScrollViewer, keeping behavior in WCL Runtime.
 
 ## Verification commands
 
