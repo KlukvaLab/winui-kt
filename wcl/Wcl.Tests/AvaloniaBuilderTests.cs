@@ -464,7 +464,7 @@ public sealed class AvaloniaBuilderTests
 
         button.Content = "Updated";
         var updatedBorder = Assert.IsType<Border>(nativeButton.Content);
-        Assert.NotSame(firstBorder, updatedBorder);
+        Assert.Same(firstBorder, updatedBorder);
         var updatedContentHost = Assert.IsType<Border>(updatedBorder.Child);
         Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
 

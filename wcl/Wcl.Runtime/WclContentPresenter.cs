@@ -80,7 +80,9 @@ public class WclContentPresenter : FrameworkElement
     }
 
     private static void OnContentChanged(DependencyObject target, object? oldValue, object? newValue) =>
-        ((WclContentPresenter)target).UpdatePresentedContent();
+        ((WclContentPresenter)target).OnContentChanged();
+
+    protected virtual void OnContentChanged() => UpdatePresentedContent();
 
     private static void OnContentTemplateChanged(
         DependencyObject target, WclDataTemplate? oldValue, WclDataTemplate? newValue) =>

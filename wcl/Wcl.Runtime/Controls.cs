@@ -12,6 +12,17 @@ public class WclControl : WclContentControl
     protected override UIElement? CreatePresentedContent() =>
         Template is null ? base.CreatePresentedContent() : Template.Build(this);
 
+    protected override void OnContentChanged()
+    {
+        if (Template is null)
+        {
+            base.OnContentChanged();
+            return;
+        }
+        InvalidateMeasure();
+        NotifyStateChanged();
+    }
+
     private static void OnTemplateChanged(DependencyObject target, WclControlTemplate? oldValue, WclControlTemplate? newValue) =>
         ((WclControl)target).RefreshPresentedContent();
 }
