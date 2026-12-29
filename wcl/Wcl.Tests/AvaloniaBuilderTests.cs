@@ -530,7 +530,7 @@ public sealed class AvaloniaBuilderTests
     public void ControlTemplateCreatesAnIsolatedNamescopePerInstance()
     {
         const string xaml = """
-            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
                 <Grid>
                     <TextBlock x:Name="Outside" Text="Outside" />
                     <Button x:Name="FirstButton" Content="First">
@@ -589,7 +589,7 @@ public sealed class AvaloniaBuilderTests
     public void ControlTemplateRejectsDuplicateNamesWithinOneTemplateScope()
     {
         const string xaml = """
-            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
                 <Button>
                     <Button.Template>
                         <ControlTemplate>
