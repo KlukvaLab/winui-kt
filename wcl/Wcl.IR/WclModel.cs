@@ -16,7 +16,14 @@ public sealed record WclProperty(
     string Name,
     string NamespaceUri,
     string Value,
-    WclSourceLocation Source);
+    WclSourceLocation Source)
+{
+    /// <summary>Gets a parsed StaticResource reference, without resolving or activating it.</summary>
+    public WclStaticResourceReference? StaticResourceReference { get; init; }
+}
+
+/// <summary>A data-only reference to a resource key in the current XAML scope.</summary>
+public sealed record WclStaticResourceReference(string Key);
 
 /// <summary>A XAML event attribute (for example Click="OnClick").</summary>
 public sealed record WclEvent(
