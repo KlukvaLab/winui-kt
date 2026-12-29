@@ -518,36 +518,50 @@ public sealed class WclAvaloniaBuilder
             groups.Add(group);
             if (group.GeneratedDuration is { } duration)
             {
-                var opacityTargets = groupDefinition.States
+                var transitionTargets = groupDefinition.States
                     .SelectMany(state => state.Setters)
-                    .Where(setter => setter.Target.EndsWith(".Opacity", StringComparison.Ordinal))
-                    .Select(setter => setter.Target[..setter.Target.LastIndexOf('.')])
-                    .Distinct(StringComparer.Ordinal);
-                foreach (var targetName in opacityTargets)
+                    .Select(setter => (setter.Target[..setter.Target.LastIndexOf('.')], setter.Target[(setter.Target.LastIndexOf('.') + 1)..]))
+                    .Where(item => item.Item2 is "Opacity" or "Width" or "Height" or "Margin" or "Padding")
+                    .Distinct();
+                foreach (var (targetName, propertyName) in transitionTargets)
                 {
                     var target = FindRuntimeNamedElement(root, targetName);
                     if (target is null || WclAvaloniaControlSync.GetNativeContent(target) is not Control nativeTarget)
                         throw new WclException($"Visual-transition target '{targetName}' was not found or has no Avalonia control.", groupDefinition.Source);
-                    var key = (nativeTarget, global::Avalonia.Visual.OpacityProperty);
-                    if (!transitionsByTarget.TryGetValue(key, out var transition))
+                    var transition = CreateAvaloniaTransition(nativeTarget, propertyName, duration);
+                    if (transition is null)
+                        continue;
+                    var key = (nativeTarget, transition.Property);
+                    if (!transitionsByTarget.TryGetValue(key, out var sharedTransition))
                     {
-                        transition = new DoubleTransition
-                        {
-                            Property = global::Avalonia.Visual.OpacityProperty,
-                            Duration = duration
-                        };
-                        transitionsByTarget.Add(key, transition);
+                        sharedTransition = transition;
+                        transitionsByTarget.Add(key, sharedTransition);
                         nativeTarget.Transitions ??= new Transitions();
-                        nativeTarget.Transitions.Add(transition);
+                        nativeTarget.Transitions.Add(sharedTransition);
                     }
 
-                    // Avalonia has one transition per property. Select this group's
-                    // duration immediately before its WCL setters change the value.
-                    var groupTransition = transition;
+                    // Avalonia permits one transition per property. Each WCL group
+                    // selects its own duration immediately before applying its setters.
+                    var groupTransition = sharedTransition;
                     group.CurrentStateChanging += (_, _) => groupTransition.Duration = duration;
                 }
             }
         }
+    }
+
+    private static TransitionBase? CreateAvaloniaTransition(Control target, string propertyName, TimeSpan duration)
+    {
+        return propertyName switch
+        {
+            "Opacity" => new DoubleTransition { Property = global::Avalonia.Visual.OpacityProperty, Duration = duration },
+            "Width" => new DoubleTransition { Property = Layoutable.WidthProperty, Duration = duration },
+            "Height" => new DoubleTransition { Property = Layoutable.HeightProperty, Duration = duration },
+            "Margin" => new ThicknessTransition { Property = Layoutable.MarginProperty, Duration = duration },
+            "Padding" when target is Decorator => new ThicknessTransition { Property = Decorator.PaddingProperty, Duration = duration },
+            "Padding" when target is TemplatedControl => new ThicknessTransition { Property = TemplatedControl.PaddingProperty, Duration = duration },
+            "Padding" => null,
+            _ => null
+        };
     }
 
     private static UIElement? FindRuntimeNamedElement(UIElement root, string name)
