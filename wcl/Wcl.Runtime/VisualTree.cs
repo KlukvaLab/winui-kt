@@ -245,7 +245,7 @@ public partial class FrameworkElement : UIElement
         for (UIElement? current = this; current is not null; current = current.Parent)
         {
             if (current is FrameworkElement frameworkElement &&
-                frameworkElement.Resources.TryGetValue(key, out value))
+                frameworkElement.Resources.TryGetValue(key, ActualTheme, out value))
                 return true;
         }
 
@@ -267,6 +267,7 @@ public partial class FrameworkElement : UIElement
         _dataContextParent = Parent as FrameworkElement;
         if (_dataContextParent is not null) _dataContextParent.DataContextChanged += OnDataContextParentChanged;
         RaiseDataContextChanged(DataContext);
+        OnThemeVisualParentChanged();
     }
     private void OnDataContextParentChanged(object? sender, WclDataContextChangedEventArgs args) => RaiseDataContextChanged(DataContext);
     private void RaiseDataContextChanged(object? value)
