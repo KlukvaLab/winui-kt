@@ -99,7 +99,10 @@ public static class WclCompatibilityRegistry
                 propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "Template" &&
                 propertyElement.ControlTemplate is not null;
-            if (!isGridDefinitions && !isResources && !isContentTemplate && !isControlTemplate)
+            var isVisualStateGroups = propertyElement.OwnerType == "VisualStateManager" &&
+                propertyElement.Name == "VisualStateGroups" &&
+                propertyElement.VisualStateGroups is not null;
+            if (!isGridDefinitions && !isResources && !isContentTemplate && !isControlTemplate && !isVisualStateGroups)
             {
                 throw new WclException(
                     $"Property element '{propertyElement.OwnerType}.{propertyElement.Name}' is not supported on '{element.TypeName}'.",
