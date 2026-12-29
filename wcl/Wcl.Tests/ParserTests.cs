@@ -375,6 +375,28 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesExplicitNullBindingFallbackValues()
+    {
+        const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"{Binding Title, FallbackValue={x:Null}, TargetNullValue={x:Null}}\" /></Window>";
+        var binding = WclXamlParser.Parse(xaml).Root.Children[0].FindProperty("Text")!.BindingReference!;
+        Assert.True(binding.HasFallbackValue);
+        Assert.Null(binding.FallbackValue);
+        Assert.True(binding.HasTargetNullValue);
+        Assert.Null(binding.TargetNullValue);
+    }
+
+    [Fact]
+    public void ParsesBindingFallbackAndTargetNullValues()
+    {
+        const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"{Binding Title, FallbackValue=Loading, TargetNullValue=Empty}\" /></Window>";
+        var binding = WclXamlParser.Parse(xaml).Root.Children[0].FindProperty("Text")!.BindingReference!;
+        Assert.True(binding.HasFallbackValue);
+        Assert.Equal("Loading", binding.FallbackValue);
+        Assert.True(binding.HasTargetNullValue);
+        Assert.Equal("Empty", binding.TargetNullValue);
+    }
+
+    [Fact]
     public void ParsesExplicitOneWayBindingMode()
     {
         const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"{Binding Title, Mode=OneWay}\" /></Window>";

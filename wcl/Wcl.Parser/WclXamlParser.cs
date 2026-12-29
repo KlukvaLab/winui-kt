@@ -565,6 +565,10 @@ public static class WclXamlParser
         string? ancestorType = null;
         var mode = WclBindingMode.OneWay;
         var modeSpecified = false;
+        string? fallbackValue = null;
+        var hasFallbackValue = false;
+        string? targetNullValue = null;
+        var hasTargetNullValue = false;
         var ancestorLevel = 1;
         foreach (var part in parts.Skip(1))
         {
@@ -576,6 +580,16 @@ public static class WclXamlParser
             {
                 mode = WclBindingMode.OneWay;
                 modeSpecified = true;
+            }
+            else if (key == "FallbackValue" && !hasFallbackValue && IsBindingScalar(option))
+            {
+                fallbackValue = option == "{x:Null}" ? null : option;
+                hasFallbackValue = true;
+            }
+            else if (key == "TargetNullValue" && !hasTargetNullValue && IsBindingScalar(option))
+            {
+                targetNullValue = option == "{x:Null}" ? null : option;
+                hasTargetNullValue = true;
             }
             else if (key == "ElementName" && elementName is null && IsSimpleIdentifier(option))
                 elementName = option;
@@ -604,8 +618,12 @@ public static class WclXamlParser
         }
         if (elementName is not null && ancestorType is not null)
             throw new WclException("Binding cannot combine ElementName and RelativeSource.", source);
-        return new WclBindingReference(path) { Mode = mode, ElementName = elementName, AncestorType = ancestorType, AncestorLevel = ancestorLevel };
+        return new WclBindingReference(path) { Mode = mode, ElementName = elementName, AncestorType = ancestorType, AncestorLevel = ancestorLevel, FallbackValue = fallbackValue, HasFallbackValue = hasFallbackValue, TargetNullValue = targetNullValue, HasTargetNullValue = hasTargetNullValue };
     }
+
+    private static bool IsBindingScalar(string value) =>
+        value == "{x:Null}" || (value.Length > 0 && !value.Contains('{') && !value.Contains('}') &&
+        !value.StartsWith('=') && !value.EndsWith('='));
 
     private static List<string> SplitBindingArguments(string value)
     {

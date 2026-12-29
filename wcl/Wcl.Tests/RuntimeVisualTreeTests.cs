@@ -186,6 +186,24 @@ public sealed class RuntimeVisualTreeTests
     }
 
     [Fact]
+    public void BindingUsesFallbackForUnavailablePathAndTargetNullForResolvedNull()
+    {
+        var target = new WclTextBlock { DataContext = new NullableBindingData(null) };
+        using var binding = WclBindingExpression.Bind(target, "Title",
+            value => target.Text = value?.ToString() ?? "<null>",
+            fallbackValue: "Fallback", hasFallbackValue: true,
+            targetNullValue: "No title", hasTargetNullValue: true);
+
+        Assert.Equal("No title", target.Text);
+        target.DataContext = new object();
+        Assert.Equal("Fallback", target.Text);
+        target.DataContext = new NullableBindingData("Ready");
+        Assert.Equal("Ready", target.Text);
+        target.DataContext = null;
+        Assert.Equal("Fallback", target.Text);
+    }
+
+    [Fact]
     public void RelativeSourceBindingReResolvesWhenTargetSubtreeIsReparented()
     {
         var firstGrid = new WclGrid { Opacity = 0.2 };
@@ -342,6 +360,7 @@ public sealed class RuntimeVisualTreeTests
     }
 
     private sealed record BindingData(string Title);
+    private sealed record NullableBindingData(string? Title);
 
     private sealed class FixedElement(double width, double height) : FrameworkElement
     {
