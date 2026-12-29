@@ -21,10 +21,14 @@ public sealed record WclProperty(
     /// <summary>Gets a parsed StaticResource reference, without resolving or activating it.</summary>
     public WclStaticResourceReference? StaticResourceReference { get; init; }
     public WclBindingReference? BindingReference { get; init; }
+    public WclTemplateBindingReference? TemplateBindingReference { get; init; }
 }
 
 /// <summary>A restricted data-only Binding path.</summary>
 public sealed record WclBindingReference(string Path);
+
+/// <summary>A restricted TemplateBinding reference to a templated control property.</summary>
+public sealed record WclTemplateBindingReference(string Path);
 
 /// <summary>A data-only reference to a resource key in the current XAML scope.</summary>
 public sealed record WclStaticResourceReference(string Key);
@@ -38,6 +42,9 @@ public sealed record WclEvent(
 /// <summary>Property-element syntax and its contained collection items.</summary>
 public sealed record WclDataTemplateDefinition(WclElement VisualRoot, WclSourceLocation Source);
 
+/// <summary>A restricted ControlTemplate definition with one visual root.</summary>
+public sealed record WclControlTemplateDefinition(WclElement VisualRoot, WclSourceLocation Source);
+
 public sealed record WclPropertyElement(
     string OwnerType,
     string Name,
@@ -45,6 +52,7 @@ public sealed record WclPropertyElement(
     WclSourceLocation Source)
 {
     public WclDataTemplateDefinition? DataTemplate { get; init; }
+    public WclControlTemplateDefinition? ControlTemplate { get; init; }
 }
 
 /// <summary>

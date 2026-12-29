@@ -440,6 +440,57 @@ public sealed class AvaloniaBuilderTests
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
     [Fact]
+    public void RuntimeButtonAppliesControlTemplateAndTemplateBinding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Original">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border Padding="2" Background="#FF336699">
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var firstBorder = Assert.IsType<Border>(nativeButton.Content);
+        var firstContentHost = Assert.IsType<Border>(firstBorder.Child);
+        Assert.Equal("Original", Assert.IsType<TextBlock>(firstContentHost.Child).Text);
+
+        button.Content = "Updated";
+        var updatedBorder = Assert.IsType<Border>(nativeButton.Content);
+        Assert.Same(firstBorder, updatedBorder);
+        var updatedContentHost = Assert.IsType<Border>(updatedBorder.Child);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
+
+        button.Template = new WclControlTemplate(parent => new WclTextBlock { Text = $"Replacement: {parent.Content}" });
+        Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+        button.Content = "After replacement";
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
+        Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
+    public void DirectBuilderRejectsTemplateBindingWithoutRuntimeTemplateContext()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ContentPresenter Content="{TemplateBinding Content}" />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("TemplateBinding is available only", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RuntimeButtonMaterializesContentTemplateAndBindsItsContent()
     {
         const string xaml = """
