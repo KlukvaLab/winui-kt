@@ -1482,6 +1482,42 @@ public sealed class AvaloniaBuilderTests
     }
 
 
+
+    [Fact]
+    public void RuntimeBuilderUsesApplicationThemeAndRefreshesDynamicResourcesWhenThemeChanges()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <TextBlock Foreground="{DynamicResource Accent}" />
+                </Grid>
+            </Window>
+            """;
+        var light = new WclResourceDictionary();
+        light.Add("Accent", new WclSolidColorBrush("#EEEEEE"));
+        var dark = new WclResourceDictionary();
+        dark.Add("Accent", new WclSolidColorBrush("#222222"));
+        var applicationResources = new WclResourceDictionary();
+        applicationResources.SetThemeDictionary(WclTheme.Light, light);
+        applicationResources.SetThemeDictionary(WclTheme.Dark, dark);
+
+        var window = new WclAvaloniaBuilder(applicationResources: applicationResources)
+            .BuildRuntimeWindow(WclXamlParser.Parse(xaml), applicationTheme: WclTheme.Dark);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var textBlock = Assert.IsType<TextBlock>(presenter.Children[0]);
+        var runtimeRoot = presenter.RuntimeRoot;
+
+        Assert.Equal(WclTheme.Dark, runtimeRoot.ActualTheme);
+        Assert.Equal(Brush.Parse("#222222"), textBlock.Foreground);
+
+        runtimeRoot.RequestedTheme = WclTheme.Light;
+        Assert.Equal(WclTheme.Light, runtimeRoot.ActualTheme);
+        Assert.Equal(Brush.Parse("#EEEEEE"), textBlock.Foreground);
+
+        runtimeRoot.RequestedTheme = WclTheme.Dark;
+        Assert.Equal(Brush.Parse("#222222"), textBlock.Foreground);
+    }
+
     [Fact]
     public void RuntimeBuilderAppliesDynamicBackgroundToRuntimePanels()
     {

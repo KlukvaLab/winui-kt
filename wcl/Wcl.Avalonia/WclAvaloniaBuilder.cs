@@ -80,9 +80,18 @@ public sealed class WclAvaloniaBuilder
     }
 
     /// <summary>Builds a Window whose Grid and StackPanel layout is calculated by WCL Runtime.</summary>
-    public Window BuildRuntimeWindow(WclDocument document, object? dataContext = null)
+    /// <summary>Builds a runtime Window using the requested application theme for its root visual tree.</summary>
+    /// <param name="document">Parsed WCL document.</param>
+    /// <param name="dataContext">Optional initial data context for the root visual element.</param>
+    /// <param name="applicationTheme">Initial effective theme inherited by elements that do not override it.</param>
+    public Window BuildRuntimeWindow(
+        WclDocument document,
+        object? dataContext = null,
+        WclTheme applicationTheme = WclTheme.Light)
     {
         ArgumentNullException.ThrowIfNull(document);
+        if (!Enum.IsDefined(applicationTheme))
+            throw new ArgumentOutOfRangeException(nameof(applicationTheme));
         var root = document.Root;
         var descriptor = WclCompatibilityRegistry.Resolve(root);
         if (descriptor.Kind != WclControlKind.Window)
@@ -123,6 +132,7 @@ public sealed class WclAvaloniaBuilder
                 if (GetRuntimeElement(builtRoot) is { } runtimeRoot)
                 {
                     runtimeRootForCleanup = runtimeRoot;
+                    runtimeRoot.RequestedTheme = applicationTheme;
                     // Merged dictionaries are searched from last to first: window resources
                     // override application resources while application resources remain fallback.
                     if (applicationResources is not null)
