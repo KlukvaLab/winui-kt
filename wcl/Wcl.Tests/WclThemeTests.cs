@@ -74,6 +74,7 @@ public sealed class WclThemeTests
         var textBox = new WclTextBox
         {
             Text = "Editable text",
+            TextWrapping = global::Avalonia.Media.TextWrapping.Wrap,
             SelectionStart = 0,
             SelectionEnd = 8
         };
@@ -82,6 +83,7 @@ public sealed class WclThemeTests
         textBox.ApplyTemplate();
 
         Assert.Equal("Editable text", textBox.Text);
+        Assert.Equal(global::Avalonia.Media.TextWrapping.Wrap, textBox.TextWrapping);
         Assert.Equal(0, textBox.SelectionStart);
         Assert.Equal(8, textBox.SelectionEnd);
         Assert.Equal(new Thickness(10, 6), textBox.Padding);

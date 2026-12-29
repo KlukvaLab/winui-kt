@@ -83,7 +83,7 @@ public static class WclCompatibilityRegistry
                     "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "HorizontalAlignment",
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
-                new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text",
+                new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text", "TextWrapping",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" })
         };
 

@@ -439,10 +439,18 @@ public class WclTextBox : FrameworkElement
         DependencyProperty<WclThickness>.Register<WclTextBox>(
             nameof(Padding), new PropertyMetadata<WclThickness>(default, value => value.IsValid, OnPaddingChanged));
 
+    /// <summary>Dependency property backing <see cref="TextWrapping"/>.</summary>
+    public static readonly DependencyProperty<WclTextWrapping> TextWrappingProperty =
+        DependencyProperty<WclTextWrapping>.Register<WclTextBox>(
+            nameof(TextWrapping), new PropertyMetadata<WclTextWrapping>(WclTextWrapping.NoWrap,
+                value => Enum.IsDefined(value), OnTextWrappingChanged));
+
     /// <summary>Gets or sets the editable text.</summary>
     public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value ?? string.Empty); }
     /// <summary>Gets or sets inner padding.</summary>
     public WclThickness Padding { get => GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
+    /// <summary>Gets or sets whether text wraps at the available line width.</summary>
+    public WclTextWrapping TextWrapping { get => GetValue(TextWrappingProperty); set => SetValue(TextWrappingProperty, value); }
 
     /// <summary>Updates text from a platform editing event without requiring backend-specific state.</summary>
     public event EventHandler? TextEdited;
@@ -464,6 +472,13 @@ public class WclTextBox : FrameworkElement
     }
 
     private static void OnPaddingChanged(DependencyObject target, WclThickness oldValue, WclThickness newValue)
+    {
+        var textBox = (WclTextBox)target;
+        textBox.InvalidateMeasure();
+        textBox.NotifyStateChanged();
+    }
+
+    private static void OnTextWrappingChanged(DependencyObject target, WclTextWrapping oldValue, WclTextWrapping newValue)
     {
         var textBox = (WclTextBox)target;
         textBox.InvalidateMeasure();
