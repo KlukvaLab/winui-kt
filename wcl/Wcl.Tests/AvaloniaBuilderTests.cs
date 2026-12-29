@@ -163,7 +163,7 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(new WclThickness(1, 2, 3, 4), runtimeText.Margin);
         Assert.Equal(new Thickness(1, 2, 3, 4), nativeText.Margin);
         Assert.True(runtimeGrid.Resources.TryGetValue("ButtonPadding", out var resource));
-        Assert.Equal(new WclThickness(8, 4), resource);
+        Assert.Equal(new WclThickness(8, 4), Assert.IsType<WclThickness>(resource));
     }
 
     [Fact]

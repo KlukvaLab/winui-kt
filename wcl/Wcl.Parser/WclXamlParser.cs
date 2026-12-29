@@ -217,7 +217,6 @@ public static class WclXamlParser
             {
                 "TextBlock" => "Text",
                 "Button" => "Content",
-                "Thickness" when isResource => "Value",
                 _ => null
             };
 

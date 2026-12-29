@@ -176,6 +176,7 @@ public sealed class WclAvaloniaBuilder
             foreach (var property in element.Properties)
             {
                 var value = property.Value.Trim();
+                EnsureStaticResourcePropertySupported(property);
                 try
                 {
                     switch (property.Name)
@@ -949,7 +950,20 @@ public sealed class WclAvaloniaBuilder
                     if (thickness.StaticResourceReference is not null)
                         throw new WclException("A Thickness value cannot itself use StaticResource in this subset.", thickness.Source);
 
-                    value = ParseRuntimeThickness(thickness.Value.Trim(), thickness.Source);
+                    try
+                    {
+                        value = ParseRuntimeThickness(thickness.Value.Trim(), thickness.Source);
+                    }
+                    catch (WclException) { throw; }
+                    catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+                    {
+                        throw new WclException(
+                            $"Invalid Thickness resource value '{thickness.Value}'.",
+                            thickness.Source,
+                            exception);
+                    }
+                    if (value is WclThickness parsedThickness && !parsedThickness.IsValid)
+                        throw new WclException("Thickness resource values must be valid and non-negative.", thickness.Source);
                     break;
                 }
                 default:
@@ -995,9 +1009,10 @@ public sealed class WclAvaloniaBuilder
         if (property.StaticResourceReference is null)
             return ParseBrush(property.Value.Trim(), property.Source);
 
-        if (ResolveResourceValue(property) is not WclSolidColorBrush solidColorBrush)
+        var resource = ResolveResourceValue(property);
+        if (resource is not WclSolidColorBrush solidColorBrush)
         {
-            var actualType = ResolveResourceValue(property).GetType().Name;
+            var actualType = resource.GetType().Name;
             throw new WclException(
                 $"StaticResource '{property.StaticResourceReference.Key}' has type '{actualType}', but property '{property.Name}' requires a brush.",
                 property.Source);

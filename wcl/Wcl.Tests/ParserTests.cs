@@ -121,26 +121,6 @@ public sealed class ParserTests
     }
 
     [Fact]
-    public void PreservesThicknessResourceTextAsValueProperty()
-    {
-        const string xaml = """
-            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-                <Window.Resources>
-                    <Thickness x:Key="ControlPadding">8,4</Thickness>
-                </Window.Resources>
-                <Button Content="Run" />
-            </Window>
-            """;
-
-        var resource = Assert.Single(WclXamlParser.Parse(xaml).Root.PropertyElements).Items[0];
-
-        Assert.Equal("Thickness", resource.TypeName);
-        Assert.Equal("ControlPadding", resource.ResourceKey);
-        Assert.Equal("8,4", resource.FindProperty("Value")?.Value);
-    }
-
-    [Fact]
     public void ParsesStaticResourceAsTypedDataOnlyReference()
     {
         const string xaml = """
