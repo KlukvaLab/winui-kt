@@ -25,6 +25,7 @@ public interface IWclEventHandlerResolver
 public sealed class WclAvaloniaBuilder
 {
     private readonly IWclEventHandlerResolver? eventHandlerResolver;
+    private readonly Stack<WclResourceDictionary> resourceScopes = new();
 
     public WclAvaloniaBuilder(IWclEventHandlerResolver? eventHandlerResolver = null)
     {
@@ -83,17 +84,52 @@ public sealed class WclAvaloniaBuilder
         RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
         var window = new Window();
         if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
-        ApplyProperties(window, root);
-        if (root.Children.Count > 1)
-            throw new WclException("Window can contain only one root visual element.", root.Source);
-        if (root.Children.Count == 1 && root.FindProperty("Content") is not null)
-            throw new WclException("Window Content cannot be set both as an attribute and as a child element.", root.FindProperty("Content")!.Source);
-        if (root.Children.Count == 1)
-            window.Content = GetNativeControl(BuildRuntimeControl(root.Children[0]));
-        return window;
+
+        var rootResources = CreateResourceScope(root);
+        resourceScopes.Push(rootResources.Dictionary);
+        try
+        {
+            ApplyProperties(window, root);
+            if (root.Children.Count > 1)
+                throw new WclException("Window can contain only one root visual element.", root.Source);
+            if (root.Children.Count == 1 && root.FindProperty("Content") is not null)
+                throw new WclException("Window Content cannot be set both as an attribute and as a child element.", root.FindProperty("Content")!.Source);
+            if (root.Children.Count == 1)
+            {
+                var builtRoot = BuildRuntimeControl(root.Children[0]);
+                window.Content = GetNativeControl(builtRoot);
+                if (rootResources.Dictionary.Count > 0 && GetRuntimeElement(builtRoot) is { } runtimeRoot)
+                    runtimeRoot.Resources.AddMergedDictionary(rootResources.Dictionary);
+            }
+            return window;
+        }
+        finally
+        {
+            resourceScopes.Pop();
+        }
     }
 
     private object BuildRuntimeControl(WclElement element)
+    {
+        var localResources = CreateResourceScope(element);
+        resourceScopes.Push(localResources.Dictionary);
+        try
+        {
+            var built = BuildRuntimeControlCore(element);
+            if (GetRuntimeElement(built) is { } runtimeElement)
+            {
+                foreach (var entry in localResources.Entries)
+                    runtimeElement.Resources.Add(entry.Key, entry.Value);
+            }
+            return built;
+        }
+        finally
+        {
+            resourceScopes.Pop();
+        }
+    }
+
+    private object BuildRuntimeControlCore(WclElement element)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
         if (descriptor.Kind == WclControlKind.Button)
@@ -148,7 +184,7 @@ public sealed class WclAvaloniaBuilder
                             runtimeBorder.Padding = ParseRuntimeThickness(value, property.Source);
                             break;
                         case "Background":
-                            nativeBorder.Background = ParseBrush(value, property.Source);
+                            nativeBorder.Background = ParseBrushProperty(property);
                             break;
                         case "Width": runtimeBorder.Width = ParseSize(value); break;
                         case "Height": runtimeBorder.Height = ParseSize(value); break;
@@ -246,6 +282,13 @@ public sealed class WclAvaloniaBuilder
         return new WclAvaloniaPresenter(runtimeRoot, nativeControls);
     }
 
+    private static FrameworkElement? GetRuntimeElement(object builtControl) => builtControl switch
+    {
+        WclAvaloniaPresenter presenter => presenter.RuntimeRoot,
+        FrameworkElement frameworkElement => frameworkElement,
+        _ => null
+    };
+
     private FrameworkElement BuildRuntimeChild(WclElement element, out Control nativeControl)
     {
         var builtChild = BuildRuntimeControl(element);
@@ -270,6 +313,7 @@ public sealed class WclAvaloniaBuilder
         foreach (var property in element.Properties)
         {
             var value = property.Value.Trim();
+            EnsureStaticResourcePropertySupported(property);
             try
             {
                 switch (property.Name)
@@ -297,6 +341,7 @@ public sealed class WclAvaloniaBuilder
         foreach (var property in element.Properties)
         {
             var value = property.Value.Trim();
+            EnsureStaticResourcePropertySupported(property);
             try
             {
                 switch (property.Name)
@@ -314,10 +359,10 @@ public sealed class WclAvaloniaBuilder
                         textBlock.Text = property.Value;
                         break;
                     case "Background":
-                        SetBackground(GetNativeControl(runtimeElement), ParseBrush(value, property.Source), property.Source);
+                        SetBackground(GetNativeControl(runtimeElement), ParseBrushProperty(property), property.Source);
                         break;
                     case "Foreground":
-                        SetForeground(GetNativeControl(runtimeElement), ParseBrush(value, property.Source), property.Source);
+                        SetForeground(GetNativeControl(runtimeElement), ParseBrushProperty(property), property.Source);
                         break;
                     case "Padding" when runtimeElement is Wcl.Runtime.WclButton button:
                         button.Padding = ParseRuntimeThickness(value, property.Source);
@@ -544,6 +589,7 @@ public sealed class WclAvaloniaBuilder
         foreach (var property in element.Properties)
         {
             var value = property.Value.Trim();
+            EnsureStaticResourcePropertySupported(property);
 
             try
             {
@@ -580,10 +626,10 @@ public sealed class WclAvaloniaBuilder
                         SetPadding(control, ParseThickness(value, property.Source), property.Source);
                         break;
                     case "Background":
-                        SetBackground(control, ParseBrush(value, property.Source), property.Source);
+                        SetBackground(control, ParseBrushProperty(property), property.Source);
                         break;
                     case "Foreground":
-                        SetForeground(control, ParseBrush(value, property.Source), property.Source);
+                        SetForeground(control, ParseBrushProperty(property), property.Source);
                         break;
                     case "HorizontalAlignment":
                         control.HorizontalAlignment =
@@ -840,6 +886,96 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException(
                     $"Padding is not implemented for '{control.GetType().Name}'.",
                     source);
+        }
+    }
+
+    private sealed record ResourceScope(
+        WclResourceDictionary Dictionary,
+        IReadOnlyList<KeyValuePair<string, object>> Entries);
+
+    private ResourceScope CreateResourceScope(WclElement element)
+    {
+        var resourceElements = element.PropertyElements
+            .Where(property => property.Name == "Resources")
+            .ToArray();
+        if (resourceElements.Length > 1)
+            throw new WclException("An element can declare Resources only once in this WCL subset.", element.Source);
+
+        var dictionary = new WclResourceDictionary();
+        var entries = new List<KeyValuePair<string, object>>();
+        if (resourceElements.Length == 0)
+            return new ResourceScope(dictionary, entries);
+
+        foreach (var resource in resourceElements[0].Items)
+        {
+            if (resource.TypeName != "SolidColorBrush")
+                throw new WclException(
+                    $"Resource type '{resource.TypeName}' is not supported. The current allow-list contains only SolidColorBrush.",
+                    resource.Source);
+            if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
+                throw new WclException("SolidColorBrush resources cannot contain child or property elements.", resource.Source);
+
+            var unsupported = resource.Properties.FirstOrDefault(property => property.Name != "Color");
+            if (unsupported is not null)
+                throw new WclException(
+                    $"Property '{unsupported.Name}' is not supported on SolidColorBrush resources.",
+                    unsupported.Source);
+
+            var color = resource.FindProperty("Color");
+            if (color is null || string.IsNullOrWhiteSpace(color.Value))
+                throw new WclException("SolidColorBrush resources require a non-empty Color property.", resource.Source);
+            if (color.StaticResourceReference is not null)
+                throw new WclException("A SolidColorBrush Color cannot itself use StaticResource in this subset.", color.Source);
+
+            _ = ParseBrush(color.Value.Trim(), color.Source);
+            var value = new WclSolidColorBrush(color.Value.Trim());
+            try
+            {
+                dictionary.Add(resource.ResourceKey!, value);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new WclException(
+                    $"Resource key '{resource.ResourceKey}' is declared more than once in this dictionary.",
+                    resource.Source,
+                    exception);
+            }
+            entries.Add(new KeyValuePair<string, object>(resource.ResourceKey!, value));
+        }
+
+        return new ResourceScope(dictionary, entries);
+    }
+
+    private IBrush ParseBrushProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseBrush(property.Value.Trim(), property.Source);
+
+        var key = property.StaticResourceReference.Key;
+        foreach (var scope in resourceScopes)
+        {
+            if (!scope.TryGetValue(key, out var value))
+                continue;
+            if (value is not WclSolidColorBrush solidColorBrush)
+                throw new WclException(
+                    $"StaticResource '{key}' has type '{value!.GetType().Name}', but property '{property.Name}' requires a brush.",
+                    property.Source);
+            return ParseBrush(solidColorBrush.Color, property.Source);
+        }
+
+        throw new WclException(
+            $"StaticResource '{key}' was not found in the current element or any parent resource scope.",
+            property.Source);
+    }
+
+    private static void EnsureStaticResourcePropertySupported(WclProperty property)
+    {
+        if (property.StaticResourceReference is not null &&
+            property.Name is not ("Background" or "Foreground"))
+        {
+            throw new WclException(
+                $"StaticResource is currently supported only for Background and Foreground, not '{property.Name}'.",
+                property.Source);
         }
     }
 

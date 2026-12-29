@@ -32,6 +32,108 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderResolvesWindowSolidColorBrushResources()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <SolidColorBrush x:Key="AccentBrush" Color="#336699" />
+                </Window.Resources>
+                <TextBlock Text="Ready" Foreground="{StaticResource AccentBrush}" />
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var text = Assert.IsType<TextBlock>(window.Content);
+        var brush = Assert.IsType<SolidColorBrush>(text.Foreground);
+        Assert.Equal(Color.Parse("#336699"), brush.Color);
+    }
+
+    [Fact]
+    public void RuntimeBuilderResolvesNearestNestedResourceScope()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <SolidColorBrush x:Key="AccentBrush" Color="#112233" />
+                </Window.Resources>
+                <Grid>
+                    <Grid.Resources>
+                        <SolidColorBrush x:Key="AccentBrush" Color="#AABBCC" />
+                    </Grid.Resources>
+                    <TextBlock Text="Nested" Foreground="{StaticResource AccentBrush}" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(Assert.Single(runtimeGrid.VisualChildren));
+        var nativeText = Assert.IsType<TextBlock>(Assert.Single(presenter.Children));
+        var brush = Assert.IsType<SolidColorBrush>(nativeText.Foreground);
+
+        Assert.Equal(Color.Parse("#AABBCC"), brush.Color);
+        Assert.True(runtimeGrid.Resources.TryGetValue("AccentBrush", out var resource));
+        Assert.IsType<WclSolidColorBrush>(resource);
+        Assert.True(runtimeText.TryFindResource("AccentBrush", out var inherited));
+        Assert.Equal(resource, inherited);
+    }
+
+    [Fact]
+    public void RuntimeBuilderReportsMissingStaticResourceAtUseSite()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Foreground="{StaticResource MissingBrush}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("MissingBrush", exception.Message, StringComparison.Ordinal);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsUnsupportedResourceTypesWithoutActivation()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Object x:Key="Dangerous" />
+                </Window.Resources>
+                <TextBlock Text="Safe" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("not supported", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SolidColorBrush", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsStaticResourceOnUnsupportedProperty()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock Text="{StaticResource SomeText}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("only for Background and Foreground", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BuildsAvaloniaWindowAndNestedControls()
     {
         var document = WclXamlParser.Parse(Sample);
