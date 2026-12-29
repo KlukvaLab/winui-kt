@@ -178,7 +178,9 @@ public sealed class RuntimeVisualTreeTests
 
         Assert.Same(element, scope.FindName("Root"));
         Assert.Null(scope.FindName("Missing"));
-        Assert.Throws<InvalidOperationException>(() => scope.Register("Root", new FrameworkElement()));
+        var exception = Assert.Throws<WclTemplateValidationException>(() =>
+            scope.Register("Root", new FrameworkElement()));
+        Assert.Equal(WclRuntimeDiagnosticCodes.DuplicateTemplateName, exception.Diagnostic.Code);
         Assert.True(scope.Unregister("Root", element));
         Assert.Null(scope.FindName("Root"));
     }

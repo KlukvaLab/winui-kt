@@ -14,6 +14,8 @@ public class WclControl : WclContentControl
     private WclNameScope _templateNameScope = new();
     private IReadOnlyList<WclTemplatePartValidationIssue> _templatePartValidationIssues =
         Array.Empty<WclTemplatePartValidationIssue>();
+    private IReadOnlyList<WclRuntimeDiagnostic> _templateDiagnostics =
+        Array.Empty<WclRuntimeDiagnostic>();
 
     /// <summary>Gets the isolated namescope for the currently instantiated ControlTemplate.</summary>
     public WclNameScope TemplateNameScope => _templateNameScope;
@@ -24,6 +26,12 @@ public class WclControl : WclContentControl
     /// <summary>Gets the validation issues found in the current template instance.</summary>
     public IReadOnlyList<WclTemplatePartValidationIssue> TemplatePartValidationIssues =>
         _templatePartValidationIssues;
+
+    /// <summary>Gets stable runtime diagnostics for the currently applied template.</summary>
+    public IReadOnlyList<WclRuntimeDiagnostic> TemplateDiagnostics => _templateDiagnostics;
+
+    /// <summary>Raised after the diagnostic snapshot for the current template changes.</summary>
+    public event EventHandler? TemplateDiagnosticsChanged;
 
     /// <summary>Gets a named child from the currently applied ControlTemplate.</summary>
     protected UIElement? GetTemplateChild(string childName) => _templateNameScope.FindName(childName);
@@ -63,7 +71,7 @@ public class WclControl : WclContentControl
     {
         if (Template is null)
         {
-            _templatePartValidationIssues = Array.Empty<WclTemplatePartValidationIssue>();
+            SetTemplateDiagnostics(Array.Empty<WclTemplatePartValidationIssue>());
             return;
         }
 
@@ -88,7 +96,14 @@ public class WclControl : WclContentControl
             }
         }
 
+        SetTemplateDiagnostics(issues);
+    }
+
+    private void SetTemplateDiagnostics(IReadOnlyList<WclTemplatePartValidationIssue> issues)
+    {
         _templatePartValidationIssues = Array.AsReadOnly(issues.ToArray());
+        _templateDiagnostics = Array.AsReadOnly(issues.Select(issue => issue.ToDiagnostic()).ToArray());
+        TemplateDiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static void OnTemplateChanged(DependencyObject target, WclControlTemplate? oldValue, WclControlTemplate? newValue)

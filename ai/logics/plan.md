@@ -74,7 +74,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Enforce one-root ownership for visual-state groups, unique state names across each template collection, and group state-change notifications.
 - [x] Retain values in both public typed Setter factories, validate values during template materialization, and support nullable dependency-property values.
 - [x] Make multi-property state transitions transactional across callback failures, with reverse-order rollback and conflict tests.
-- [ ] Add structured runtime diagnostics for malformed programmatic templates.
+- [x] Add structured runtime diagnostics for programmatic templates: stable codes/severity, immutable snapshots and change notifications for template-part warnings, plus typed validation exceptions for duplicate names and missing roots.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
@@ -118,9 +118,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add structured runtime diagnostics for malformed programmatic templates.
-2. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
-3. Expand resource support to application-level scopes and XAML DynamicResource materialization.
+1. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
+2. Expand resource support to application-level scopes and XAML DynamicResource materialization.
+3. Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 
 ## Verification commands
 

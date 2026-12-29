@@ -11,9 +11,15 @@ public sealed class WclControlTemplate
         _factory = factory;
     }
 
-    public UIElement Build(WclControl templatedParent) =>
-        _factory(templatedParent ?? throw new ArgumentNullException(nameof(templatedParent)))
-        ?? throw new InvalidOperationException("A WCL control template must return a visual element.");
+    public UIElement Build(WclControl templatedParent)
+    {
+        ArgumentNullException.ThrowIfNull(templatedParent);
+        var root = _factory(templatedParent);
+        return root ?? throw new WclTemplateValidationException(new WclRuntimeDiagnostic(
+            WclRuntimeDiagnosticCodes.MissingTemplateRoot,
+            WclDiagnosticSeverity.Error,
+            "A WCL control template must return a visual element."));
+    }
 }
 
 /// <summary>A reusable backend-neutral factory for turning a data item into a visual element.</summary>
