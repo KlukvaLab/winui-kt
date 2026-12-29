@@ -158,8 +158,7 @@ public static class WclXamlParser
                     attributeLocation)
                 {
                     StaticResourceReference = ParseStaticResourceReference(attribute.Value, attributeLocation),
-                    BindingReference = ParseBindingReference(attribute.Value, attributeLocation),
-                    TemplateBindingReference = ParseTemplateBindingReference(attribute.Value, attributeLocation)
+                    BindingReference = ParseBindingReference(attribute.Value, attributeLocation)
                 });
             }
         }
@@ -188,7 +187,6 @@ public static class WclXamlParser
 
                 WclElement[] items;
                 WclDataTemplateDefinition? dataTemplate = null;
-                WclControlTemplateDefinition? controlTemplate = null;
                 if (propertyName == "Resources")
                 {
                     items = child.Elements().Select(item => ParseElement(item, isResource: true)).ToArray();
@@ -225,23 +223,6 @@ public static class WclXamlParser
                     dataTemplate = new WclDataTemplateDefinition(parsedTemplate.Children[0], parsedTemplate.Source);
                     items = Array.Empty<WclElement>();
                 }
-                else if (propertyName == "Template")
-                {
-                    if (ownerType != "Button")
-                        throw new WclException($"ControlTemplate is not supported on '{ownerType}' in this WCL subset.", GetLocation(child));
-                    var templateElements = child.Elements().ToArray();
-                    if (templateElements.Length != 1 || templateElements[0].Name.LocalName != "ControlTemplate" ||
-                        templateElements[0].Name.NamespaceName != PresentationNamespace)
-                        throw new WclException("Button.Template must contain exactly one ControlTemplate element.", GetLocation(child));
-                    var parsedTemplate = ParseElement(templateElements[0]);
-                    if (parsedTemplate.Properties.Count != 0 || parsedTemplate.PropertyElements.Count != 0 ||
-                        parsedTemplate.Events.Count != 0 || parsedTemplate.Name is not null || parsedTemplate.ResourceKey is not null)
-                        throw new WclException("ControlTemplate attributes, resources, and events are not supported in this WCL subset.", parsedTemplate.Source);
-                    if (parsedTemplate.Children.Count != 1)
-                        throw new WclException("ControlTemplate must contain exactly one root visual element.", parsedTemplate.Source);
-                    controlTemplate = new WclControlTemplateDefinition(parsedTemplate.Children[0], parsedTemplate.Source);
-                    items = Array.Empty<WclElement>();
-                }
                 else
                 {
                     items = child.Elements().Select(item => ParseElement(item)).ToArray();
@@ -249,8 +230,7 @@ public static class WclXamlParser
 
                 propertyElements.Add(new WclPropertyElement(ownerType, propertyName, items, GetLocation(child))
                 {
-                    DataTemplate = dataTemplate,
-                    ControlTemplate = controlTemplate
+                    DataTemplate = dataTemplate
                 });
             }
             else
@@ -356,21 +336,6 @@ public static class WclXamlParser
         if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('.') || path.Contains('[') || path.Contains(']') || path.Contains('{') || path.Contains('}') || !(char.IsLetter(path[0]) || path[0] == '_') || path.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
             throw new WclException("Binding supports exactly one simple property name (for example {Binding Title}).", source);
         return new WclBindingReference(path);
-    }
-
-    private static WclTemplateBindingReference? ParseTemplateBindingReference(string value, WclSourceLocation source)
-    {
-        var expression = value.Trim();
-        const string prefix = "{TemplateBinding";
-        if (!expression.StartsWith(prefix, StringComparison.Ordinal)) return null;
-        if (expression.Length > prefix.Length && !char.IsWhiteSpace(expression[prefix.Length]) && expression[prefix.Length] != '}') return null;
-        if (!expression.EndsWith("}", StringComparison.Ordinal))
-            throw new WclException("TemplateBinding markup extension must end with '}'.", source);
-        var path = expression[1..^1].Trim()["TemplateBinding".Length..].Trim();
-        if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('.') || path.Contains('{') || path.Contains('}') ||
-            !(char.IsLetter(path[0]) || path[0] == '_') || path.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
-            throw new WclException("TemplateBinding supports exactly one simple property name (for example {TemplateBinding Content}).", source);
-        return new WclTemplateBindingReference(path);
     }
 
     private static WclSourceLocation GetLocation(XObject node)

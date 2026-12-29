@@ -459,12 +459,14 @@ public sealed class AvaloniaBuilderTests
         var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(window.Content);
         var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
         var firstBorder = Assert.IsType<Border>(nativeButton.Content);
-        Assert.Equal("Original", Assert.IsType<TextBlock>(firstBorder.Child).Text);
+        var firstContentHost = Assert.IsType<Border>(firstBorder.Child);
+        Assert.Equal("Original", Assert.IsType<TextBlock>(firstContentHost.Child).Text);
 
         button.Content = "Updated";
         var updatedBorder = Assert.IsType<Border>(nativeButton.Content);
         Assert.NotSame(firstBorder, updatedBorder);
-        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedBorder.Child).Text);
+        var updatedContentHost = Assert.IsType<Border>(updatedBorder.Child);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
 
         button.Template = new WclControlTemplate(parent => new WclTextBlock { Text = $"Replacement: {parent.Content}" });
         Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);

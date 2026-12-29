@@ -26,7 +26,6 @@ public sealed class WclAvaloniaBuilder
 {
     private readonly IWclEventHandlerResolver? eventHandlerResolver;
     private readonly Stack<WclResourceDictionary> resourceScopes = new();
-    private readonly Stack<WclControl> templateParents = new();
 
     public WclAvaloniaBuilder(IWclEventHandlerResolver? eventHandlerResolver = null)
     {
@@ -144,14 +143,10 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException("Button Content cannot be set both as an attribute and as a child element.", element.Source);
 
             var dataTemplate = CreateRuntimeDataTemplate(element);
-            var controlTemplate = CreateRuntimeControlTemplate(element);
-            if (dataTemplate is not null && controlTemplate is not null)
-                throw new WclException("Button cannot declare both ContentTemplate and ControlTemplate in this WCL subset.", element.Source);
-            if ((dataTemplate is not null || controlTemplate is not null) && element.Children.Count == 1)
-                throw new WclException("Button cannot combine a visual child with a template in this WCL subset.", element.Source);
+            if (dataTemplate is not null && element.Children.Count == 1)
+                throw new WclException("Button cannot combine visual child content and ContentTemplate in this WCL subset.", element.Source);
             ApplyRuntimeLeafProperties(runtimeButton, element);
             if (dataTemplate is not null) runtimeButton.ContentTemplate = dataTemplate;
-            if (controlTemplate is not null) runtimeButton.Template = controlTemplate;
             if (element.Children.Count == 1)
             {
                 var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
@@ -341,40 +336,6 @@ public sealed class WclAvaloniaBuilder
         });
     }
 
-    private WclControlTemplate? CreateRuntimeControlTemplate(WclElement owner)
-    {
-        var declarations = owner.PropertyElements.Where(property => property.Name == "Template").ToArray();
-        if (declarations.Length == 0) return null;
-        if (declarations.Length != 1 || declarations[0].ControlTemplate is null)
-            throw new WclException("Template requires exactly one supported ControlTemplate.", declarations[0].Source);
-
-        var visualRoot = declarations[0].ControlTemplate.VisualRoot;
-        var inheritedScopes = resourceScopes.ToArray();
-        return new WclControlTemplate(templatedParent =>
-        {
-            var pushedScopes = 0;
-            templateParents.Push(templatedParent);
-            try
-            {
-                for (var index = inheritedScopes.Length - 1; index >= 0; index--)
-                {
-                    resourceScopes.Push(inheritedScopes[index]);
-                    pushedScopes++;
-                }
-                var built = BuildRuntimeControl(visualRoot);
-                var runtimeRoot = GetRuntimeElement(built)
-                    ?? throw new WclException("The ControlTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
-                WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
-                return runtimeRoot;
-            }
-            finally
-            {
-                templateParents.Pop();
-                while (pushedScopes > 0) { resourceScopes.Pop(); pushedScopes--; }
-            }
-        });
-    }
-
     private FrameworkElement BuildRuntimeChild(WclElement element, out Control nativeControl)
     {
         var builtChild = BuildRuntimeControl(element);
@@ -428,18 +389,6 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
-            if (property.TemplateBindingReference is { } templateBinding)
-            {
-                if (templateParents.Count == 0)
-                    throw new WclException("TemplateBinding can be used only inside a ControlTemplate.", property.Source);
-                if (property.Name == "Content" && runtimeElement is WclContentPresenter contentPresenter && templateBinding.Path == "Content")
-                {
-                    _ = WclTemplateBindingExpression.Bind(templateParents.Peek(), runtimeElement, templateBinding.Path,
-                        value => contentPresenter.Content = value);
-                    continue;
-                }
-                throw new WclException($"TemplateBinding '{templateBinding.Path}' is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
-            }
             if (property.BindingReference is { } binding)
             {
                 switch (property.Name)
@@ -601,9 +550,9 @@ public sealed class WclAvaloniaBuilder
     private Control BuildControl(WclElement element, Func<WclElement, Control> buildChild)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
-        var unsupportedTemplate = element.PropertyElements.FirstOrDefault(property => property.Name is "ContentTemplate" or "Template");
+        var unsupportedTemplate = element.PropertyElements.FirstOrDefault(property => property.Name == "ContentTemplate");
         if (unsupportedTemplate is not null)
-            throw new WclException("Template rendering is available only through BuildRuntimeWindow in this WCL subset.", unsupportedTemplate.Source);
+            throw new WclException("DataTemplate rendering is available only through BuildRuntimeWindow in this WCL subset.", unsupportedTemplate.Source);
 
         Control control = descriptor.Kind switch
         {
