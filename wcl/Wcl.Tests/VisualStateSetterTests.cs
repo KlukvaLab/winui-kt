@@ -22,7 +22,7 @@ public sealed class VisualStateSetterTests
         group.AddState(normal);
         group.AddState(hover);
         var root = new WclStackPanel();
-        root.Children.Add(part);
+        root.AddChild(part);
         WclVisualStateManager.GetVisualStateGroups(root).Add(group);
         control.Template = new WclControlTemplate(_ => root);
 
@@ -49,7 +49,7 @@ public sealed class VisualStateSetterTests
         group.AddState(normal);
         group.AddState(disabled);
         var root = new WclStackPanel();
-        root.Children.Add(part);
+        root.AddChild(part);
         WclVisualStateManager.GetVisualStateGroups(root).Add(group);
         control.Template = new WclControlTemplate(_ => root);
 
@@ -75,7 +75,7 @@ public sealed class VisualStateSetterTests
         group.AddState(normal);
         group.AddState(bad);
         var root = new WclStackPanel();
-        root.Children.Add(part);
+        root.AddChild(part);
         WclVisualStateManager.GetVisualStateGroups(root).Add(group);
         control.Template = new WclControlTemplate(_ => root);
         Assert.True(WclVisualStateManager.GoToState(control, "Normal"));
@@ -101,7 +101,7 @@ public sealed class VisualStateSetterTests
         common.AddState(hover);
         focus.AddState(focused);
         var root = new WclStackPanel();
-        root.Children.Add(part);
+        root.AddChild(part);
         var groups = WclVisualStateManager.GetVisualStateGroups(root);
         groups.Add(common);
         groups.Add(focus);
