@@ -45,6 +45,128 @@ public sealed class AvaloniaBuilderTests
         public UIElement? GetTemplatePartForTest(string name) => GetTemplateChild(name);
     }
 
+
+    [Fact]
+    public void RuntimeBuilderMaterializesVisualStatesAndAppliesTypedSetters()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <Button>
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="Surface">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Label.Text" Value="Ready" />
+                                                    <Setter Target="Surface.Opacity" Value="1" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                            <VisualState x:Name="PointerOver">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Label.Text" Value="Hovered" />
+                                                    <Setter Target="Surface.Opacity" Value="0.6" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                    <TextBlock x:Name="Label" Text="Default" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<WclControl>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var label = Assert.IsType<WclTextBlock>(button.FindTemplateName("Label"));
+        var surface = Assert.IsType<WclBorder>(button.PresentedContent);
+
+        Assert.True(WclVisualStateManager.GoToState(button, "Normal"));
+        Assert.Equal("Ready", label.Text);
+        Assert.Equal(1d, surface.Opacity);
+
+        Assert.True(WclVisualStateManager.GoToState(button, "PointerOver"));
+        Assert.Equal("Hovered", label.Text);
+        Assert.Equal(0.6d, surface.Opacity);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsUnsupportedVisualStateSetterPropertyWithSourceLocation()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <Button>
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border>
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Surface.Background" Value="Red" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("not supported", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
+    public void RuntimeBuilderVisualStateSetterRejectsInvalidTypedValuesBeforeStateChange()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <Button>
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="Surface">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Invalid">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Surface.Opacity" Value="2.5" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsAssignableFrom<WclControl>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+
+        Assert.Throws<ArgumentException>(() => WclVisualStateManager.GoToState(button, "Invalid"));
+    }
+
     [Fact]
     public void RuntimeBuilderResolvesWindowSolidColorBrushResources()
     {
