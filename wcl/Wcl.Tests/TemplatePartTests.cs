@@ -50,6 +50,10 @@ public sealed class TemplatePartTests
         Assert.Null(issue.ActualType);
         Assert.Equal(WclTemplatePartValidationIssueKind.MissingRequired, issue.Kind);
         Assert.Contains("was not found", issue.Message, StringComparison.Ordinal);
+        var diagnostic = Assert.Single(control.TemplateDiagnostics);
+        Assert.Equal(WclRuntimeDiagnosticCodes.MissingRequiredTemplatePart, diagnostic.Code);
+        Assert.Equal(WclDiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal("PART_Label", diagnostic.Subject);
         Assert.False(control.WasValidDuringApply);
         Assert.Equal(1, control.ApplyCount);
     }
@@ -66,6 +70,9 @@ public sealed class TemplatePartTests
         Assert.Equal(typeof(WclTextBlock), issue.ExpectedType);
         Assert.Equal(typeof(WclBorder), issue.ActualType);
         Assert.Equal(WclTemplatePartValidationIssueKind.TypeMismatch, issue.Kind);
+        var diagnostic = Assert.Single(control.TemplateDiagnostics);
+        Assert.Equal(WclRuntimeDiagnosticCodes.TemplatePartTypeMismatch, diagnostic.Code);
+        Assert.Equal(WclDiagnosticSeverity.Warning, diagnostic.Severity);
     }
 
     [Fact]
@@ -78,6 +85,7 @@ public sealed class TemplatePartTests
         control.Template = null;
 
         Assert.Empty(control.TemplatePartValidationIssues);
+        Assert.Empty(control.TemplateDiagnostics);
         Assert.Equal(2, control.ApplyCount);
         Assert.True(control.WasValidDuringApply);
     }

@@ -448,7 +448,11 @@ public sealed class WclNameScope
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(element);
         if (!_elements.TryAdd(name, element))
-            throw new InvalidOperationException($"An element named '{name}' is already registered in this namescope.");
+            throw new WclTemplateValidationException(new WclRuntimeDiagnostic(
+                WclRuntimeDiagnosticCodes.DuplicateTemplateName,
+                WclDiagnosticSeverity.Error,
+                $"An element named '{name}' is already registered in this namescope.",
+                name));
     }
 
     /// <summary>Creates a namescope containing every named FrameworkElement in a visual subtree.</summary>
