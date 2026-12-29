@@ -232,7 +232,7 @@ public sealed class AvaloniaBuilderTests
 
         runtimeButton.Content = "Updated";
         runtimeButton.Padding = new WclThickness(7);
-        Assert.Equal("Updated", nativeButton.Content);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
         Assert.Equal(new Thickness(7), nativeButton.Padding);
 
         runtimeTextBox.Text = "Runtime update";
@@ -371,6 +371,11 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal("Nested button content", nativeText.Text);
         runtimeText.Text = "Updated child";
         Assert.Equal("Updated child", nativeText.Text);
+
+        button.ContentTemplate = new WclDataTemplate(value =>
+            new WclTextBlock { Text = $"Template: {value}" });
+        button.Content = "template data";
+        Assert.Equal("Template: template data", Assert.IsType<TextBlock>(nativeButton.Content).Text);
     }
 
     [Fact]
