@@ -826,6 +826,36 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderMaterializesFrameworkBindingsForPanelsAndBorder()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><StackPanel Width="{Binding PanelWidth}"><Border Width="{Binding BorderWidth}" /></StackPanel></Window>""";
+        var model = new PanelBorderBindingModel { PanelWidth = 320, BorderWidth = 140 };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        Assert.Equal(320, presenter.RuntimeRoot.Width);
+        var border = Assert.IsAssignableFrom<Wcl.Runtime.WclBorder>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        Assert.Equal(140, border.Width);
+
+        model.PanelWidth = 400;
+        model.BorderWidth = 200;
+        Assert.Equal(400, presenter.RuntimeRoot.Width);
+        Assert.Equal(200, border.Width);
+    }
+
+    [Fact]
+    public void RuntimeBuilderMirrorsBoundRootAlignmentToNativeControl()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Border HorizontalAlignment="{Binding Horizontal}" /></Window>""";
+        var model = new RootAlignmentBindingModel { Horizontal = WclHorizontalAlignment.Left };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var nativeBorder = Assert.IsType<Border>(window.Content);
+        Assert.Equal(global::Avalonia.Layout.HorizontalAlignment.Left, nativeBorder.HorizontalAlignment);
+
+        model.Horizontal = WclHorizontalAlignment.Right;
+        Assert.Equal(global::Avalonia.Layout.HorizontalAlignment.Right, nativeBorder.HorizontalAlignment);
+    }
+
+    [Fact]
     public void RuntimeBuilderBindsTextBoxTextToDataContext()
     {
         const string xaml="""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBox Text="{Binding Name}" /></Window>""";
@@ -916,6 +946,22 @@ public sealed class AvaloniaBuilderTests
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
             }
         }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private sealed class PanelBorderBindingModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private double _panelWidth;
+        private double _borderWidth;
+        public double PanelWidth { get => _panelWidth; set { if (_panelWidth == value) return; _panelWidth = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(PanelWidth))); } }
+        public double BorderWidth { get => _borderWidth; set { if (_borderWidth == value) return; _borderWidth = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(BorderWidth))); } }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private sealed class RootAlignmentBindingModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private WclHorizontalAlignment _horizontal;
+        public WclHorizontalAlignment Horizontal { get => _horizontal; set { if (_horizontal == value) return; _horizontal = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Horizontal))); } }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
 

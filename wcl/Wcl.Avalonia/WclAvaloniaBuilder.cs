@@ -256,6 +256,11 @@ public sealed class WclAvaloniaBuilder
                     continue;
                 if (TryApplyRuntimeTemplateBinding(runtimeBorder, element, property))
                     continue;
+                if (property.BindingReference is not null && property.Name != "Content")
+                {
+                    ApplyRuntimeFrameworkBinding(runtimeBorder, element, property);
+                    continue;
+                }
                 if (property.Name == "Content" && property.BindingReference is { } binding)
                 {
                     if (binding.Mode == WclBindingMode.TwoWay)
@@ -787,6 +792,35 @@ public sealed class WclAvaloniaBuilder
         }
     }
 
+    private void ApplyRuntimeFrameworkBinding(FrameworkElement runtimeElement, WclElement element, WclProperty property)
+    {
+        var binding = property.BindingReference ?? throw new InvalidOperationException("Binding reference is missing.");
+        if (binding.Mode == WclBindingMode.TwoWay)
+            throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
+        Action<object?> apply = property.Name switch
+        {
+            "Width" => x => runtimeElement.Width = BindingSize(x, property),
+            "Height" => x => runtimeElement.Height = BindingSize(x, property),
+            "Margin" => x => runtimeElement.Margin = BindingThickness(x, property),
+            "HorizontalAlignment" => x => runtimeElement.HorizontalAlignment = BindingEnum<WclHorizontalAlignment>(x, property),
+            "VerticalAlignment" => x => runtimeElement.VerticalAlignment = BindingEnum<WclVerticalAlignment>(x, property),
+            "IsEnabled" => x => runtimeElement.IsEnabled = BindingBoolean(x, property),
+            "Opacity" => x => runtimeElement.Opacity = BindingDouble(x, property),
+            "Visibility" => x => runtimeElement.Visibility = BindingEnum<WclVisibility>(x, property),
+            _ => throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source)
+        };
+        if (binding.ElementName is { } elementName)
+        {
+            if (!bindingNameScopes.TryPeek(out var scope))
+                throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
+            _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+        }
+        else if (binding.AncestorType is { } ancestorType)
+            _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+        else
+            _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+    }
+
     private void ApplyRuntimeFrameworkProperties(FrameworkElement runtimeElement, WclElement element)
     {
         foreach (var property in element.Properties)
@@ -797,32 +831,9 @@ public sealed class WclAvaloniaBuilder
                 continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
                 continue;
-            if (property.BindingReference is { } binding)
+            if (property.BindingReference is not null)
             {
-                if (binding.Mode == WclBindingMode.TwoWay)
-                    throw new WclException("TwoWay binding is currently supported only for TextBox.Text.", property.Source);
-                Action<object?> apply = property.Name switch
-                {
-                    "Width" => x => runtimeElement.Width = BindingSize(x, property),
-                    "Height" => x => runtimeElement.Height = BindingSize(x, property),
-                    "Margin" => x => runtimeElement.Margin = BindingThickness(x, property),
-                    "HorizontalAlignment" => x => runtimeElement.HorizontalAlignment = BindingEnum<WclHorizontalAlignment>(x, property),
-                    "VerticalAlignment" => x => runtimeElement.VerticalAlignment = BindingEnum<WclVerticalAlignment>(x, property),
-                    "IsEnabled" => x => runtimeElement.IsEnabled = BindingBoolean(x, property),
-                    "Opacity" => x => runtimeElement.Opacity = BindingDouble(x, property),
-                    "Visibility" => x => runtimeElement.Visibility = BindingEnum<WclVisibility>(x, property),
-                    _ => throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source)
-                };
-                if (binding.ElementName is { } elementName)
-                {
-                    if (!bindingNameScopes.TryPeek(out var scope))
-                        throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
-                    _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
-                }
-                else if (binding.AncestorType is { } ancestorType)
-                    _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
-                else
-                    _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply, binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue);
+                ApplyRuntimeFrameworkBinding(runtimeElement, element, property);
                 continue;
             }
             try
@@ -1189,8 +1200,8 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
-            if (property.DynamicResourceReference is not null)
-                continue; // Runtime FrameworkElement binding was queued by the WCL property pass.
+            if (property.DynamicResourceReference is not null || property.BindingReference is not null)
+                continue; // Runtime FrameworkElement values were materialized by the WCL property pass.
 
             try
             {
