@@ -49,6 +49,24 @@ public sealed class RuntimeControlTests
     }
 
     [Fact]
+    public void ButtonContentAcceptsVisualElementsAndArbitraryData()
+    {
+        var button = new WclButton();
+        var visual = new WclTextBlock { Text = "Child" };
+        button.Content = visual;
+        Assert.Same(button, visual.Parent);
+
+        button.Content = 17;
+        Assert.Null(visual.Parent);
+        Assert.Equal("17", Assert.IsType<WclTextBlock>(button.PresentedContent).Text);
+
+        button.ContentTemplate = new WclDataTemplate(value =>
+            new WclTextBlock { Text = $"value={value}" });
+        button.Content = "templated";
+        Assert.Equal("value=templated", Assert.IsType<WclTextBlock>(button.PresentedContent).Text);
+    }
+
+    [Fact]
     public void ButtonClickBubblesToAnyUiElementAncestor()
     {
         var root = new WclStackPanel();

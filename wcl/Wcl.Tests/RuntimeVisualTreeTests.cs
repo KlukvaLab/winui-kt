@@ -82,6 +82,27 @@ public sealed class RuntimeVisualTreeTests
     }
 
     [Fact]
+    public void ContentControlAndButtonPresentArbitraryValuesAndVisualContent()
+    {
+        var button = new WclButton();
+        var visual = new WclTextBlock { Text = "Visual" };
+        button.Content = visual;
+
+        Assert.Same(visual, button.PresentedContent);
+        Assert.Same(button, visual.Parent);
+        Assert.Same(visual, Assert.Single(button.VisualChildren));
+
+        button.ContentTemplate = new WclDataTemplate(value =>
+            new WclTextBlock { Text = $"Template: {value}" });
+        button.Content = "Data";
+
+        var templated = Assert.IsType<WclTextBlock>(button.PresentedContent);
+        Assert.Equal("Template: Data", templated.Text);
+        Assert.Null(visual.Parent);
+        Assert.Same(button, templated.Parent);
+    }
+
+    [Fact]
     public void ContentPresenterMeasuresAndArrangesItsVisualChild()
     {
         var presenter = new WclContentPresenter();
@@ -102,6 +123,35 @@ public sealed class RuntimeVisualTreeTests
         presenter.Content = null;
         Assert.Null(child.Parent);
         Assert.Empty(presenter.VisualChildren);
+    }
+
+    [Fact]
+    public void ContentPresenterSupportsArbitraryDataAndRebuildsItsTemplate()
+    {
+        var presenter = new WclContentPresenter();
+        var templateCalls = new List<object?>();
+        presenter.ContentTemplate = new WclDataTemplate(value =>
+        {
+            templateCalls.Add(value);
+            return new WclTextBlock { Text = value?.ToString() ?? "(null)" };
+        });
+
+        presenter.Content = 42;
+        var first = Assert.IsType<WclTextBlock>(presenter.PresentedContent);
+        Assert.Equal("42", first.Text);
+        Assert.Same(presenter, first.Parent);
+
+        presenter.Content = "next";
+        var second = Assert.IsType<WclTextBlock>(presenter.PresentedContent);
+        Assert.Equal("next", second.Text);
+        Assert.Null(first.Parent);
+        Assert.Same(presenter, second.Parent);
+        Assert.Equal(new object?[] { null, 42, "next" }, templateCalls);
+
+        presenter.ContentTemplate = null;
+        var fallback = Assert.IsType<WclTextBlock>(presenter.PresentedContent);
+        Assert.Equal("next", fallback.Text);
+        Assert.Null(second.Parent);
     }
 
     [Fact]

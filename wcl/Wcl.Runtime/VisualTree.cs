@@ -297,25 +297,12 @@ public abstract class WclPanel : FrameworkElement
 }
 
 /// <summary>Base for elements that own at most one visual content element.</summary>
-public class WclContentControl : FrameworkElement
+public class WclContentControl : WclContentPresenter
 {
-    private UIElement? _content;
-
     /// <summary>Identifies the inner padding dependency property.</summary>
     public static readonly DependencyProperty<WclThickness> PaddingProperty =
         DependencyProperty<WclThickness>.Register<WclContentControl>(
             nameof(Padding), new PropertyMetadata<WclThickness>(default, value => value.IsValid, OnPaddingChanged));
-
-    /// <summary>Gets or replaces the single visual content element.</summary>
-    public UIElement? Content
-    {
-        get => _content;
-        set
-        {
-            ReplaceVisualChild(_content, value);
-            _content = value;
-        }
-    }
 
     /// <summary>Gets or sets the space between the control boundary and its content.</summary>
     public WclThickness Padding { get => GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
@@ -323,7 +310,7 @@ public class WclContentControl : FrameworkElement
     /// <inheritdoc />
     protected override WclSize MeasureOverride(WclSize availableSize)
     {
-        if (Content is not FrameworkElement child || child.Visibility == WclVisibility.Collapsed)
+        if (PresentedContent is not FrameworkElement child || child.Visibility == WclVisibility.Collapsed)
             return new WclSize(Padding.Left + Padding.Right, Padding.Top + Padding.Bottom);
 
         var childWidth = Subtract(availableSize.Width, Padding.Left + Padding.Right);
@@ -337,7 +324,7 @@ public class WclContentControl : FrameworkElement
     /// <inheritdoc />
     protected override void ArrangeOverride(WclSize finalSize)
     {
-        if (Content is not FrameworkElement child)
+        if (PresentedContent is not FrameworkElement child)
             return;
 
         var width = Math.Max(0, finalSize.Width - Padding.Left - Padding.Right);
