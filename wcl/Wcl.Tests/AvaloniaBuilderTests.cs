@@ -46,7 +46,7 @@ public sealed class AvaloniaBuilderTests
 
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
         var text = Assert.IsType<TextBlock>(window.Content);
-        var brush = Assert.IsType<SolidColorBrush>(text.Foreground);
+        var brush = Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground);
         Assert.Equal(Color.Parse("#336699"), brush.Color);
     }
 
@@ -73,7 +73,7 @@ public sealed class AvaloniaBuilderTests
         var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
         var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(Assert.Single(runtimeGrid.VisualChildren));
         var nativeText = Assert.IsType<TextBlock>(Assert.Single(presenter.Children));
-        var brush = Assert.IsType<SolidColorBrush>(nativeText.Foreground);
+        var brush = Assert.IsAssignableFrom<ISolidColorBrush>(nativeText.Foreground);
 
         Assert.Equal(Color.Parse("#AABBCC"), brush.Color);
         Assert.True(runtimeGrid.Resources.TryGetValue("AccentBrush", out var resource));

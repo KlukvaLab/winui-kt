@@ -98,6 +98,6 @@ VisualStateManager, Composition, code-behind compilation, navigation or arbitrar
 type activation. It does not execute markup extensions or instantiate types named by
 untrusted XAML.
 
-The parser preserves keyed entries inside element-level `Resources` property elements as IR data and represents the narrow `StaticResource` reference syntax as a typed IR value. The runtime Avalonia builder currently materializes only `SolidColorBrush` resources and resolves references for `Background` / `Foreground` within element and parent scopes. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
+The parser preserves keyed entries inside element-level `Resources` property elements as IR data and represents the narrow `StaticResource` reference syntax as a typed IR value, but the backend does not yet resolve references or instantiate resource values. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
 xaml-core model; a future bridge can exchange document text/diagnostics and explicit
 IR edits over a versioned IPC protocol.

@@ -113,7 +113,3 @@ public sealed class WclResourceDictionary
     private void OnMergedDictionaryChanged(object? sender, EventArgs args) =>
         Changed?.Invoke(this, EventArgs.Empty);
 }
-
-
-/// <summary>A backend-neutral solid brush resource represented by its source color value.</summary>
-public sealed record WclSolidColorBrush(string Color);
