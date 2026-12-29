@@ -20,6 +20,7 @@ public sealed record WclProperty(
 {
     /// <summary>Gets a parsed StaticResource reference, without resolving or activating it.</summary>
     public WclStaticResourceReference? StaticResourceReference { get; init; }
+    public WclDynamicResourceReference? DynamicResourceReference { get; init; }
     public WclBindingReference? BindingReference { get; init; }
     public WclTemplateBindingReference? TemplateBindingReference { get; init; }
 }
@@ -37,6 +38,9 @@ public sealed record WclTemplateBindingReference(string Path);
 
 /// <summary>A data-only reference to a resource key in the current XAML scope.</summary>
 public sealed record WclStaticResourceReference(string Key);
+
+/// <summary>A data-only live resource reference in the current XAML scope.</summary>
+public sealed record WclDynamicResourceReference(string Key);
 
 /// <summary>A XAML event attribute (for example Click="OnClick").</summary>
 public sealed record WclEvent(
