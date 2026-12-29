@@ -49,7 +49,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Implement initial vertical/horizontal StackPanel measure/arrange algorithms, spacing, collapsed-child exclusion, margin consumption, and alignment geometry.
 - [x] Add TextBlock `NoWrap` / `Wrap` semantics and verify width-sensitive remeasurement in the Avalonia host.
 - [x] Support Window `MinWidth` / `MinHeight` constraints and verify they reach the native Avalonia window.
-- [ ] Complete resize-focused layout validation across Grid track types, nested panels, min/max constraints, and small-window overflow/clipping behavior.
+- [ ] Complete resize-focused layout validation across Grid track types, nested panels, min/max constraints, and small-window overflow/clipping behavior. Repeated host-size Measure/Arrange passes, nested Grid/StackPanel remeasurement, narrow-window MinWidth overflow, and Avalonia presenter resize are now regression-tested; clipping parity remains open.
 - [x] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
 - [ ] Define focus, enabled-state inheritance, padding, clipping, and transforms behavior.
 
@@ -123,7 +123,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Finish responsive layout hardening: resize-driven remeasurement, Grid Auto/Pixel/Star edge cases, nested panel constraints, and clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
+1. Finish responsive layout hardening: resize-driven remeasurement and nested Grid/StackPanel constraints now have regression coverage; continue with Grid Auto/Pixel/Star edge cases and verify clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
 2. Add styles and setters with explicit target-type validation, then create WCL-owned templates for compatibility controls instead of relying on Avalonia Fluent defaults.
 3. Expand controls with CheckBox and ScrollViewer, then define keyboard, focus, pointer, and accessibility behavior for each.
 4. Extend Binding with OneTime and validation only after the remaining target lifecycle and disposal behavior has regression coverage.

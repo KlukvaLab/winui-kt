@@ -323,6 +323,31 @@ public sealed class RuntimeVisualTreeTests
     }
 
     [Fact]
+    public void NestedGridAndStackPanelRemeasureAfterAvailableWidthChanges()
+    {
+        var grid = new WclGrid();
+        grid.ColumnDefinitions.Add(new WclColumnDefinition(WclGridLength.Star()));
+        var stack = new WclStackPanel { Orientation = WclOrientation.Vertical, Spacing = 4 };
+        var first = new FixedElement(30, 10);
+        var second = new FixedElement(60, 12);
+        stack.AddChild(first);
+        stack.AddChild(second);
+        grid.AddChild(stack);
+
+        grid.Measure(new WclSize(240, 100));
+        grid.Arrange(new WclRect(0, 0, 240, 100));
+        Assert.Equal(240, stack.LayoutSlot.Width);
+        Assert.Equal(new WclRect(0, 14, 240, 12), second.LayoutSlot);
+
+        grid.Measure(new WclSize(90, 50));
+        grid.Arrange(new WclRect(0, 0, 90, 50));
+        Assert.Equal(90, stack.LayoutSlot.Width);
+        Assert.Equal(new WclRect(0, 14, 90, 12), second.LayoutSlot);
+        Assert.True(grid.IsMeasureValid);
+        Assert.True(stack.IsMeasureValid);
+    }
+
+    [Fact]
     public void FrameworkElementConsumesMarginAndAppliesAlignment()
     {
         var element = new FixedElement(20, 10)

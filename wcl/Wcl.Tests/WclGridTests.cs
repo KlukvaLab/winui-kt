@@ -272,6 +272,57 @@ public sealed class WclGridTests
     }
 
     [Fact]
+    public void RepeatedMeasureAndArrangeRecomputeStarTracksForEachWindowWidth()
+    {
+        var grid = new WclGrid();
+        var fixedColumn = new WclColumnDefinition(WclGridLength.Pixel(80));
+        var flexibleColumn = new WclColumnDefinition(WclGridLength.Star());
+        grid.ColumnDefinitions.Add(fixedColumn);
+        grid.ColumnDefinitions.Add(flexibleColumn);
+        var child = new ProbeElement(10, 10);
+        child.SetValue(WclGridProperties.ColumnProperty, 1);
+        grid.AddChild(child);
+
+        grid.Measure(new WclSize(300, 100));
+        grid.Arrange(new WclRect(0, 0, 300, 100));
+        Assert.Equal(220, flexibleColumn.ActualWidth);
+        Assert.Equal(80, child.LayoutSlot.X);
+        Assert.Equal(220, child.LayoutSlot.Width);
+
+        grid.Measure(new WclSize(140, 60));
+        grid.Arrange(new WclRect(0, 0, 140, 60));
+        Assert.Equal(60, flexibleColumn.ActualWidth);
+        Assert.Equal(80, child.LayoutSlot.X);
+        Assert.Equal(60, child.LayoutSlot.Width);
+
+        grid.Measure(new WclSize(500, 120));
+        grid.Arrange(new WclRect(0, 0, 500, 120));
+        Assert.Equal(420, flexibleColumn.ActualWidth);
+        Assert.Equal(420, child.LayoutSlot.Width);
+    }
+
+    [Fact]
+    public void NarrowGridKeepsPixelAndMinimumTracksAndAllowsOverflow()
+    {
+        var grid = new WclGrid();
+        var pixel = new WclColumnDefinition(WclGridLength.Pixel(90));
+        var minimumStar = new WclColumnDefinition(WclGridLength.Star()) { MinWidth = 40 };
+        grid.ColumnDefinitions.Add(pixel);
+        grid.ColumnDefinitions.Add(minimumStar);
+        var child = new ProbeElement(10, 10);
+        child.SetValue(WclGridProperties.ColumnProperty, 1);
+        grid.AddChild(child);
+
+        grid.Measure(new WclSize(100, 30));
+        grid.Arrange(new WclRect(0, 0, 100, 30));
+
+        Assert.Equal(90, pixel.ActualWidth);
+        Assert.Equal(40, minimumStar.ActualWidth);
+        Assert.Equal(new WclRect(90, 0, 40, 30), child.LayoutSlot);
+        Assert.Equal(130, grid.ColumnDefinitions.Sum(x => x.ActualWidth));
+    }
+
+    [Fact]
     public void DefinitionMinMaxRejectInvalidValues()
     {
         var row = new WclRowDefinition();

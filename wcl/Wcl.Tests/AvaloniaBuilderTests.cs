@@ -626,6 +626,14 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(new WclRect(110, 35, 290, 165), main.LayoutSlot);
         Assert.IsType<TextBlock>(presenter.Children[0]);
         Assert.IsAssignableFrom<Button>(presenter.Children[1]);
+
+        // A host resize must trigger a fresh WCL measure/arrange pass, not reuse
+        // the Star allocation from the previous 400px-wide pass.
+        presenter.Measure(new Size(200, 120));
+        presenter.Arrange(new Rect(0, 0, 200, 120));
+        Assert.Equal(90, grid.ColumnDefinitions[1].ActualWidth);
+        Assert.Equal(85, grid.RowDefinitions[1].ActualHeight);
+        Assert.Equal(new WclRect(110, 35, 90, 85), main.LayoutSlot);
     }
 
     [Fact]
