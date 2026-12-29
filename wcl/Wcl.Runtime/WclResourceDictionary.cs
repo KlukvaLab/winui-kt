@@ -14,7 +14,8 @@ public sealed class WclResourceDictionary
     /// <summary>Gets merged dictionaries in declaration order.</summary>
     public IReadOnlyList<WclResourceDictionary> MergedDictionaries => _merged.AsReadOnly();
     /// <summary>Gets the theme dictionaries currently registered on this dictionary.</summary>
-    public IReadOnlyDictionary<WclTheme, WclResourceDictionary> ThemeDictionaries => _themeDictionaries;
+    public IReadOnlyDictionary<WclTheme, WclResourceDictionary> ThemeDictionaries =>
+        new System.Collections.ObjectModel.ReadOnlyDictionary<WclTheme, WclResourceDictionary>(_themeDictionaries);
 
     /// <summary>Adds a new local resource. Duplicate keys are rejected.</summary>
     public void Add(string key, object value)
