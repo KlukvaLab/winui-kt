@@ -87,8 +87,8 @@ public sealed class WclResourceDictionary
     {
         if (!Enum.IsDefined(theme)) throw new ArgumentOutOfRangeException(nameof(theme));
         ArgumentNullException.ThrowIfNull(dictionary);
-        EnsureCanAttach(dictionary);
         if (_themeDictionaries.TryGetValue(theme, out var current) && ReferenceEquals(current, dictionary)) return;
+        EnsureCanAttach(dictionary);
         if (_themeDictionaries.TryGetValue(theme, out current)) current.Changed -= OnNestedDictionaryChanged;
         _themeDictionaries[theme] = dictionary;
         dictionary.Changed += OnNestedDictionaryChanged;
