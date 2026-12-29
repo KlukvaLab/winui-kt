@@ -54,6 +54,7 @@ public sealed class WclResourceDictionary
     public bool TryGetValue(string key, WclThemeVariant theme, out object? value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (!Enum.IsDefined(theme)) throw new ArgumentOutOfRangeException(nameof(theme));
         if (_entries.TryGetValue(key, out var local)) { value = local; return true; }
         if (theme != WclThemeVariant.Default && _themeDictionaries.TryGetValue(theme, out var themed) && themed.TryGetValue(key, theme, out value)) return true;
         if (_themeDictionaries.TryGetValue(WclThemeVariant.Default, out var fallback) && fallback.TryGetValue(key, WclThemeVariant.Default, out value)) return true;
@@ -73,6 +74,8 @@ public sealed class WclResourceDictionary
         if (_themeDictionaries.TryGetValue(theme, out var previous))
         {
             if (ReferenceEquals(previous, dictionary)) return;
+            if (_merged.Any(candidate => ReferenceEquals(candidate, dictionary)) || _themeDictionaries.Any(pair => pair.Key != theme && ReferenceEquals(pair.Value, dictionary)))
+                throw new InvalidOperationException("A resource dictionary instance cannot be attached more than once.");
             previous.Changed -= OnMergedDictionaryChanged;
         }
         else if (_merged.Any(candidate => ReferenceEquals(candidate, dictionary)) || _themeDictionaries.Values.Any(candidate => ReferenceEquals(candidate, dictionary)))
