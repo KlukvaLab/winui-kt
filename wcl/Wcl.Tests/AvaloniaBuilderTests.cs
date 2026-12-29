@@ -440,6 +440,37 @@ public sealed class AvaloniaBuilderTests
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
     [Fact]
+    public void RuntimeButtonAppliesControlTemplateAndTemplateBinding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Original">
+                    <Button.Template>
+                        <ControlTemplate>
+                            <Border Padding="2" Background="#FF336699">
+                                <ContentPresenter Content="{TemplateBinding Content}" />
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(window.Content);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
+        var firstBorder = Assert.IsType<Border>(nativeButton.Content);
+        Assert.Equal("Original", Assert.IsType<TextBlock>(firstBorder.Child).Text);
+
+        button.Content = "Updated";
+        var updatedBorder = Assert.IsType<Border>(nativeButton.Content);
+        Assert.NotSame(firstBorder, updatedBorder);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedBorder.Child).Text);
+
+        button.Template = new WclControlTemplate(parent => new WclTextBlock { Text = $"Replacement: {parent.Content}" });
+        Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
     public void RuntimeButtonMaterializesContentTemplateAndBindsItsContent()
     {
         const string xaml = """

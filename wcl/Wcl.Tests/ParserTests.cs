@@ -271,6 +271,34 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesButtonControlTemplateAndTemplateBindingAsTypedIr()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button><Button.Template><ControlTemplate><Border><ContentPresenter Content="{TemplateBinding Content}" /></Border></ControlTemplate></Button.Template></Button>
+            </Window>
+            """;
+        var button = WclXamlParser.Parse(xaml).Root.Children[0];
+        var definition = Assert.Single(button.PropertyElements).ControlTemplate;
+        Assert.NotNull(definition);
+        Assert.Equal("Border", definition!.VisualRoot.TypeName);
+        var presenter = definition.VisualRoot.Children[0];
+        Assert.Equal("Content", presenter.FindProperty("Content")!.TemplateBindingReference!.Path);
+    }
+
+    [Fact]
+    public void RejectsUnsupportedControlTemplateAttributes()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Button><Button.Template><ControlTemplate x:Name="Ignored"><Border /></ControlTemplate></Button.Template></Button>
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("ControlTemplate attributes", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ParsesSimpleBindingAsTypedDataOnlyReference()
     {
         const string xaml = """
