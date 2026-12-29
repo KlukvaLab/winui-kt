@@ -1,0 +1,132 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Avalonia.Controls.Primitives;
+using Wcl.Avalonia;
+using Wcl.IR;
+using Wcl.Parser;
+using Xunit;
+
+namespace Wcl.Tests;
+
+[Collection(AvaloniaHeadlessCollection.Name)]
+public sealed class WclInputAccessibilityTests
+{
+    public WclInputAccessibilityTests(AvaloniaHeadlessFixture fixture) => _ = fixture;
+
+    [Fact]
+    public void RuntimeControlsApplyFocusableTabOrderAndAutomationMetadata()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel Focusable="True" TabIndex="4"
+                            AutomationProperties.Name="Main form">
+                    <Button Content="Save" Focusable="True" TabIndex="2"
+                            AutomationProperties.Name="Save document"
+                            AutomationProperties.HelpText="Saves the current document"
+                            AutomationProperties.AutomationId="save-document" />
+                    <CheckBox Content="Remember me" Focusable="True" TabIndex="0"
+                              AutomationProperties.Name="Remember preference" />
+                    <TextBox Text="Name" Focusable="True" TabIndex="1"
+                             AutomationProperties.Name="Name input" />
+                    <TextBlock Text="A label" Focusable="True" TabIndex="3"
+                               AutomationProperties.Name="Status label" />
+                </StackPanel>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        Assert.True(presenter.Focusable);
+        Assert.Equal(4, presenter.TabIndex);
+        Assert.Equal("Main form", AutomationProperties.GetName(presenter));
+
+        var button = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var checkBox = Assert.IsType<Wcl.Controls.WclCheckBox>(presenter.Children[1]);
+        var textBox = Assert.IsType<Wcl.Controls.WclTextBox>(presenter.Children[2]);
+        var textBlock = Assert.IsType<TextBlock>(presenter.Children[3]);
+
+        Assert.True(button.Focusable);
+        Assert.Equal(2, button.TabIndex);
+        Assert.Equal("Save document", AutomationProperties.GetName(button));
+        Assert.Equal("Saves the current document", AutomationProperties.GetHelpText(button));
+        Assert.Equal("save-document", AutomationProperties.GetAutomationId(button));
+
+        Assert.True(checkBox.Focusable);
+        Assert.Equal(0, checkBox.TabIndex);
+        Assert.Equal("Remember preference", AutomationProperties.GetName(checkBox));
+
+        Assert.True(textBox.Focusable);
+        Assert.Equal(1, textBox.TabIndex);
+        Assert.Equal("Name input", AutomationProperties.GetName(textBox));
+
+        Assert.True(textBlock.Focusable);
+        Assert.Equal(3, textBlock.TabIndex);
+        Assert.Equal("Status label", AutomationProperties.GetName(textBlock));
+    }
+
+    [Fact]
+    public void DirectBuilderAppliesFocusableAndAutomationMetadata()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Continue" Focusable="True" TabIndex="4"
+                        AutomationProperties.Name="Continue action"
+                        AutomationProperties.AutomationId="continue" />
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml));
+        var button = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
+
+        Assert.True(button.Focusable);
+        Assert.Equal(4, button.TabIndex);
+        Assert.Equal("Continue action", AutomationProperties.GetName(button));
+        Assert.Equal("continue", AutomationProperties.GetAutomationId(button));
+    }
+
+    [Fact]
+    public void WclButtonAndCheckBoxShowVisibleFocusIndicators()
+    {
+        Wcl.Theme.WclTheme.Apply(Application.Current!, Wcl.Theme.WclThemeVariant.Light);
+
+        var button = new Wcl.Controls.WclButton { Content = "Focusable", Focusable = true };
+        var checkBox = new Wcl.Controls.WclCheckBox { Content = "Toggle", Focusable = true };
+        var panel = new StackPanel { Children = { button, checkBox } };
+        var window = new Window { Width = 320, Height = 180, Content = panel };
+        window.Show();
+        button.ApplyTemplate();
+        checkBox.ApplyTemplate();
+
+        Assert.True(button.Focus());
+        Assert.True(button.IsFocused);
+        var buttonSurface = Assert.Single(button.GetVisualDescendants().OfType<Border>());
+        Assert.Equal(new Thickness(2), buttonSurface.BorderThickness);
+
+        Assert.True(checkBox.Focus());
+        Assert.True(checkBox.IsFocused);
+        var indicator = Assert.Single(checkBox.GetVisualDescendants().OfType<Border>());
+        Assert.Equal(new Thickness(2), indicator.BorderThickness);
+
+        window.Close();
+    }
+
+    [Fact]
+    public void FocusableAndTabIndexRejectMalformedLiteralValues()
+    {
+        const string invalidFocusable = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Focusable="sometimes" />
+            </Window>
+            """;
+        const string invalidTabIndex = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button TabIndex="first" />
+            </Window>
+            """;
+
+        Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(invalidFocusable)));
+        Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(invalidTabIndex)));
+    }
+}

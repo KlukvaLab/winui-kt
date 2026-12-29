@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Animation;
+using Avalonia.Automation;
+using Avalonia.Input;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -1044,6 +1046,10 @@ public sealed class WclAvaloniaBuilder
                 continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
                 continue;
+            if (TryApplyInputAccessibilityProperty(
+                WclAvaloniaControlSync.TryGetRegisteredNativeControl(runtimeElement)
+                    ?? throw new InvalidOperationException($"No native control is registered for '{runtimeElement.GetType().Name}'."), property))
+                continue;
             if (property.BindingReference is not null)
             {
                 ApplyRuntimeFrameworkBinding(runtimeElement, element, property);
@@ -1132,6 +1138,8 @@ public sealed class WclAvaloniaBuilder
             if (TryQueueDynamicResource(runtimeElement, property))
                 continue;
             if (TryApplyRuntimeTemplateBinding(runtimeElement, element, property))
+                continue;
+            if (TryApplyInputAccessibilityProperty(GetNativeControl(runtimeElement), property))
                 continue;
             if (property.BindingReference is { } binding)
             {
@@ -1568,6 +1576,8 @@ public sealed class WclAvaloniaBuilder
             }
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
+            if (TryApplyInputAccessibilityProperty(control, property))
+                continue;
             if (property.DynamicResourceReference is not null || property.BindingReference is not null)
                 continue; // Runtime FrameworkElement values were materialized by the WCL property pass.
 
@@ -1848,6 +1858,41 @@ public sealed class WclAvaloniaBuilder
             throw new WclException(
                 $"The Avalonia backend does not implement event '{xamlEvent.Name}'.",
                 xamlEvent.Source);
+        }
+    }
+
+    private static bool TryApplyInputAccessibilityProperty(Control control, WclProperty property)
+    {
+        if (property.BindingReference is not null || property.StaticResourceReference is not null ||
+            property.DynamicResourceReference is not null || property.TemplateBindingReference is not null)
+            return false;
+
+        try
+        {
+            switch (property.Name)
+            {
+                case "Focusable":
+                    control.Focusable = bool.Parse(property.Value);
+                    return true;
+                case "TabIndex":
+                    control.TabIndex = int.Parse(property.Value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+                    return true;
+                case "AutomationProperties.Name":
+                    AutomationProperties.SetName(control, property.Value);
+                    return true;
+                case "AutomationProperties.HelpText":
+                    AutomationProperties.SetHelpText(control, property.Value);
+                    return true;
+                case "AutomationProperties.AutomationId":
+                    AutomationProperties.SetAutomationId(control, property.Value);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException)
+        {
+            throw new WclException($"Invalid value '{property.Value}' for property '{property.Name}'.", property.Source, exception);
         }
     }
 

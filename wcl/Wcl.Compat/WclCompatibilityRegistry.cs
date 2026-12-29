@@ -166,6 +166,13 @@ public static class WclCompatibilityRegistry
             xamlName,
             wclName,
             kind,
-            properties.ToHashSet(StringComparer.Ordinal),
+            properties.Concat(new[]
+            {
+                "Focusable",
+                "TabIndex",
+                "AutomationProperties.Name",
+                "AutomationProperties.HelpText",
+                "AutomationProperties.AutomationId"
+            }).ToHashSet(StringComparer.Ordinal),
             (supportedEvents ?? Array.Empty<string>()).ToHashSet(StringComparer.Ordinal));
 }

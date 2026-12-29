@@ -67,3 +67,8 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## ListView sample
 
 `Samples/ListView.xaml` demonstrates static `ListViewItem` entries, a disabled item and an initial `SelectedIndex`. Each item currently requires literal string `Content`; `IsEnabled` is optional. Selection state and routed `SelectionChanged` are stored by WCL Runtime, while Avalonia's native ListBox supplies the list visuals, keyboard navigation and interaction.
+
+
+## Focus and accessibility sample
+
+`Samples/FocusAccessibility.xaml` demonstrates literal `Focusable` and `TabIndex` values plus `AutomationProperties.Name`, `HelpText`, and `AutomationId`. WCL forwards these to Avalonia's native controls. Button and CheckBox have WCL focus indicators; TextBox and selection controls keep Avalonia's native keyboard-focus visuals. The sample is useful for manual Tab / Shift+Tab checks in a desktop session.

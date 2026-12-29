@@ -182,6 +182,8 @@ internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntim
                 IsChecked = NativeControl.IsChecked == true;
         };
         NativeControl.Click += (_, _) => RaiseClick();
+        NativeControl.GotFocus += (_, _) => UpdateFocusState(true);
+        NativeControl.LostFocus += (_, _) => UpdateFocusState(false);
         SyncToNative();
     }
 
@@ -200,6 +202,9 @@ internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntim
         base.ArrangeOverride(finalSize);
         NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
     }
+
+    private void UpdateFocusState(bool isFocused) =>
+        WclVisualStateManager.GoToState(this, "FocusStates", isFocused ? "Focused" : "Unfocused");
 
     private void SyncToNative()
     {
@@ -570,6 +575,9 @@ internal static class WclAvaloniaControlSync
         NativeControls.Remove(source);
         NativeControls.Add(source, new NativeControlHolder(target));
     }
+
+    public static Control? TryGetRegisteredNativeControl(UIElement source) =>
+        NativeControls.TryGetValue(source, out var holder) ? holder.Control : null;
 
     public static Control? GetNativeContent(UIElement? source)
     {

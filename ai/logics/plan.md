@@ -94,7 +94,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial ItemsControl subset with immutable static string items declared by TextBlock children; Avalonia supplies the default vertical item presentation. ItemsSource, templates, binding, selection and virtualization remain deferred.
 - [x] Add an initial ListView subset with static ListViewItem strings, backend-neutral single SelectedIndex, OneWay Binding/Style setters, routed SelectionChanged, and native Avalonia ListBox interaction. ItemsSource, templates, multi-selection and WinUI-specific accessibility semantics remain deferred.
 - [ ] Expand controls incrementally: NavigationView based on demand.
-- [ ] Specify keyboard, pointer, focus, disabled, pressed, hover, and accessibility behavior for each control.
+- [x] Add an initial keyboard/accessibility bridge: literal Focusable and TabIndex values, AutomationProperties Name/HelpText/AutomationId, and visible WCL focus indicators for Button and CheckBox. Native Avalonia controls retain their keyboard/focus behavior.
+- [ ] Verify Tab / Shift+Tab traversal and assistive-technology exposure on supported desktop platforms; implement the remaining WinUI-specific focus/accessibility semantics.
 - [ ] Keep control semantics in WCL and rendering details in the backend.
 
 ### Phase 6 — Binding and application integration
@@ -131,7 +132,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 1. Finish responsive layout hardening: resize-driven remeasurement and nested Grid/StackPanel constraints now have regression coverage; continue with Grid Auto/Pixel/Star edge cases and verify clipping/overflow behavior at narrow window sizes. Keep the `ResponsiveLayout.xaml` Preview Host sample as a manual regression case.
 2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
-3. Define keyboard, focus, pointer, and accessibility behavior across Button, CheckBox, ComboBox and ListView. ItemsControl currently supports only static TextBlock strings; ListView supports static item strings and single selection; ScrollViewer and ComboBox delegate platform interaction to Avalonia within their limited WCL APIs.
+3. Validate Tab / Shift+Tab and assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping now exists; full WinUI focus and accessibility parity remains open.
 4. Extend Binding validation and disposal/error lifecycle coverage; OneTime snapshot mode is now implemented. TwoWay target expansion remains deferred.
 
 ## Verification commands

@@ -65,6 +65,15 @@ public static class WclTheme
             Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF246080" : "#FF004578"))) }
         });
 
+        application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":focus"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
+                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(2))
+            }
+        });
+
         application.Styles.Add(new Style(selector => selector.OfType<WclButton>().Class(":disabled"))
         {
             Setters =
@@ -139,6 +148,16 @@ public static class WclTheme
             {
                 if (args.Property == ToggleButton.IsCheckedProperty)
                     UpdateCheckVisual();
+            };
+            checkBox.GotFocus += (_, _) =>
+            {
+                indicator.BorderBrush = accent;
+                indicator.BorderThickness = new Thickness(2);
+            };
+            checkBox.LostFocus += (_, _) =>
+            {
+                indicator.BorderThickness = new Thickness(1);
+                UpdateCheckVisual();
             };
             UpdateCheckVisual();
             var contentPresenter = new ContentPresenter

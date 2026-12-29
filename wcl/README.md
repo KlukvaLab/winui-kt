@@ -104,8 +104,8 @@ You can also pass the XAML path as the first positional argument.
 
 This prototype does not implement full Microsoft.UI.Xaml, WinUI binary compatibility,
 COM/WinRT, full DependencyProperty precedence/inheritance, a full binding engine, general markup-extension
-execution, arbitrary resource instantiation/resolution, styles from XAML, attached properties beyond the listed Grid
-placement subset, the full WinUI template lifecycle,
+execution, arbitrary resource instantiation/resolution, styles from XAML, attached properties beyond Grid placement and the initial AutomationProperties
+name/help-text/automation-id subset, the full WinUI template lifecycle,
 Composition, VisualTransition, StateTriggers, Storyboard/keyframe animation,
 code-behind compilation, navigation or arbitrary CLR
 type activation. It does not execute markup extensions or instantiate types named by
@@ -156,3 +156,8 @@ remain unsupported. Preview it with `wcl/Wcl.PreviewHost/Samples/Styles.xaml`.
 
 
 `Binding Mode="OneTime"` resolves a public property path once after the runtime visual tree, namescopes and initial DataContext have been assembled. The captured value is applied with the existing `FallbackValue` / `TargetNullValue` rules; it does not subscribe to source `PropertyChanged`, `DataContextChanged`, namescope changes or visual-tree reparenting. This mode is available on the current runtime binding targets, including text/content, common FrameworkElement properties, `CheckBox.IsChecked`, and list selection indices where those targets are already supported. Default and explicit `OneWay` remain live; `TwoWay` remains limited to `TextBox.Text`.
+
+
+### Keyboard focus and automation metadata
+
+The initial input metadata subset accepts literal `Focusable` and `TabIndex` on supported controls and forwards them to Avalonia's native `InputElement`. It also accepts `AutomationProperties.Name`, `AutomationProperties.HelpText`, and `AutomationProperties.AutomationId`, which are attached to the corresponding native control. WCL's Button template renders a focus border; its CheckBox template highlights the indicator while focused. TextBox, ComboBox and ListView retain Avalonia's native focus visuals and keyboard handling. These properties are currently literal-only (not Binding or Style setters). This does not yet establish full WinUI focus-navigation parity or screen-reader behavior; those require platform-specific desktop and assistive-technology testing. Preview the sample with `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/FocusAccessibility.xaml`.

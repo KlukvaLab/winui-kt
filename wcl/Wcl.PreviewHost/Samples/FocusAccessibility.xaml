@@ -1,0 +1,20 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL focus and accessibility" Width="560" Height="380">
+    <StackPanel Margin="24" Spacing="12">
+        <TextBlock Text="Use Tab and Shift+Tab to move between controls." />
+        <Button Content="Save document" Focusable="True" TabIndex="2"
+                AutomationProperties.Name="Save document"
+                AutomationProperties.HelpText="Saves the document currently being edited"
+                AutomationProperties.AutomationId="save-document" />
+        <CheckBox Content="Remember this choice" Focusable="True" TabIndex="0"
+                  AutomationProperties.Name="Remember this choice" />
+        <TextBox Text="Document title" Focusable="True" TabIndex="1"
+                 AutomationProperties.Name="Document title input"
+                 AutomationProperties.HelpText="Enter a title for the document" />
+        <ComboBox Focusable="True" TabIndex="3" AutomationProperties.Name="Document type">
+            <ComboBoxItem Content="Text" />
+            <ComboBoxItem Content="Markdown" />
+        </ComboBox>
+        <TextBlock Text="Focusable and TabIndex are forwarded to Avalonia. Automation metadata is attached to the native controls." />
+    </StackPanel>
+</Window>
