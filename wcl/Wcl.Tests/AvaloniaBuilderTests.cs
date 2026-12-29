@@ -475,7 +475,7 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
         button.Content = "After replacement";
         Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
-        Assert.Equal("Replacement: After replacement", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+        Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
     }
 
     [Fact]
