@@ -1,6 +1,21 @@
 namespace Wcl.Runtime;
 
 /// <summary>A reusable backend-neutral factory for turning a data item into a visual element.</summary>
+public sealed class WclControlTemplate
+{
+    private readonly Func<WclControl, UIElement> _factory;
+
+    public WclControlTemplate(Func<WclControl, UIElement> factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        _factory = factory;
+    }
+
+    public UIElement Build(WclControl templatedParent) =>
+        _factory(templatedParent ?? throw new ArgumentNullException(nameof(templatedParent)))
+        ?? throw new InvalidOperationException("A WCL control template must return a visual element.");
+}
+
 public sealed class WclDataTemplate
 {
     private readonly Func<object?, UIElement> _factory;
@@ -71,16 +86,20 @@ public class WclContentPresenter : FrameworkElement
         DependencyObject target, WclDataTemplate? oldValue, WclDataTemplate? newValue) =>
         ((WclContentPresenter)target).UpdatePresentedContent();
 
+    protected virtual UIElement? CreatePresentedContent() => ContentTemplate is not null
+        ? ContentTemplate.Build(Content)
+        : Content switch
+        {
+            null => null,
+            UIElement visual => visual,
+            _ => new WclTextBlock { Text = Content.ToString() ?? string.Empty }
+        };
+
+    protected void RefreshPresentedContent() => UpdatePresentedContent();
+
     private void UpdatePresentedContent()
     {
-        UIElement? next = ContentTemplate is not null
-            ? ContentTemplate.Build(Content)
-            : Content switch
-            {
-                null => null,
-                UIElement visual => visual,
-                _ => new WclTextBlock { Text = Content.ToString() ?? string.Empty }
-            };
+        var next = CreatePresentedContent();
 
         if (_presentedContent is FrameworkElement previousContent)
             previousContent.DisposeBindingsRecursively();

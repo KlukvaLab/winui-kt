@@ -1,7 +1,23 @@
 namespace Wcl.Runtime;
 
+/// <summary>Backend-neutral base for controls whose visual tree is supplied by a ControlTemplate.</summary>
+public class WclControl : WclContentControl
+{
+    public static readonly DependencyProperty<WclControlTemplate?> TemplateProperty =
+        DependencyProperty<WclControlTemplate?>.Register<WclControl>(
+            nameof(Template), new PropertyMetadata<WclControlTemplate?>(null, propertyChanged: OnTemplateChanged));
+
+    public WclControlTemplate? Template { get => GetValue(TemplateProperty); set => SetValue(TemplateProperty, value); }
+
+    protected override UIElement? CreatePresentedContent() =>
+        Template is null ? base.CreatePresentedContent() : Template.Build(this);
+
+    private static void OnTemplateChanged(DependencyObject target, WclControlTemplate? oldValue, WclControlTemplate? newValue) =>
+        ((WclControl)target).RefreshPresentedContent();
+}
+
 /// <summary>Backend-neutral button state and routed Click event.</summary>
-public class WclButton : WclContentControl
+public class WclButton : WclControl
 {
     /// <summary>Raised after the platform backend reports an activation.</summary>
     public static readonly WclRoutedEvent ClickEvent =
