@@ -63,21 +63,7 @@ internal sealed class WclAvaloniaElementProxy(Control nativeControl) : Framework
     }
 }
 
-internal sealed class WclAvaloniaElementProxy(Control nativeControl) : FrameworkElement
-{
-    public Control NativeControl { get; } = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
 
-    protected override WclSize MeasureOverride(WclSize availableSize)
-    {
-        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
-        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
-    }
-
-    protected override void ArrangeOverride(WclSize finalSize)
-    {
-        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
-    }
-}
 
 public interface IWclAvaloniaRuntimeControl
 {
