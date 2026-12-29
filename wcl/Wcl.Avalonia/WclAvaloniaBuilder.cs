@@ -315,10 +315,13 @@ public sealed class WclAvaloniaBuilder
     {
         var declarations = owner.PropertyElements.Where(property => property.Name == "ContentTemplate").ToArray();
         if (declarations.Length == 0) return null;
-        if (declarations.Length != 1 || declarations[0].DataTemplate is null)
-            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", declarations[0].Source);
+        if (declarations.Length != 1)
+            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", owner.Source);
+        var declaration = declarations[0]!;
+        if (declaration.DataTemplate is null)
+            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", declaration.Source);
 
-        var visualRoot = declarations[0].DataTemplate.VisualRoot;
+        var visualRoot = declaration.DataTemplate.VisualRoot;
         var inheritedScopes = resourceScopes.ToArray();
         return new WclDataTemplate(content =>
         {
@@ -348,10 +351,13 @@ public sealed class WclAvaloniaBuilder
     {
         var declarations = owner.PropertyElements.Where(property => property.Name == "Template").ToArray();
         if (declarations.Length == 0) return null;
-        if (declarations.Length != 1 || declarations[0].ControlTemplate is null)
-            throw new WclException("Template requires exactly one supported ControlTemplate.", declarations[0].Source);
+        if (declarations.Length != 1)
+            throw new WclException("Template requires exactly one supported ControlTemplate.", owner.Source);
+        var declaration = declarations[0]!;
+        if (declaration.ControlTemplate is null)
+            throw new WclException("Template requires exactly one supported ControlTemplate.", declaration.Source);
 
-        var visualRoot = declarations[0].ControlTemplate.VisualRoot;
+        var visualRoot = declaration.ControlTemplate.VisualRoot;
         ValidateTemplateNames(visualRoot);
         var inheritedScopes = resourceScopes.ToArray();
         return new WclControlTemplate(templatedParent =>

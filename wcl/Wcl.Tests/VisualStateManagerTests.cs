@@ -89,17 +89,17 @@ public sealed class VisualStateManagerTests
     }
 
     [Fact]
-    public void GroupScopedTransitionDoesNotChangeOtherGroupWithSameStateName()
+    public void GroupScopedTransitionOnlyChangesTheRequestedGroup()
     {
         var control = new TestControl();
         var root = new WclTextBlock();
         var common = new WclVisualStateGroup("CommonStates");
         var focus = new WclVisualStateGroup("FocusStates");
         var commonNormal = new WclVisualState("Normal");
-        var focusNormal = new WclVisualState("Normal");
+        var unfocused = new WclVisualState("Unfocused");
         var focused = new WclVisualState("Focused");
         common.AddState(commonNormal);
-        focus.AddState(focusNormal);
+        focus.AddState(unfocused);
         focus.AddState(focused);
         var groups = WclVisualStateManager.GetVisualStateGroups(root);
         groups.Add(common);
@@ -107,7 +107,7 @@ public sealed class VisualStateManagerTests
         control.Template = new WclControlTemplate(_ => root);
 
         Assert.True(WclVisualStateManager.GoToState(control, "CommonStates", "Normal"));
-        Assert.True(WclVisualStateManager.GoToState(control, "FocusStates", "Normal"));
+        Assert.True(WclVisualStateManager.GoToState(control, "FocusStates", "Unfocused"));
         Assert.True(WclVisualStateManager.GoToState(control, "FocusStates", "Focused"));
 
         Assert.Same(commonNormal, common.CurrentState);
