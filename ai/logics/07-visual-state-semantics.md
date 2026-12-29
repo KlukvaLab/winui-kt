@@ -66,12 +66,12 @@ Implemented:
 
 ### Step E — Transitions, triggers, and storyboards
 
-Implement these as separate milestones:
+Implemented bounded `VisualTransition.GeneratedDuration` support for named `Opacity`, `Width`, `Height`, `Margin`, and supported native `Padding` targets. The Avalonia backend registers one transition per native target/property and selects the active group's duration before its setters run. WCL framework-property changes are mirrored to native Avalonia controls so the native transitions observe the updates.
 
-- First: state changes with instantaneous behavior and correct value-source restoration.
-- Then: constrained `From`/`To` transition selection and generated transitions for explicitly supported interpolatable types.
-- Later: a bounded `StateTriggerBase` / `AdaptiveTrigger` subset with tested precedence.
-- Storyboards and keyframe animation require a separate animation value source and lifecycle model; do not treat them as ordinary local values.
+Still deferred:
+- constrained `From`/`To` transition selection;
+- `StateTriggerBase` / `AdaptiveTrigger` and trigger precedence;
+- Storyboards, keyframes, easing functions, and animation value-source lifecycle.
 
 ## 4. Initial WCL scope
 
@@ -79,7 +79,7 @@ The current implementation targets manual state changes and a narrow automatic B
 
 - custom VisualStateManager subclasses;
 - arbitrary StateTriggerBase subclasses and trigger arbitration;
-- Storyboard, keyframes, easing functions, and implicit generated animation;
+- Storyboard, keyframes, easing functions, and implicit generated animation beyond the bounded `GeneratedDuration` property subset;
 - dispatcher/thread-affinity parity;
 - unverified WinUI-specific conflict resolution for setters targeting the same property from different active groups.
 

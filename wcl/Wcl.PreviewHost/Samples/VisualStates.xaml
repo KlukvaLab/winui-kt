@@ -20,12 +20,18 @@
                                     <VisualState.Setters>
                                         <Setter Target="Label.Text" Value="Normal — waiting for input" />
                                         <Setter Target="Surface.Opacity" Value="1" />
+                                        <Setter Target="Surface.Width" Value="330" />
+                                        <Setter Target="Surface.Margin" Value="0" />
+                                        <Setter Target="Surface.Padding" Value="16" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="Label.Text" Value="PointerOver — pointer entered" />
                                         <Setter Target="Surface.Opacity" Value="0.72" />
+                                        <Setter Target="Surface.Width" Value="344" />
+                                        <Setter Target="Surface.Margin" Value="4" />
+                                        <Setter Target="Surface.Padding" Value="18" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
@@ -87,6 +93,6 @@
             </Button.Template>
         </Button>
 
-        <TextBlock Text="Current scope: Button input triggers, literal setters, and GeneratedDuration opacity transitions. Storyboards and keyframes are not implemented." />
+        <TextBlock Text="Current scope: Button input triggers, literal setters, and GeneratedDuration opacity/layout transitions. Storyboards and keyframes are not implemented." />
     </StackPanel>
 </Window>

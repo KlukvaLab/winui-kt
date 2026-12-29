@@ -346,6 +346,9 @@ internal static class WclAvaloniaControlSync
         target.IsEnabled = source.IsEnabled;
         target.Opacity = source.Opacity;
         target.IsVisible = source.Visibility == WclVisibility.Visible;
+        target.Width = source.Width;
+        target.Height = source.Height;
+        target.Margin = new Thickness(source.Margin.Left, source.Margin.Top, source.Margin.Right, source.Margin.Bottom);
     }
 
     private sealed record NativeControlHolder(Control Control);

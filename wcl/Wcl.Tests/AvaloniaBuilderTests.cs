@@ -1,3 +1,4 @@
+using Avalonia.Animation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -66,12 +67,30 @@ public sealed class AvaloniaBuilderTests
                                                 <VisualState.Setters>
                                                     <Setter Target="Label.Text" Value="Ready" />
                                                     <Setter Target="Surface.Opacity" Value="1" />
+                                                    <Setter Target="Surface.Width" Value="180" />
+                                                    <Setter Target="Surface.Margin" Value="4" />
+                                                    <Setter Target="Surface.Padding" Value="8" />
                                                 </VisualState.Setters>
                                             </VisualState>
                                             <VisualState x:Name="PointerOver">
                                                 <VisualState.Setters>
                                                     <Setter Target="Label.Text" Value="Hovered" />
                                                     <Setter Target="Surface.Opacity" Value="0.6" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                        <VisualStateGroup x:Name="SizeStates">
+                                            <VisualStateGroup.Transitions>
+                                                <VisualTransition GeneratedDuration="0:0:0.4" />
+                                            </VisualStateGroup.Transitions>
+                                            <VisualState x:Name="SizeCompact">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Surface.Width" Value="90" />
+                                                </VisualState.Setters>
+                                            </VisualState>
+                                            <VisualState x:Name="SizeExpanded">
+                                                <VisualState.Setters>
+                                                    <Setter Target="Surface.Width" Value="180" />
                                                 </VisualState.Setters>
                                             </VisualState>
                                         </VisualStateGroup>
@@ -95,9 +114,32 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal("Ready", label.Text);
         Assert.Equal(1d, surface.Opacity);
 
+        var nativeSurface = Assert.IsAssignableFrom<Control>(
+            surface.GetType().GetProperty("NativeControl")!.GetValue(surface));
+        Assert.Equal(180d, nativeSurface.Width);
+        Assert.Equal(new Thickness(4), nativeSurface.Margin);
+        Assert.Equal(new Thickness(8), Assert.IsType<Border>(nativeSurface).Padding);
+
         Assert.True(WclVisualStateManager.GoToState(button, "PointerOver"));
         Assert.Equal("Hovered", label.Text);
         Assert.Equal(0.6d, surface.Opacity);
+        var animatedProperties = nativeSurface.Transitions!
+            .OfType<TransitionBase>()
+            .Select(transition => transition.Property!.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("Opacity", animatedProperties);
+        Assert.Contains("Width", animatedProperties);
+        Assert.Contains("Margin", animatedProperties);
+        Assert.Contains("Padding", animatedProperties);
+
+        var widthTransition = nativeSurface.Transitions!.OfType<TransitionBase>()
+            .Single(transition => transition.Property == Layoutable.WidthProperty);
+        Assert.True(WclVisualStateManager.GoToState(button, "SizeStates", "SizeCompact"));
+        Assert.Equal(TimeSpan.FromMilliseconds(400), widthTransition.Duration);
+        Assert.Equal(90d, nativeSurface.Width);
+        Assert.True(WclVisualStateManager.GoToState(button, "SizeStates", "SizeExpanded"));
+        Assert.Equal(TimeSpan.FromMilliseconds(400), widthTransition.Duration);
+        Assert.Equal(180d, nativeSurface.Width);
     }
 
     [Fact]

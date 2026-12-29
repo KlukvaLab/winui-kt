@@ -73,7 +73,8 @@ VisualStateManager subset. XAML visual states support literal Setter targets fro
 an explicit property allow-list. Button interaction automatically updates
 CommonStates and FocusStates. A bounded `VisualTransition` supports one
 `VisualTransition` per group with `GeneratedDuration` from zero to one minute;
-its Avalonia backend currently animates only `Opacity` setters. `From`, `To`,
+its Avalonia backend animates supported `Opacity`, `Width`, `Height`, `Margin`,
+and `Padding` setters (where the native target exposes the corresponding property). `From`, `To`,
 `Storyboard`, keyframes and `StateTriggers` are not implemented.
 
 Unknown elements, properties, event names, namespaces and invalid property values
