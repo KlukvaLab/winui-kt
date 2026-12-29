@@ -45,6 +45,26 @@ public sealed record WclDataTemplateDefinition(WclElement VisualRoot, WclSourceL
 /// <summary>A restricted ControlTemplate definition with one visual root.</summary>
 public sealed record WclControlTemplateDefinition(WclElement VisualRoot, WclSourceLocation Source);
 
+/// <summary>Data-only definition of VisualStateManager.VisualStateGroups.</summary>
+public sealed record WclVisualStateGroupsDefinition(
+    IReadOnlyList<WclVisualStateGroupDefinition> Groups,
+    WclSourceLocation Source);
+
+public sealed record WclVisualStateGroupDefinition(
+    string Name,
+    IReadOnlyList<WclVisualStateDefinition> States,
+    WclSourceLocation Source);
+
+public sealed record WclVisualStateDefinition(
+    string Name,
+    IReadOnlyList<WclVisualStateSetterDefinition> Setters,
+    WclSourceLocation Source);
+
+public sealed record WclVisualStateSetterDefinition(
+    string Target,
+    string Value,
+    WclSourceLocation Source);
+
 public sealed record WclPropertyElement(
     string OwnerType,
     string Name,
@@ -70,6 +90,9 @@ public sealed record WclElement(
 {
     /// <summary>Gets property-element syntax such as Grid.RowDefinitions, separate from visual children.</summary>
     public IReadOnlyList<WclPropertyElement> PropertyElements { get; init; } = Array.Empty<WclPropertyElement>();
+
+    /// <summary>Gets attached visual-state groups declared on this element, if any.</summary>
+    public WclVisualStateGroupsDefinition? VisualStateGroups { get; init; }
 
     /// <summary>Gets the x:Key assigned when this element is declared inside a resource dictionary.</summary>
     public string? ResourceKey { get; init; }

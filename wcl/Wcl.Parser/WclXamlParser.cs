@@ -99,6 +99,7 @@ public static class WclXamlParser
         var properties = new List<WclProperty>();
         var events = new List<WclEvent>();
         var propertyElements = new List<WclPropertyElement>();
+        WclVisualStateGroupsDefinition? visualStateGroups = null;
 
         foreach (var attribute in element.Attributes())
         {
@@ -175,7 +176,9 @@ public static class WclXamlParser
                 var propertyName = childName[(separator + 1)..];
                 if (!string.Equals(child.Name.NamespaceName, PresentationNamespace, StringComparison.Ordinal))
                     throw new WclException("Property elements must use the supported presentation namespace.", GetLocation(child));
-                if (!string.Equals(ownerType, element.Name.LocalName, StringComparison.Ordinal))
+                var isVisualStateGroups = ownerType == "VisualStateManager" && propertyName == "VisualStateGroups";
+                if (!isVisualStateGroups &&
+                    !string.Equals(ownerType, element.Name.LocalName, StringComparison.Ordinal))
                     throw new WclException(
                         $"Property element '{childName}' does not belong to '{element.Name.LocalName}'.",
                         GetLocation(child));
@@ -189,7 +192,16 @@ public static class WclXamlParser
                 WclElement[] items;
                 WclDataTemplateDefinition? dataTemplate = null;
                 WclControlTemplateDefinition? controlTemplate = null;
-                if (propertyName == "Resources")
+                WclVisualStateGroupsDefinition? parsedVisualStateGroups = null;
+                if (isVisualStateGroups)
+                {
+                    if (visualStateGroups is not null)
+                        throw new WclException("VisualStateManager.VisualStateGroups can be declared only once per element.", GetLocation(child));
+                    parsedVisualStateGroups = ParseVisualStateGroups(child);
+                    visualStateGroups = parsedVisualStateGroups;
+                    items = Array.Empty<WclElement>();
+                }
+                else if (propertyName == "Resources")
                 {
                     items = child.Elements().Select(item => ParseElement(item, isResource: true)).ToArray();
                     foreach (var item in items)
@@ -250,7 +262,8 @@ public static class WclXamlParser
                 propertyElements.Add(new WclPropertyElement(ownerType, propertyName, items, GetLocation(child))
                 {
                     DataTemplate = dataTemplate,
-                    ControlTemplate = controlTemplate
+                    ControlTemplate = controlTemplate,
+                    VisualStateGroups = parsedVisualStateGroups
                 });
             }
             else
@@ -307,9 +320,137 @@ public static class WclXamlParser
             location)
         {
             PropertyElements = propertyElements,
+            VisualStateGroups = visualStateGroups,
             ResourceKey = resourceKey
         };
     }
+
+
+    private static WclVisualStateGroupsDefinition ParseVisualStateGroups(XElement propertyElement)
+    {
+        var source = GetLocation(propertyElement);
+        EnsurePropertyElementHasNoAttributesOrText(propertyElement, "VisualStateManager.VisualStateGroups");
+        var groups = new List<WclVisualStateGroupDefinition>();
+        var groupNames = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var groupElement in propertyElement.Elements())
+        {
+            EnsurePresentationElement(groupElement, "VisualStateGroup");
+            if (groupElement.Name.LocalName != "VisualStateGroup")
+                throw new WclException("VisualStateManager.VisualStateGroups may contain only VisualStateGroup elements.", GetLocation(groupElement));
+            var groupName = ReadRequiredXamlName(groupElement, "VisualStateGroup");
+            if (!groupNames.Add(groupName))
+                throw new WclException($"Visual state group '{groupName}' is duplicated.", GetLocation(groupElement));
+
+            var states = new List<WclVisualStateDefinition>();
+            var stateNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var stateElement in groupElement.Elements())
+            {
+                EnsurePresentationElement(stateElement, "VisualState");
+                if (stateElement.Name.LocalName != "VisualState")
+                    throw new WclException("VisualStateGroup may contain only VisualState elements in this subset.", GetLocation(stateElement));
+                var stateName = ReadRequiredXamlName(stateElement, "VisualState");
+                if (!stateNames.Add(stateName))
+                    throw new WclException($"Visual state '{stateName}' is duplicated in group '{groupName}'.", GetLocation(stateElement));
+
+                var setters = new List<WclVisualStateSetterDefinition>();
+                var setterTargets = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var setterCollection in stateElement.Elements())
+                {
+                    EnsurePresentationElement(setterCollection, "VisualState.Setters");
+                    if (setterCollection.Name.LocalName != "VisualState.Setters")
+                        throw new WclException("VisualState supports only the VisualState.Setters property element.", GetLocation(setterCollection));
+                    EnsurePropertyElementHasNoAttributesOrText(setterCollection, "VisualState.Setters");
+                    foreach (var setterElement in setterCollection.Elements())
+                    {
+                        EnsurePresentationElement(setterElement, "Setter");
+                        if (setterElement.Name.LocalName != "Setter")
+                            throw new WclException("VisualState.Setters may contain only Setter elements.", GetLocation(setterElement));
+                        var target = ReadRequiredAttribute(setterElement, "Target");
+                        var value = ReadRequiredAttribute(setterElement, "Value");
+                        foreach (var attribute in setterElement.Attributes())
+                        {
+                            if (attribute.IsNamespaceDeclaration) continue;
+                            if (attribute.Name.NamespaceName.Length != 0 ||
+                                attribute.Name.LocalName is not ("Target" or "Value"))
+                                throw new WclException($"Setter attribute '{attribute.Name}' is not supported.", GetLocation(attribute));
+                        }
+                        if (setterElement.Elements().Any() ||
+                            setterElement.Nodes().OfType<XText>().Any(text => !string.IsNullOrWhiteSpace(text.Value)))
+                            throw new WclException("Setter must be empty and specify Target and Value as attributes.", GetLocation(setterElement));
+                        ValidateSetterTarget(target, GetLocation(setterElement));
+                        if (value.Contains('{') || value.Contains('}'))
+                            throw new WclException("Visual-state Setter values must be literals in this WCL subset.", GetLocation(setterElement));
+                        if (!setterTargets.Add(target))
+                            throw new WclException($"Visual-state Setter target '{target}' is duplicated in state '{stateName}'.", GetLocation(setterElement));
+                        setters.Add(new WclVisualStateSetterDefinition(target, value, GetLocation(setterElement)));
+                    }
+                }
+                if (stateElement.Nodes().OfType<XText>().Any(text => !string.IsNullOrWhiteSpace(text.Value)))
+                    throw new WclException("VisualState cannot contain text.", GetLocation(stateElement));
+                states.Add(new WclVisualStateDefinition(stateName, setters, GetLocation(stateElement)));
+            }
+            groups.Add(new WclVisualStateGroupDefinition(groupName, states, GetLocation(groupElement)));
+        }
+
+        return new WclVisualStateGroupsDefinition(groups, source);
+    }
+
+    private static void EnsurePresentationElement(XElement element, string expected)
+    {
+        if (element.Name.NamespaceName != PresentationNamespace)
+            throw new WclException($"'{expected}' must use the supported presentation namespace.", GetLocation(element));
+    }
+
+    private static void EnsurePropertyElementHasNoAttributesOrText(XElement element, string name)
+    {
+        if (element.Attributes().Any(attribute => !attribute.IsNamespaceDeclaration))
+            throw new WclException($"Attributes on '{name}' are not supported.", GetLocation(element));
+        if (element.Nodes().OfType<XText>().Any(text => !string.IsNullOrWhiteSpace(text.Value)))
+            throw new WclException($"Text inside '{name}' is not supported.", GetLocation(element));
+    }
+
+    private static string ReadRequiredXamlName(XElement element, string kind)
+    {
+        string? name = null;
+        foreach (var attribute in element.Attributes())
+        {
+            if (attribute.IsNamespaceDeclaration) continue;
+            if ((attribute.Name.NamespaceName == XamlLanguageNamespace && attribute.Name.LocalName == "Name") ||
+                (attribute.Name.NamespaceName.Length == 0 && attribute.Name.LocalName == "Name"))
+            {
+                if (name is not null)
+                    throw new WclException($"{kind} cannot declare its name more than once.", GetLocation(attribute));
+                name = attribute.Value;
+            }
+            else
+                throw new WclException($"Attribute '{attribute.Name}' is not supported on {kind}.", GetLocation(attribute));
+        }
+        if (string.IsNullOrWhiteSpace(name))
+            throw new WclException($"{kind} must declare a non-empty x:Name.", GetLocation(element));
+        return name;
+    }
+
+    private static string ReadRequiredAttribute(XElement element, string name)
+    {
+        var attribute = element.Attribute(name);
+        if (attribute is null || string.IsNullOrWhiteSpace(attribute.Value))
+            throw new WclException($"Setter requires a non-empty '{name}' attribute.", GetLocation(element));
+        return attribute.Value.Trim();
+    }
+
+    private static void ValidateSetterTarget(string target, WclSourceLocation source)
+    {
+        var separator = target.LastIndexOf('.');
+        if (separator <= 0 || separator == target.Length - 1 ||
+            target.IndexOf('.') != separator ||
+            !IsIdentifier(target[..separator]) || !IsIdentifier(target[(separator + 1)..]))
+            throw new WclException("Setter Target must use the form 'ElementName.PropertyName'.", source);
+    }
+
+    private static bool IsIdentifier(string value) =>
+        value.Length > 0 && (char.IsLetter(value[0]) || value[0] == '_') &&
+        value.Skip(1).All(character => char.IsLetterOrDigit(character) || character == '_');
 
     private static WclStaticResourceReference? ParseStaticResourceReference(
         string value,
