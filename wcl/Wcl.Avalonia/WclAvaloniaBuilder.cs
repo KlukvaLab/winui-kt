@@ -935,7 +935,7 @@ public sealed class WclAvaloniaBuilder
                 }
                 case "Double":
                 {
-                    if (!string.Equals(resource.NamespaceUri, WclXamlParser.XamlLanguageNamespace, StringComparison.Ordinal))
+                    if (!string.Equals(resource.NamespaceUri, "http://schemas.microsoft.com/winfx/2006/xaml", StringComparison.Ordinal))
                         throw new WclException("Double resources must use the XAML language namespace (x:Double).", resource.Source);
                     if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
                         throw new WclException("Double resources cannot contain child or property elements.", resource.Source);
