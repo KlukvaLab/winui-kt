@@ -33,15 +33,15 @@ When active triggers tie, the first declared trigger wins. A VisualState is acti
 
 ### Step A — Dependency-property value sources
 
-Do this before applying state setters. The current `DependencyObject` supports only a local value and a metadata default. Calling `SetValue` directly from a state setter would overwrite the user's local value and would not correctly reveal it again when the state ends.
+Do this before applying state setters. WCL now implements a narrow visual-state value overlay in `DependencyObject`: effective values resolve from visual-state overlays first, then local values, then the metadata default. `SetValueFromVisualState` and `ClearValueFromVisualState` identify an overlay by a stable source token. Calling `SetValue` while an overlay is active updates the retained local value without replacing the effective overlay; clearing the overlay reveals the latest local value or the metadata default.
 
-Add an explicit, backend-neutral value-source layer with at least:
+The initial backend-neutral value-source layer is implemented and tested for:
 
 - metadata default;
 - local value;
-- active visual-state value.
+- one or more active visual-state values, keyed by source identity.
 
-The effective-value resolver must preserve the local value while a visual-state value is active. Changing or clearing the local value while a state is active must update the stored base value without removing the active state value. Removing the state value must reveal the latest local value, or the metadata default.
+The current WCL conflict policy is most-recently-applied overlay wins. This gives deterministic behavior for the low-level value store, but it is not claimed to match WinUI's conflict resolution across active groups. The future VisualStateManager must apply active groups in a stable order and add explicit tests before claiming compatibility.
 
 Keep the API generic and independent of Avalonia. Do not implement this by taking a one-time snapshot of a local value and restoring it later; that loses local changes made while the state is active.
 
