@@ -9,8 +9,26 @@ public class WclControl : WclContentControl
 
     public WclControlTemplate? Template { get => GetValue(TemplateProperty); set => SetValue(TemplateProperty, value); }
 
-    protected override UIElement? CreatePresentedContent() =>
-        Template is null ? base.CreatePresentedContent() : Template.Build(this);
+    private WclNameScope _templateNameScope = new();
+
+    /// <summary>Gets the isolated namescope for the currently instantiated ControlTemplate.</summary>
+    public WclNameScope TemplateNameScope => _templateNameScope;
+
+    /// <summary>Finds a named element in the current template instance, or null when absent.</summary>
+    public UIElement? FindTemplateName(string name) => _templateNameScope.FindName(name);
+
+    protected override UIElement? CreatePresentedContent()
+    {
+        if (Template is null)
+        {
+            _templateNameScope = new WclNameScope();
+            return base.CreatePresentedContent();
+        }
+
+        var root = Template.Build(this);
+        _templateNameScope = WclNameScope.CreateFromVisualTree(root);
+        return root;
+    }
 
     protected override void OnContentChanged()
     {

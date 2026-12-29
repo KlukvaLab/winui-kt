@@ -120,6 +120,7 @@ public sealed class WclAvaloniaBuilder
             var built = BuildRuntimeControlCore(element);
             if (GetRuntimeElement(built) is { } runtimeElement)
             {
+                runtimeElement.Name = element.Name;
                 foreach (var entry in localResources.Entries)
                     runtimeElement.Resources.Add(entry.Key, entry.Value);
             }
@@ -351,6 +352,7 @@ public sealed class WclAvaloniaBuilder
             throw new WclException("Template requires exactly one supported ControlTemplate.", declarations[0].Source);
 
         var visualRoot = declarations[0].ControlTemplate.VisualRoot;
+        ValidateTemplateNames(visualRoot);
         var inheritedScopes = resourceScopes.ToArray();
         return new WclControlTemplate(templatedParent =>
         {
@@ -375,6 +377,25 @@ public sealed class WclAvaloniaBuilder
                 while (pushedScopes > 0) { resourceScopes.Pop(); pushedScopes--; }
             }
         });
+    }
+
+    private static void ValidateTemplateNames(WclElement root)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<WclElement>();
+        pending.Push(root);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (!string.IsNullOrWhiteSpace(current.Name) && !names.Add(current.Name))
+                throw new WclException(
+                    $"The ControlTemplate contains duplicate name '{current.Name}'. Names must be unique within one template instance.",
+                    current.Source);
+
+            for (var index = current.Children.Count - 1; index >= 0; index--)
+                pending.Push(current.Children[index]);
+        }
     }
 
     private FrameworkElement BuildRuntimeChild(WclElement element, out Control nativeControl)

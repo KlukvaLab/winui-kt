@@ -527,6 +527,89 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void ControlTemplateCreatesAnIsolatedNamescopePerInstance()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <TextBlock x:Name="Outside" Text="Outside" />
+                    <Button x:Name="FirstButton" Content="First">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="TemplateRoot">
+                                    <Grid x:Name="TemplateLayout">
+                                        <ContentPresenter x:Name="ContentSlot" Content="{TemplateBinding Content}" />
+                                    </Grid>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <Button x:Name="SecondButton" Content="Second">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border x:Name="TemplateRoot">
+                                    <Grid x:Name="TemplateLayout">
+                                        <ContentPresenter x:Name="ContentSlot" Content="{TemplateBinding Content}" />
+                                    </Grid>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var first = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[1]);
+        var second = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[2]);
+
+        var firstRoot = Assert.IsAssignableFrom<WclBorder>(first.FindTemplateName("TemplateRoot"));
+        var firstLayout = Assert.IsType<WclGrid>(first.FindTemplateName("TemplateLayout"));
+        var firstContent = Assert.IsAssignableFrom<WclContentPresenter>(first.FindTemplateName("ContentSlot"));
+        var secondRoot = Assert.IsAssignableFrom<WclBorder>(second.FindTemplateName("TemplateRoot"));
+
+        Assert.Same(firstRoot, first.PresentedContent);
+        Assert.Same(first, firstRoot.Parent);
+        Assert.Same(firstLayout, firstContent.Parent);
+        Assert.NotSame(firstRoot, secondRoot);
+        Assert.Null(first.FindTemplateName("Outside"));
+        Assert.Null(first.FindTemplateName("MissingPart"));
+        Assert.Equal("FirstButton", first.Name);
+        Assert.Equal("SecondButton", second.Name);
+
+        first.Template = new WclControlTemplate(_ => new WclTextBlock { Name = "ReplacementPart", Text = "Replacement" });
+        Assert.Null(first.FindTemplateName("TemplateRoot"));
+        Assert.NotNull(first.FindTemplateName("ReplacementPart"));
+        Assert.Null(first.FindTemplateName("ContentSlot"));
+        Assert.NotSame(first.TemplateNameScope, second.TemplateNameScope);
+    }
+
+    [Fact]
+    public void ControlTemplateRejectsDuplicateNamesWithinOneTemplateScope()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button>
+                    <Button.Template>
+                        <ControlTemplate>
+                            <Grid>
+                                <TextBlock x:Name="Repeated" Text="A" />
+                                <TextBlock x:Name="Repeated" Text="B" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("duplicate name 'Repeated'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void DirectBuilderRejectsTemplateBindingWithoutRuntimeTemplateContext()
     {
         const string xaml = """
