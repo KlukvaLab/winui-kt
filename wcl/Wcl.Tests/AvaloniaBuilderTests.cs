@@ -134,6 +134,58 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderResolvesThicknessResourcesForPaddingAndMargin()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Thickness x:Key="ButtonPadding">8,4</Thickness>
+                    <Thickness x:Key="OuterMargin">1,2,3,4</Thickness>
+                </Window.Resources>
+                <Grid>
+                    <Button Content="Padded" Padding="{StaticResource ButtonPadding}" />
+                    <TextBlock Text="Margin" Margin="{StaticResource OuterMargin}" />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeGrid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(runtimeGrid.VisualChildren[0]);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(runtimeGrid.VisualChildren[1]);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var nativeText = Assert.IsType<TextBlock>(presenter.Children[1]);
+
+        Assert.Equal(new WclThickness(8, 4), runtimeButton.Padding);
+        Assert.Equal(new Thickness(8, 4), nativeButton.Padding);
+        Assert.Equal(new WclThickness(1, 2, 3, 4), runtimeText.Margin);
+        Assert.Equal(new Thickness(1, 2, 3, 4), nativeText.Margin);
+        Assert.True(runtimeGrid.Resources.TryGetValue("ButtonPadding", out var resource));
+        Assert.Equal(new WclThickness(8, 4), resource);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsThicknessResourceUsedAsBrush()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <Thickness x:Key="Spacing">4</Thickness>
+                </Window.Resources>
+                <TextBlock Foreground="{StaticResource Spacing}" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+
+        Assert.Contains("requires a brush", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BuildsAvaloniaWindowAndNestedControls()
     {
         var document = WclXamlParser.Parse(Sample);

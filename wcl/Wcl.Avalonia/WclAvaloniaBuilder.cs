@@ -181,14 +181,14 @@ public sealed class WclAvaloniaBuilder
                     switch (property.Name)
                     {
                         case "Padding":
-                            runtimeBorder.Padding = ParseRuntimeThickness(value, property.Source);
+                            runtimeBorder.Padding = ParseRuntimeThicknessProperty(property);
                             break;
                         case "Background":
                             nativeBorder.Background = ParseBrushProperty(property);
                             break;
                         case "Width": runtimeBorder.Width = ParseSize(value); break;
                         case "Height": runtimeBorder.Height = ParseSize(value); break;
-                        case "Margin": runtimeBorder.Margin = ParseRuntimeThickness(value, property.Source); break;
+                        case "Margin": runtimeBorder.Margin = ParseRuntimeThicknessProperty(property); break;
                         case "HorizontalAlignment": runtimeBorder.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
                         case "VerticalAlignment": runtimeBorder.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
                         case "IsEnabled": runtimeBorder.IsEnabled = bool.Parse(value); break;
@@ -320,7 +320,7 @@ public sealed class WclAvaloniaBuilder
                 {
                     case "Width": runtimeElement.Width = ParseSize(value); break;
                     case "Height": runtimeElement.Height = ParseSize(value); break;
-                    case "Margin": runtimeElement.Margin = ParseRuntimeThickness(value, property.Source); break;
+                    case "Margin": runtimeElement.Margin = ParseRuntimeThicknessProperty(property); break;
                     case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
                     case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
                     case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
@@ -365,14 +365,14 @@ public sealed class WclAvaloniaBuilder
                         SetForeground(GetNativeControl(runtimeElement), ParseBrushProperty(property), property.Source);
                         break;
                     case "Padding" when runtimeElement is Wcl.Runtime.WclButton button:
-                        button.Padding = ParseRuntimeThickness(value, property.Source);
+                        button.Padding = ParseRuntimeThicknessProperty(property);
                         break;
                     case "Padding" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
-                        textBox.Padding = ParseRuntimeThickness(value, property.Source);
+                        textBox.Padding = ParseRuntimeThicknessProperty(property);
                         break;
                     case "Width": runtimeElement.Width = ParseSize(value); break;
                     case "Height": runtimeElement.Height = ParseSize(value); break;
-                    case "Margin": runtimeElement.Margin = ParseRuntimeThickness(value, property.Source); break;
+                    case "Margin": runtimeElement.Margin = ParseRuntimeThicknessProperty(property); break;
                     case "HorizontalAlignment": runtimeElement.HorizontalAlignment = Enum.Parse<WclHorizontalAlignment>(value, true); break;
                     case "VerticalAlignment": runtimeElement.VerticalAlignment = Enum.Parse<WclVerticalAlignment>(value, true); break;
                     case "IsEnabled": runtimeElement.IsEnabled = bool.Parse(value); break;
@@ -620,10 +620,10 @@ public sealed class WclAvaloniaBuilder
                         control.IsVisible = Enum.Parse<WclVisibility>(value, ignoreCase: true) == WclVisibility.Visible;
                         break;
                     case "Margin":
-                        control.Margin = ParseThickness(value, property.Source);
+                        control.Margin = ParseThicknessProperty(property);
                         break;
                     case "Padding":
-                        SetPadding(control, ParseThickness(value, property.Source), property.Source);
+                        SetPadding(control, ParseThicknessProperty(property), property.Source);
                         break;
                     case "Background":
                         SetBackground(control, ParseBrushProperty(property), property.Source);
@@ -908,27 +908,56 @@ public sealed class WclAvaloniaBuilder
 
         foreach (var resource in resourceElements[0].Items)
         {
-            if (resource.TypeName != "SolidColorBrush")
-                throw new WclException(
-                    $"Resource type '{resource.TypeName}' is not supported. The current allow-list contains only SolidColorBrush.",
-                    resource.Source);
-            if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
-                throw new WclException("SolidColorBrush resources cannot contain child or property elements.", resource.Source);
+            object value;
+            switch (resource.TypeName)
+            {
+                case "SolidColorBrush":
+                {
+                    if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
+                        throw new WclException("SolidColorBrush resources cannot contain child or property elements.", resource.Source);
 
-            var unsupported = resource.Properties.FirstOrDefault(property => property.Name != "Color");
-            if (unsupported is not null)
-                throw new WclException(
-                    $"Property '{unsupported.Name}' is not supported on SolidColorBrush resources.",
-                    unsupported.Source);
+                    var unsupported = resource.Properties.FirstOrDefault(property => property.Name != "Color");
+                    if (unsupported is not null)
+                        throw new WclException(
+                            $"Property '{unsupported.Name}' is not supported on SolidColorBrush resources.",
+                            unsupported.Source);
 
-            var color = resource.FindProperty("Color");
-            if (color is null || string.IsNullOrWhiteSpace(color.Value))
-                throw new WclException("SolidColorBrush resources require a non-empty Color property.", resource.Source);
-            if (color.StaticResourceReference is not null)
-                throw new WclException("A SolidColorBrush Color cannot itself use StaticResource in this subset.", color.Source);
+                    var color = resource.FindProperty("Color");
+                    if (color is null || string.IsNullOrWhiteSpace(color.Value))
+                        throw new WclException("SolidColorBrush resources require a non-empty Color property.", resource.Source);
+                    if (color.StaticResourceReference is not null)
+                        throw new WclException("A SolidColorBrush Color cannot itself use StaticResource in this subset.", color.Source);
 
-            _ = ParseBrush(color.Value.Trim(), color.Source);
-            var value = new WclSolidColorBrush(color.Value.Trim());
+                    _ = ParseBrush(color.Value.Trim(), color.Source);
+                    value = new WclSolidColorBrush(color.Value.Trim());
+                    break;
+                }
+                case "Thickness":
+                {
+                    if (resource.Children.Count != 0 || resource.PropertyElements.Count != 0)
+                        throw new WclException("Thickness resources cannot contain child or property elements.", resource.Source);
+
+                    var unsupported = resource.Properties.FirstOrDefault(property => property.Name != "Value");
+                    if (unsupported is not null)
+                        throw new WclException(
+                            $"Property '{unsupported.Name}' is not supported on Thickness resources.",
+                            unsupported.Source);
+
+                    var thickness = resource.FindProperty("Value");
+                    if (thickness is null || string.IsNullOrWhiteSpace(thickness.Value))
+                        throw new WclException("Thickness resources require a non-empty text value.", resource.Source);
+                    if (thickness.StaticResourceReference is not null)
+                        throw new WclException("A Thickness value cannot itself use StaticResource in this subset.", thickness.Source);
+
+                    value = ParseRuntimeThickness(thickness.Value.Trim(), thickness.Source);
+                    break;
+                }
+                default:
+                    throw new WclException(
+                        $"Resource type '{resource.TypeName}' is not supported. The current allow-list contains SolidColorBrush and Thickness.",
+                        resource.Source);
+            }
+
             try
             {
                 dictionary.Add(resource.ResourceKey!, value);
@@ -946,21 +975,14 @@ public sealed class WclAvaloniaBuilder
         return new ResourceScope(dictionary, entries);
     }
 
-    private IBrush ParseBrushProperty(WclProperty property)
+    private object ResolveResourceValue(WclProperty property)
     {
-        if (property.StaticResourceReference is null)
-            return ParseBrush(property.Value.Trim(), property.Source);
-
-        var key = property.StaticResourceReference.Key;
+        var key = property.StaticResourceReference?.Key
+            ?? throw new ArgumentException("The property does not contain a StaticResource reference.", nameof(property));
         foreach (var scope in resourceScopes)
         {
-            if (!scope.TryGetValue(key, out var value))
-                continue;
-            if (value is not WclSolidColorBrush solidColorBrush)
-                throw new WclException(
-                    $"StaticResource '{key}' has type '{value!.GetType().Name}', but property '{property.Name}' requires a brush.",
-                    property.Source);
-            return ParseBrush(solidColorBrush.Color, property.Source);
+            if (scope.TryGetValue(key, out var value))
+                return value!;
         }
 
         throw new WclException(
@@ -968,13 +990,49 @@ public sealed class WclAvaloniaBuilder
             property.Source);
     }
 
+    private IBrush ParseBrushProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseBrush(property.Value.Trim(), property.Source);
+
+        if (ResolveResourceValue(property) is not WclSolidColorBrush solidColorBrush)
+        {
+            var actualType = ResolveResourceValue(property).GetType().Name;
+            throw new WclException(
+                $"StaticResource '{property.StaticResourceReference.Key}' has type '{actualType}', but property '{property.Name}' requires a brush.",
+                property.Source);
+        }
+        return ParseBrush(solidColorBrush.Color, property.Source);
+    }
+
+    private WclThickness ParseRuntimeThicknessProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseRuntimeThickness(property.Value.Trim(), property.Source);
+
+        return ResolveResourceValue(property) is WclThickness thickness
+            ? thickness
+            : throw new WclException(
+                $"StaticResource '{property.StaticResourceReference.Key}' has a value type that is not Thickness, but property '{property.Name}' requires Thickness.",
+                property.Source);
+    }
+
+    private Thickness ParseThicknessProperty(WclProperty property)
+    {
+        if (property.StaticResourceReference is null)
+            return ParseThickness(property.Value.Trim(), property.Source);
+
+        var thickness = ParseRuntimeThicknessProperty(property);
+        return new Thickness(thickness.Left, thickness.Top, thickness.Right, thickness.Bottom);
+    }
+
     private static void EnsureStaticResourcePropertySupported(WclProperty property)
     {
         if (property.StaticResourceReference is not null &&
-            property.Name is not ("Background" or "Foreground"))
+            property.Name is not ("Background" or "Foreground" or "Padding" or "Margin"))
         {
             throw new WclException(
-                $"StaticResource is currently supported only for Background and Foreground, not '{property.Name}'.",
+                $"StaticResource is currently supported only for Background, Foreground, Padding and Margin, not '{property.Name}'.",
                 property.Source);
         }
     }
