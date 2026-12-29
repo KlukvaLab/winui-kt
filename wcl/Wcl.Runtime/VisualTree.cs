@@ -2,6 +2,13 @@ using System.Collections.ObjectModel;
 
 namespace Wcl.Runtime;
 
+/// <summary>Describes a change to an element's effective data context.</summary>
+public sealed class WclDataContextChangedEventArgs(object? oldValue, object? newValue) : EventArgs
+{
+    public object? OldValue { get; } = oldValue;
+    public object? NewValue { get; } = newValue;
+}
+
 /// <summary>Base object for elements that participate in the WCL visual tree.</summary>
 public class UIElement : DependencyObject
 {
@@ -61,6 +68,7 @@ public class UIElement : DependencyObject
 
         child.Parent = this;
         _visualChildren.Add(child);
+        child.OnVisualParentChanged();
         OnVisualChildrenChanged();
     }
 
@@ -72,6 +80,7 @@ public class UIElement : DependencyObject
             return false;
 
         child.Parent = null;
+        child.OnVisualParentChanged();
         OnVisualChildrenChanged();
         return true;
     }
@@ -106,7 +115,8 @@ public class UIElement : DependencyObject
             _visualChildren.Add(newChild);
             newChild.Parent = this;
         }
-
+        oldChild?.OnVisualParentChanged();
+        newChild?.OnVisualParentChanged();
         OnVisualChildrenChanged();
     }
 
@@ -183,6 +193,8 @@ public class UIElement : DependencyObject
         }
     }
 
+    protected virtual void OnVisualParentChanged() { }
+
     /// <summary>Called after this element's visual-child collection changes.</summary>
     protected virtual void OnVisualChildrenChanged()
     {
@@ -200,6 +212,25 @@ public partial class FrameworkElement : UIElement
     /// <summary>Raised when a framework property changes and a backend should refresh its native element.</summary>
     public event EventHandler? StateChanged;
 
+    private FrameworkElement? _dataContextParent;
+    private object? _localDataContext;
+    private object? _lastEffectiveDataContext;
+    private bool _hasLocalDataContext;
+    public event EventHandler<WclDataContextChangedEventArgs>? DataContextChanged;
+    /// <summary>Gets or sets the local data context, or the value inherited from the visual parent.</summary>
+    public object? DataContext
+    {
+        get => _hasLocalDataContext ? _localDataContext : _dataContextParent?.DataContext;
+        set { _localDataContext = value; _hasLocalDataContext = true; RaiseDataContextChanged(DataContext); }
+    }
+    /// <summary>Clears the local value and resumes inheritance from the visual parent.</summary>
+    public void ClearDataContext()
+    {
+        if (!_hasLocalDataContext) return;
+        _localDataContext = null;
+        _hasLocalDataContext = false;
+        RaiseDataContextChanged(DataContext);
+    }
     /// <summary>Gets the resources declared directly on this element.</summary>
     public WclResourceDictionary Resources { get; } = new();
 
@@ -226,6 +257,20 @@ public partial class FrameworkElement : UIElement
 
     /// <summary>Notifies backend adapters that framework state changed.</summary>
     protected void NotifyStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
+    protected override void OnVisualParentChanged()
+    {
+        if (_dataContextParent is not null) _dataContextParent.DataContextChanged -= OnDataContextParentChanged;
+        _dataContextParent = Parent as FrameworkElement;
+        if (_dataContextParent is not null) _dataContextParent.DataContextChanged += OnDataContextParentChanged;
+        RaiseDataContextChanged(DataContext);
+    }
+    private void OnDataContextParentChanged(object? sender, WclDataContextChangedEventArgs args) => RaiseDataContextChanged(DataContext);
+    private void RaiseDataContextChanged(object? value)
+    {
+        var old = _lastEffectiveDataContext;
+        _lastEffectiveDataContext = value;
+        if (!ReferenceEquals(old, value)) DataContextChanged?.Invoke(this, new WclDataContextChangedEventArgs(old, value));
+    }
 
     /// <summary>Identifies the Width dependency property.</summary>
     public static readonly DependencyProperty<double> WidthProperty =

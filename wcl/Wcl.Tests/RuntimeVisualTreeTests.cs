@@ -155,6 +155,20 @@ public sealed class RuntimeVisualTreeTests
     }
 
     [Fact]
+    public void DataContextFlowsThroughVisualTreeAndSupportsLocalOverrideAndClear()
+    {
+        var root=new TestPanel();var child=new TestPanel();var leaf=new FrameworkElement();root.AddChild(child);child.AddChild(leaf);
+        var first=new object();var second=new object();root.DataContext=first;Assert.Same(first,child.DataContext);Assert.Same(first,leaf.DataContext);
+        child.DataContext=second;Assert.Same(second,leaf.DataContext);root.DataContext=new object();Assert.Same(second,leaf.DataContext);
+        child.ClearDataContext();Assert.Same(root.DataContext,leaf.DataContext);
+    }
+    [Fact]
+    public void DataContextInheritanceTracksVisualReparenting()
+    {
+        var a=new TestPanel();var b=new TestPanel();var child=new FrameworkElement();var ca=new object();var cb=new object();a.DataContext=ca;b.DataContext=cb;
+        a.AddChild(child);Assert.Same(ca,child.DataContext);a.RemoveChild(child);b.AddChild(child);Assert.Same(cb,child.DataContext);
+    }
+    [Fact]
     public void NameScopeResolvesAndRejectsDuplicateNames()
     {
         var scope = new WclNameScope();

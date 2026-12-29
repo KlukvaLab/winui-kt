@@ -259,6 +259,22 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesSimpleBindingAsTypedDataOnlyReference()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Title}" /></Window>
+            """;
+        var property=Assert.Single(WclXamlParser.Parse(xaml).Root.Children[0].Properties);
+        Assert.Equal("Title",property.BindingReference?.Path);Assert.Equal("{Binding Title}",property.Value);
+    }
+    [Theory]
+    [InlineData("{Binding}")][InlineData("{Binding Title.Name}")][InlineData("{Binding Title, Mode=OneWay}")][InlineData("{Binding Title")]
+    public void RejectsUnsupportedOrMalformedBindingPaths(string expression)
+    {
+        var xaml=$"""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{expression}" /></Window>""";
+        var exception=Assert.Throws<WclException>(()=>WclXamlParser.Parse(xaml));Assert.Contains("Binding",exception.Message,StringComparison.Ordinal);Assert.True(exception.Location.Line>0);
+    }
+    [Fact]
     public void LeavesOtherMarkupExtensionTextUnexecuted()
     {
         const string xaml = """

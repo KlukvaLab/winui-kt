@@ -77,7 +77,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ### Phase 6 — Binding and application integration
 
-- [ ] Implement DataContext and a safe subset of Binding (path, mode, fallback/null values as scoped).
+- [x] Add inherited runtime DataContext with local override/clear behavior and change notifications.
+- [x] Parse a data-only single-property Binding path and resolve it for TextBlock.Text / TextBox.Text in the Avalonia runtime builder.
+- [ ] Extend Binding targets, nested paths, modes, fallback/null values, validation, and lifecycle semantics.
 - [ ] Add ElementName and RelativeSource only after namescope and visual-tree semantics are stable.
 - [ ] Research `x:Bind` separately; it requires compile-time code generation and is not part of the initial runtime subset.
 - [ ] Define a versioned Designer ↔ WCL request/response contract and preview update lifecycle before IPC work.
@@ -106,9 +108,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Materialize the typed DataTemplate IR as a runtime WclDataTemplate only after defining the safe binding/DataContext contract.
-2. Add a narrow, tested Binding path resolver and DataContext inheritance.
-3. Add template lifecycle/update semantics, then consider application/theme resource scopes.
+1. Materialize the typed DataTemplate IR as a runtime WclDataTemplate using the now-established Binding/DataContext subset.
+2. Add template lifecycle/update semantics and binding disposal/rebinding guarantees.
+3. Consider application/theme resource scopes, then broaden Binding paths and target properties.
 
 ## Verification commands
 
