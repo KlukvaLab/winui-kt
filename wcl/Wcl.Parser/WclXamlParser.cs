@@ -506,8 +506,9 @@ public static class WclXamlParser
         if (!expression.EndsWith("}", StringComparison.Ordinal)) throw new WclException("Binding markup extension must end with '}'.", source);
         var body = expression[1..^1].Trim();
         var path = body["Binding".Length..].Trim();
-        if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('.') || path.Contains('[') || path.Contains(']') || path.Contains('{') || path.Contains('}') || !(char.IsLetter(path[0]) || path[0] == '_') || path.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
-            throw new WclException("Binding supports exactly one simple property name (for example {Binding Title}).", source);
+        if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('[') || path.Contains(']') || path.Contains('{') || path.Contains('}') ||
+            path.Split('.').Any(segment => segment.Length == 0 || !(char.IsLetter(segment[0]) || segment[0] == '_') || segment.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_'))))
+            throw new WclException("Binding supports dot-separated public property paths (for example {Binding Customer.Name}).", source);
         return new WclBindingReference(path);
     }
 

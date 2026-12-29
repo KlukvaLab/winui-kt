@@ -318,8 +318,17 @@ public sealed class ParserTests
         var property=Assert.Single(WclXamlParser.Parse(xaml).Root.Children[0].Properties);
         Assert.Equal("Title",property.BindingReference?.Path);Assert.Equal("{Binding Title}",property.Value);
     }
+
+    [Fact]
+    public void ParsesNestedBindingPropertyPath()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Customer.DisplayName}" /></Window>""";
+        var property = Assert.Single(WclXamlParser.Parse(xaml).Root.Children[0].Properties);
+        Assert.Equal("Customer.DisplayName", property.BindingReference?.Path);
+    }
+
     [Theory]
-    [InlineData("{Binding}")][InlineData("{Binding Title.Name}")][InlineData("{Binding Title, Mode=OneWay}")][InlineData("{Binding Title")]
+    [InlineData("{Binding}")][InlineData("{Binding .Title")][InlineData("{Binding Title..Name}")][InlineData("{Binding Title.}")][InlineData("{Binding Title, Mode=OneWay}")][InlineData("{Binding Title")]
     public void RejectsUnsupportedOrMalformedBindingPaths(string expression)
     {
         var xaml=$"""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{expression}" /></Window>""";

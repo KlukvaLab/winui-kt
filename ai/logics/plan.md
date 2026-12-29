@@ -118,7 +118,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
+1. Add `ElementName` and `RelativeSource` binding sources using template/visual namescopes and explicit ancestor resolution.
 2. Expand resource support to application-level scopes and XAML DynamicResource materialization.
 3. Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 

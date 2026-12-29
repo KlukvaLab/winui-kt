@@ -612,6 +612,61 @@ public sealed class AvaloniaBuilderTests
         presenter.RuntimeRoot.DataContext=new BindingTestModel("Replacement context");Assert.Equal("Replacement context",nativeText.Text);
     }
     [Fact]
+    public void RuntimeBuilderTracksNestedBindingPropertiesAndIntermediateReplacement()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Customer.DisplayName}" /></Window>""";
+        var model = new NestedBindingModel(new CustomerModel("First"));
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var nativeText = Assert.IsType<TextBlock>(window.Content);
+        Assert.Equal("First", nativeText.Text);
+
+        var originalCustomer = model.Customer!;
+        originalCustomer.DisplayName = "Updated";
+        Assert.Equal("Updated", nativeText.Text);
+
+        model.Customer = new CustomerModel("Replacement");
+        Assert.Equal("Replacement", nativeText.Text);
+        originalCustomer.DisplayName = "Detached old object";
+        Assert.Equal("Replacement", nativeText.Text);
+        model.Customer!.DisplayName = "After replacement";
+        Assert.Equal("After replacement", nativeText.Text);
+    }
+
+    [Fact]
+    public void RuntimeBindingHandlesNullIntermediateObjectsAndReattachment()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Customer.DisplayName}" /></Window>""";
+        var model = new NestedBindingModel(null);
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var nativeText = Assert.IsType<TextBlock>(window.Content);
+        Assert.Equal(string.Empty, nativeText.Text);
+        model.Customer = new CustomerModel("Attached later");
+        Assert.Equal("Attached later", nativeText.Text);
+    }
+
+    private sealed class NestedBindingModel(CustomerModel? customer) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private CustomerModel? _customer = customer;
+        public CustomerModel? Customer
+        {
+            get => _customer;
+            set { if (ReferenceEquals(_customer, value)) return; _customer = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Customer))); }
+        }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private sealed class CustomerModel(string displayName) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _displayName = displayName;
+        public string DisplayName
+        {
+            get => _displayName;
+            set { if (_displayName == value) return; _displayName = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DisplayName))); }
+        }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    [Fact]
     public void RuntimeBuilderBindsTextBoxTextToDataContext()
     {
         const string xaml="""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBox Text="{Binding Name}" /></Window>""";
