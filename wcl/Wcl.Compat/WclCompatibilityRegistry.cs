@@ -15,6 +15,8 @@ public enum WclControlKind
     ComboBox,
     ComboBoxItem,
     ItemsControl,
+    ListView,
+    ListViewItem,
     ScrollViewer,
     TextBox
 }
@@ -70,6 +72,12 @@ public static class WclCompatibilityRegistry
             ["ItemsControl"] = Create("ItemsControl", "WCL.ItemsControl", WclControlKind.ItemsControl,
                 new[] { "Style", "Width", "Height", "Margin", "Foreground", "HorizontalAlignment",
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["ListView"] = Create("ListView", "WCL.ListView", WclControlKind.ListView,
+                new[] { "Style", "Width", "Height", "Margin", "SelectedIndex", "HorizontalAlignment",
+                    "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
+                new[] { "SelectionChanged" }),
+            ["ListViewItem"] = Create("ListViewItem", "WCL.ListViewItem", WclControlKind.ListViewItem,
+                new[] { "Content", "IsEnabled" }),
             ["ScrollViewer"] = Create("ScrollViewer", "WCL.ScrollViewer", WclControlKind.ScrollViewer,
                 new[] { "Style", "Width", "Height", "Margin", "Content", "HorizontalScrollBarVisibility",
                     "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "HorizontalAlignment",

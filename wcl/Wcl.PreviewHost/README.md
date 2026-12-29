@@ -62,3 +62,8 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## ItemsControl sample
 
 `Samples/ItemsControl.xaml` demonstrates a static list of `TextBlock` entries. In this initial subset each child must contain only one literal `Text` value; WCL snapshots those strings into its runtime item model and projects them into Avalonia's native `ItemsControl`. Avalonia supplies the default vertical item presentation. Per-item properties, visual child controls, `ItemsSource`, data templates, item bindings, selection and virtualization are not implemented yet.
+
+
+## ListView sample
+
+`Samples/ListView.xaml` demonstrates static `ListViewItem` entries, a disabled item and an initial `SelectedIndex`. Each item currently requires literal string `Content`; `IsEnabled` is optional. Selection state and routed `SelectionChanged` are stored by WCL Runtime, while Avalonia's native ListBox supplies the list visuals, keyboard navigation and interaction.

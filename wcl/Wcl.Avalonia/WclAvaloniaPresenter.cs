@@ -311,6 +311,68 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
     }
 }
 
+internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAvaloniaRuntimeControl
+{
+    private IReadOnlyList<WclListViewItemData>? _nativeItemsSnapshot;
+    private bool _syncing;
+
+    public WclAvaloniaListViewProxy(global::Wcl.Controls.WclListView nativeControl)
+    {
+        NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        StateChanged += (_, _) => SyncToNative();
+        NativeControl.SelectionChanged += (_, _) =>
+        {
+            if (!_syncing)
+                SelectedIndex = NativeControl.SelectedIndex;
+        };
+        SyncToNative();
+    }
+
+    public global::Wcl.Controls.WclListView NativeControl { get; }
+    Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        _ = base.MeasureOverride(availableSize);
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        base.ArrangeOverride(finalSize);
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+
+    private void SyncToNative()
+    {
+        _syncing = true;
+        try
+        {
+            if (!ReferenceEquals(_nativeItemsSnapshot, Items))
+            {
+                NativeControl.Items.Clear();
+                foreach (var item in Items)
+                {
+                    NativeControl.Items.Add(new global::Wcl.Controls.WclListViewItem
+                    {
+                        Content = item.Content,
+                        IsEnabled = item.IsEnabled
+                    });
+                }
+                _nativeItemsSnapshot = Items;
+            }
+
+            NativeControl.SelectedIndex = SelectedIndex;
+            WclAvaloniaControlSync.Sync(this, NativeControl);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+}
+
 internal sealed class WclAvaloniaScrollViewerProxy : WclScrollViewer, IWclAvaloniaRuntimeControl
 {
     public WclAvaloniaScrollViewerProxy(global::Wcl.Controls.WclScrollViewer nativeControl)

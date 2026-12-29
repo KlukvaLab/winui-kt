@@ -1,0 +1,13 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL ListView" Width="560" Height="360">
+    <StackPanel Margin="24" Spacing="12">
+        <TextBlock Text="Static ListView items with single selection" />
+        <ListView Height="220" SelectedIndex="1">
+            <ListViewItem Content="First entry" />
+            <ListViewItem Content="Second entry — selected initially" />
+            <ListViewItem Content="Third entry" />
+            <ListViewItem Content="Unavailable entry" IsEnabled="False" />
+        </ListView>
+        <TextBlock Text="SelectedIndex and SelectionChanged are owned by WCL Runtime; list interaction and visuals use Avalonia ListBox." />
+    </StackPanel>
+</Window>

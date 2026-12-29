@@ -156,6 +156,92 @@ public class WclCheckBox : WclControl
     }
 }
 
+/// <summary>One static item in the initial WCL ListView subset.</summary>
+public sealed record WclListViewItemData(string Content, bool IsEnabled = true);
+
+/// <summary>Event arguments for a WCL ListView selection change.</summary>
+public sealed class WclListViewSelectionChangedEventArgs : WclRoutedEventArgs
+{
+    public WclListViewSelectionChangedEventArgs(
+        int oldSelectedIndex,
+        int newSelectedIndex,
+        WclListViewItemData? oldSelectedItem,
+        WclListViewItemData? newSelectedItem)
+        : base(WclListView.SelectionChangedEvent)
+    {
+        OldSelectedIndex = oldSelectedIndex;
+        NewSelectedIndex = newSelectedIndex;
+        OldSelectedItem = oldSelectedItem;
+        NewSelectedItem = newSelectedItem;
+    }
+
+    public int OldSelectedIndex { get; }
+    public int NewSelectedIndex { get; }
+    public WclListViewItemData? OldSelectedItem { get; }
+    public WclListViewItemData? NewSelectedItem { get; }
+}
+
+/// <summary>Backend-neutral ListView with static items and single index selection.</summary>
+public class WclListView : WclControl
+{
+    public static readonly DependencyProperty<int> SelectedIndexProperty =
+        DependencyProperty<int>.Register<WclListView>(
+            nameof(SelectedIndex), new PropertyMetadata<int>(-1, value => value >= -1, OnSelectedIndexChanged));
+
+    public static readonly WclRoutedEvent SelectionChangedEvent =
+        WclRoutedEvent.Register<WclListView>("SelectionChanged", WclRoutingStrategy.Bubble);
+
+    private IReadOnlyList<WclListViewItemData> _items = Array.AsReadOnly(Array.Empty<WclListViewItemData>());
+
+    /// <summary>Gets the immutable snapshot of the ListView's static items.</summary>
+    public IReadOnlyList<WclListViewItemData> Items => _items;
+
+    /// <summary>Gets or sets the selected item index, or -1 when no item is selected.</summary>
+    public int SelectedIndex { get => GetValue(SelectedIndexProperty); set => SetValue(SelectedIndexProperty, value); }
+
+    /// <summary>Gets the selected item, or null when no item is selected.</summary>
+    public WclListViewItemData? SelectedItem =>
+        SelectedIndex >= 0 && SelectedIndex < _items.Count ? _items[SelectedIndex] : null;
+
+    /// <summary>Replaces all static items while retaining a valid selected index.</summary>
+    public void SetItems(IEnumerable<WclListViewItemData> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var oldIndex = SelectedIndex;
+        var oldItem = SelectedItem;
+        var replacement = items.ToArray();
+        if (replacement.Any(item => item is null))
+            throw new ArgumentException("ListView items cannot contain null entries.", nameof(items));
+
+        if (oldIndex >= replacement.Length)
+            SelectedIndex = -1;
+
+        _items = Array.AsReadOnly(replacement);
+        if (oldIndex >= 0 && oldIndex < replacement.Length && !Equals(oldItem, SelectedItem))
+            RaiseSelectionChanged(oldIndex, oldIndex, oldItem, SelectedItem);
+
+        NotifyStateChanged();
+    }
+
+    private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)
+    {
+        var listView = (WclListView)target;
+        if (newValue >= listView.Items.Count)
+            throw new ArgumentOutOfRangeException(nameof(newValue), newValue,
+                "SelectedIndex must be -1 or refer to an existing ListView item.");
+        listView.RaiseSelectionChanged(oldValue, newValue,
+            listView.GetItem(oldValue), listView.GetItem(newValue));
+        listView.NotifyStateChanged();
+    }
+
+    private WclListViewItemData? GetItem(int index) =>
+        index >= 0 && index < _items.Count ? _items[index] : null;
+
+    private void RaiseSelectionChanged(int oldIndex, int newIndex,
+        WclListViewItemData? oldItem, WclListViewItemData? newItem) =>
+        RaiseEvent(new WclListViewSelectionChangedEventArgs(oldIndex, newIndex, oldItem, newItem));
+}
+
 /// <summary>One static text item in the initial WCL ItemsControl subset.</summary>
 public sealed record WclItemsControlItem(string Text);
 
