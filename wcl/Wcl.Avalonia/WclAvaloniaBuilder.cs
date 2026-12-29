@@ -142,7 +142,11 @@ public sealed class WclAvaloniaBuilder
             if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
                 throw new WclException("Button Content cannot be set both as an attribute and as a child element.", element.Source);
 
+            var dataTemplate = CreateRuntimeDataTemplate(element);
+            if (dataTemplate is not null && element.Children.Count == 1)
+                throw new WclException("Button cannot combine visual child content and ContentTemplate in this WCL subset.", element.Source);
             ApplyRuntimeLeafProperties(runtimeButton, element);
+            if (dataTemplate is not null) runtimeButton.ContentTemplate = dataTemplate;
             if (element.Children.Count == 1)
             {
                 var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
@@ -228,7 +232,11 @@ public sealed class WclAvaloniaBuilder
             if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
                 throw new WclException("ContentPresenter Content cannot be set both as an attribute and as a child element.", element.Source);
 
+            var dataTemplate = CreateRuntimeDataTemplate(element);
+            if (dataTemplate is not null && element.Children.Count == 1)
+                throw new WclException("ContentPresenter cannot combine visual child content and ContentTemplate in this WCL subset.", element.Source);
             ApplyRuntimeLeafProperties(runtimePresenter, element);
+            if (dataTemplate is not null) runtimePresenter.ContentTemplate = dataTemplate;
             if (element.Children.Count == 1)
             {
                 var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);
@@ -294,6 +302,39 @@ public sealed class WclAvaloniaBuilder
         FrameworkElement frameworkElement => frameworkElement,
         _ => null
     };
+
+    private WclDataTemplate? CreateRuntimeDataTemplate(WclElement owner)
+    {
+        var declarations = owner.PropertyElements.Where(property => property.Name == "ContentTemplate").ToArray();
+        if (declarations.Length == 0) return null;
+        if (declarations.Length != 1 || declarations[0].DataTemplate is null)
+            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", declarations[0].Source);
+
+        var visualRoot = declarations[0].DataTemplate.VisualRoot;
+        var inheritedScopes = resourceScopes.ToArray();
+        return new WclDataTemplate(content =>
+        {
+            var pushedScopes = 0;
+            try
+            {
+                for (var index = inheritedScopes.Length - 1; index >= 0; index--)
+                {
+                    resourceScopes.Push(inheritedScopes[index]);
+                    pushedScopes++;
+                }
+                var built = BuildRuntimeControl(visualRoot);
+                var runtimeRoot = GetRuntimeElement(built)
+                    ?? throw new WclException("The DataTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
+                WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
+                runtimeRoot.DataContext = content;
+                return runtimeRoot;
+            }
+            finally
+            {
+                while (pushedScopes > 0) { resourceScopes.Pop(); pushedScopes--; }
+            }
+        });
+    }
 
     private FrameworkElement BuildRuntimeChild(WclElement element, out Control nativeControl)
     {
@@ -509,6 +550,10 @@ public sealed class WclAvaloniaBuilder
     private Control BuildControl(WclElement element, Func<WclElement, Control> buildChild)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
+        var unsupportedTemplate = element.PropertyElements.FirstOrDefault(property => property.Name == "ContentTemplate");
+        if (unsupportedTemplate is not null)
+            throw new WclException("DataTemplate rendering is available only through BuildRuntimeWindow in this WCL subset.", unsupportedTemplate.Source);
+
         Control control = descriptor.Kind switch
         {
             WclControlKind.Grid => new Grid(),

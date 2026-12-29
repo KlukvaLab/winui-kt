@@ -440,6 +440,52 @@ public sealed class AvaloniaBuilderTests
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
     [Fact]
+    public void RuntimeButtonMaterializesContentTemplateAndBindsItsContent()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Hello"><Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding Length}" /></DataTemplate></Button.ContentTemplate></Button>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
+        Assert.Equal("5", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
+    public void RuntimeContentPresenterMaterializesTemplateWithDataContextAndParentResources()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources><SolidColorBrush x:Key="AccentBrush" Color="#FF336699" /></Window.Resources>
+                <Grid><ContentPresenter Content="placeholder"><ContentPresenter.ContentTemplate><DataTemplate><TextBlock Text="{Binding Title}" Foreground="{StaticResource AccentBrush}" /></DataTemplate></ContentPresenter.ContentTemplate></ContentPresenter></Grid>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var contentPresenter = Assert.IsAssignableFrom<WclContentPresenter>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeHost = Assert.IsType<Border>(Assert.Single(presenter.Children));
+        var first = new TemplateItem("First"); contentPresenter.Content = first;
+        var firstRuntime = Assert.IsAssignableFrom<WclTextBlock>(contentPresenter.PresentedContent);
+        var firstNative = Assert.IsType<TextBlock>(nativeHost.Child);
+        Assert.Equal("First", firstNative.Text);
+        Assert.Equal(Color.Parse("#FF336699"), Assert.IsAssignableFrom<ISolidColorBrush>(firstNative.Foreground).Color);
+        var second = new TemplateItem("Second"); contentPresenter.Content = second;
+        var secondNative = Assert.IsType<TextBlock>(nativeHost.Child);
+        Assert.Equal("Second", secondNative.Text);
+        first.Title = "Detached update";
+        Assert.Equal("First", firstRuntime.Text);
+        Assert.Equal("Second", secondNative.Text);
+    }
+
+    private sealed class TemplateItem(string title) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _title = title;
+        public string Title { get => _title; set { if (_title == value) return; _title = value; PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Title))); } }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    [Fact]
     public void RuntimeButtonAndTextBoxSynchronizeWithAvaloniaAndRouteClick()
     {
         const string xaml = """

@@ -62,7 +62,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add finite non-negative `x:Double` resource materialization and resolve `Width`, `Height` and `Opacity` references.
 - [ ] Add theme-aware lookup and dynamic resource updates.
 - [ ] Add styles/setters and explicit target-type validation.
-- [ ] Add control/data template subset and visual states.
+- [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
+- [ ] Expand template support to additional owners, template resources, selectors, visual states, and full lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
 
 **Exit criteria:** a sample can define and resolve local resources/styles predictably; unsupported template features produce source-aware diagnostics.
@@ -108,9 +109,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Materialize the typed DataTemplate IR as a runtime WclDataTemplate using the now-established Binding/DataContext subset.
-2. Add template lifecycle/update semantics and binding disposal/rebinding guarantees.
-3. Consider application/theme resource scopes, then broaden Binding paths and target properties.
+1. Expand template lifecycle and disposal/rebinding coverage; add ControlTemplate only after a separate contract.
+2. Consider application/theme resource scopes.
+3. Broaden Binding paths and target properties after templates stabilize.
 
 ## Verification commands
 

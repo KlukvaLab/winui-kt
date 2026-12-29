@@ -212,6 +212,9 @@ public static class WclXamlParser
                             GetLocation(child));
 
                     var parsedTemplate = ParseElement(templateElements[0]);
+                    if (parsedTemplate.Properties.Count != 0 || parsedTemplate.PropertyElements.Count != 0 ||
+                        parsedTemplate.Events.Count != 0 || parsedTemplate.Name is not null || parsedTemplate.ResourceKey is not null)
+                        throw new WclException("DataTemplate attributes, resources, and events are not supported in this WCL subset.", parsedTemplate.Source);
                     if (parsedTemplate.Children.Count != 1)
                         throw new WclException(
                             "DataTemplate must contain exactly one root visual element.",

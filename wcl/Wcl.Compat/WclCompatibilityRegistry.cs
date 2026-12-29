@@ -91,7 +91,11 @@ public static class WclCompatibilityRegistry
                 propertyElement.Name is "RowDefinitions" or "ColumnDefinitions";
             var isResources = propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "Resources";
-            if (!isGridDefinitions && !isResources)
+            var isContentTemplate = (descriptor.Kind is WclControlKind.Button or WclControlKind.ContentPresenter) &&
+                propertyElement.OwnerType == element.TypeName &&
+                propertyElement.Name == "ContentTemplate" &&
+                propertyElement.DataTemplate is not null;
+            if (!isGridDefinitions && !isResources && !isContentTemplate)
             {
                 throw new WclException(
                     $"Property element '{propertyElement.OwnerType}.{propertyElement.Name}' is not supported on '{element.TypeName}'.",

@@ -216,6 +216,7 @@ public partial class FrameworkElement : UIElement
     private object? _localDataContext;
     private object? _lastEffectiveDataContext;
     private bool _hasLocalDataContext;
+    private readonly List<IDisposable> _bindings = new();
     public event EventHandler<WclDataContextChangedEventArgs>? DataContextChanged;
     /// <summary>Gets or sets the local data context, or the value inherited from the visual parent.</summary>
     public object? DataContext
@@ -270,6 +271,14 @@ public partial class FrameworkElement : UIElement
         var old = _lastEffectiveDataContext;
         _lastEffectiveDataContext = value;
         if (!ReferenceEquals(old, value)) DataContextChanged?.Invoke(this, new WclDataContextChangedEventArgs(old, value));
+    }
+
+    internal void RegisterBinding(IDisposable binding) => _bindings.Add(binding);
+    internal void UnregisterBinding(IDisposable binding) => _bindings.Remove(binding);
+    internal void DisposeBindingsRecursively()
+    {
+        foreach (var child in VisualChildren.OfType<FrameworkElement>().ToArray()) child.DisposeBindingsRecursively();
+        foreach (var binding in _bindings.ToArray()) binding.Dispose();
     }
 
     /// <summary>Identifies the Width dependency property.</summary>
