@@ -92,7 +92,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add inherited runtime DataContext with local override/clear behavior and change notifications.
 - [x] Parse a data-only single-property Binding path and resolve it for TextBlock.Text / TextBox.Text in the Avalonia runtime builder.
 - [ ] Extend Binding targets, nested paths, modes, fallback/null values, validation, and lifecycle semantics.
-- [ ] Add ElementName and RelativeSource only after namescope and visual-tree semantics are stable.
+- [x] Add one-way `ElementName` bindings through active namescopes and `RelativeSource FindAncestor` with `AncestorType` / `AncestorLevel`; re-resolve on name registration and visual-tree reparenting. The current Avalonia builder materializes these sources for `TextBlock.Text` and `TextBox.Text`.
 - [ ] Research `x:Bind` separately; it requires compile-time code generation and is not part of the initial runtime subset.
 - [ ] Define a versioned Designer ↔ WCL request/response contract and preview update lifecycle before IPC work.
 - [ ] Keep Kotlin `xaml-core` authoritative for editing and round-trip preservation.
@@ -118,9 +118,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add `ElementName` and `RelativeSource` binding sources using template/visual namescopes and explicit ancestor resolution.
-2. Expand resource support to application-level scopes and XAML DynamicResource materialization.
-3. Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
+1. Expand resource support to application-level scopes and XAML DynamicResource materialization.
+2. Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
+3. Expand Binding targets and semantics: modes, fallback/null values, validation, and broader target-property materialization.
 
 ## Verification commands
 

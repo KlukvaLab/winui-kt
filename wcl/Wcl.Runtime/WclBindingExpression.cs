@@ -3,38 +3,68 @@ using System.Reflection;
 
 namespace Wcl.Runtime;
 
-/// <summary>A one-way binding to a public property path on the effective DataContext.</summary>
+/// <summary>A one-way binding to a restricted public property path and an explicit WCL source.</summary>
 public sealed class WclBindingExpression : IDisposable
 {
     private readonly FrameworkElement _target;
     private readonly string[] _segments;
     private readonly Action<object?> _apply;
+    private readonly Func<object?> _sourceResolver;
+    private readonly WclNameScope? _nameScope;
+    private readonly bool _trackVisualTree;
     private readonly List<SourceSubscription?> _subscriptions = new();
     private bool _disposed;
 
-    private WclBindingExpression(FrameworkElement target, string path, Action<object?> apply)
+    private WclBindingExpression(FrameworkElement target, string path, Action<object?> apply,
+        Func<object?> sourceResolver, WclNameScope? nameScope = null, bool trackVisualTree = false)
     {
         _target = target;
         Path = path;
         _segments = path.Split('.');
         _apply = apply;
-        _target.DataContextChanged += OnDataContextChanged;
+        _sourceResolver = sourceResolver;
+        _nameScope = nameScope;
+        _trackVisualTree = trackVisualTree;
+        if (nameScope is not null) nameScope.Changed += OnSourceScopeChanged;
+        if (trackVisualTree) target.VisualTreeChanged += OnVisualTreeChanged;
+        if (ReferenceEquals(sourceResolver, null)) throw new ArgumentNullException(nameof(sourceResolver));
+        if (nameScope is null && !trackVisualTree) target.DataContextChanged += OnDataContextChanged;
         RefreshPath();
     }
 
     /// <summary>Gets the normalized property path used by this expression.</summary>
     public string Path { get; }
 
-    /// <summary>Creates and registers a one-way binding expression.</summary>
+    /// <summary>Creates a one-way binding to the target's effective DataContext.</summary>
     public static WclBindingExpression Bind(FrameworkElement target, string path, Action<object?> apply)
     {
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentNullException.ThrowIfNull(apply);
-        if (!IsValidPath(path))
-            throw new ArgumentException("Binding paths must contain dot-separated public property names.", nameof(path));
+        ValidateArguments(target, path, apply);
+        var expression = new WclBindingExpression(target, path, apply, () => target.DataContext);
+        target.RegisterBinding(expression);
+        return expression;
+    }
 
-        var expression = new WclBindingExpression(target, path, apply);
+    /// <summary>Creates a one-way binding to an element resolved in the supplied namescope.</summary>
+    public static WclBindingExpression BindElementName(FrameworkElement target, WclNameScope scope,
+        string elementName, string path, Action<object?> apply)
+    {
+        ValidateArguments(target, path, apply);
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentException.ThrowIfNullOrWhiteSpace(elementName);
+        var expression = new WclBindingExpression(target, path, apply, () => scope.FindName(elementName), scope);
+        target.RegisterBinding(expression);
+        return expression;
+    }
+
+    /// <summary>Creates a one-way binding to the requested ancestor in the visual tree.</summary>
+    public static WclBindingExpression BindRelativeSource(FrameworkElement target, string ancestorType,
+        int ancestorLevel, string path, Action<object?> apply)
+    {
+        ValidateArguments(target, path, apply);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ancestorType);
+        if (ancestorLevel < 1) throw new ArgumentOutOfRangeException(nameof(ancestorLevel));
+        var expression = new WclBindingExpression(target, path, apply,
+            () => FindAncestor(target, ancestorType, ancestorLevel), trackVisualTree: true);
         target.RegisterBinding(expression);
         return expression;
     }
@@ -45,29 +75,62 @@ public sealed class WclBindingExpression : IDisposable
         if (_disposed) return;
         _disposed = true;
         _target.DataContextChanged -= OnDataContextChanged;
+        if (_nameScope is not null) _nameScope.Changed -= OnSourceScopeChanged;
+        if (_trackVisualTree) _target.VisualTreeChanged -= OnVisualTreeChanged;
         ClearSubscriptions();
         _target.UnregisterBinding(this);
     }
 
-    private static bool IsValidPath(string path)
+    private static void ValidateArguments(FrameworkElement target, string path, Action<object?> apply)
     {
-        foreach (var segment in path.Split('.'))
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(apply);
+        if (!IsValidPath(path))
+            throw new ArgumentException("Binding paths must contain dot-separated public property names.", nameof(path));
+    }
+
+    private static bool IsValidPath(string path) => path.Split('.').All(segment =>
+        segment.Length > 0 && (char.IsLetter(segment[0]) || segment[0] == '_') &&
+        segment.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_'));
+
+    private static object? FindAncestor(FrameworkElement target, string ancestorType, int level)
+    {
+        for (UIElement? current = target.Parent; current is not null; current = current.Parent)
         {
-            if (segment.Length == 0 || !(char.IsLetter(segment[0]) || segment[0] == '_') ||
-                segment.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
-                return false;
+            if (!MatchesAncestorType(current, ancestorType)) continue;
+            if (--level == 0) return current;
         }
-        return true;
+        return null;
+    }
+
+    private static bool MatchesAncestorType(UIElement element, string requested)
+    {
+        var name = requested[(requested.LastIndexOf('.') + 1)..];
+        return name switch
+        {
+            "Grid" => element is WclGrid,
+            "StackPanel" => element is WclStackPanel,
+            "Border" => element is WclBorder,
+            "TextBlock" => element is WclTextBlock,
+            "TextBox" => element is WclTextBox,
+            "Button" => element is WclButton,
+            "ContentPresenter" => element is WclContentPresenter,
+            "FrameworkElement" => element is FrameworkElement,
+            "UIElement" => element is UIElement,
+            _ => string.Equals(element.GetType().Name, name, StringComparison.Ordinal)
+        };
     }
 
     private void OnDataContextChanged(object? sender, WclDataContextChangedEventArgs args) => RefreshPath();
+    private void OnSourceScopeChanged(object? sender, EventArgs args) => RefreshPath();
+    private void OnVisualTreeChanged(object? sender, EventArgs args) => RefreshPath();
 
     private void OnSourcePropertyChanged(int index, PropertyChangedEventArgs args)
     {
         if (_disposed) return;
         if (!string.IsNullOrEmpty(args.PropertyName) &&
-            !string.Equals(args.PropertyName, _segments[index], StringComparison.Ordinal))
-            return;
+            !string.Equals(args.PropertyName, _segments[index], StringComparison.Ordinal)) return;
         RefreshPath(index);
     }
 
@@ -75,73 +138,74 @@ public sealed class WclBindingExpression : IDisposable
     {
         if (_disposed) return;
         ClearSubscriptionsFrom(changedSegment);
-
-        object? current = changedSegment == 0 ? _target.DataContext : GetValueAt(changedSegment - 1);
+        object? current = changedSegment == 0 ? _sourceResolver() : GetValueAt(changedSegment - 1);
         for (var index = changedSegment; index < _segments.Length; index++)
         {
-            if (current is null)
-            {
-                _apply(null);
-                return;
-            }
-
+            if (current is null) { _apply(null); return; }
             EnsureSubscriptionSlot(index);
             if (current is INotifyPropertyChanged notifying)
             {
                 var segmentIndex = index;
                 PropertyChangedEventHandler handler = (_, args) => OnSourcePropertyChanged(segmentIndex, args);
-                _subscriptions[index] = new SourceSubscription(notifying, handler);
+                _subscriptions[index] = SourceSubscription.ForNotify(notifying, handler);
                 notifying.PropertyChanged += handler;
+            }
+            else if (current is FrameworkElement frameworkElement)
+            {
+                var segmentIndex = index;
+                EventHandler handler = (_, _) => RefreshPath(segmentIndex);
+                _subscriptions[index] = SourceSubscription.ForFramework(frameworkElement, handler);
+                frameworkElement.StateChanged += handler;
             }
 
             var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
             if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
-            {
-                _apply(null);
-                return;
-            }
-
+            { _apply(null); return; }
             current = property.GetValue(current);
         }
-
         _apply(current);
     }
 
     private object? GetValueAt(int segmentIndex)
     {
-        object? current = _target.DataContext;
+        object? current = _sourceResolver();
         for (var index = 0; index <= segmentIndex && current is not null; index++)
         {
             var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
-            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
-                return null;
+            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0) return null;
             current = property.GetValue(current);
         }
         return current;
     }
 
     private void EnsureSubscriptionSlot(int index)
-    {
-        while (_subscriptions.Count <= index) _subscriptions.Add(null);
-    }
+    { while (_subscriptions.Count <= index) _subscriptions.Add(null); }
 
     private void ClearSubscriptionsFrom(int index)
     {
         for (var i = index; i < _subscriptions.Count; i++)
-        {
-            if (_subscriptions[i] is { } subscription)
-                subscription.Source.PropertyChanged -= subscription.Handler;
-            _subscriptions[i] = null;
-        }
+        { _subscriptions[i]?.Dispose(); _subscriptions[i] = null; }
     }
 
     private void ClearSubscriptions()
-    {
-        ClearSubscriptionsFrom(0);
-        _subscriptions.Clear();
-    }
+    { ClearSubscriptionsFrom(0); _subscriptions.Clear(); }
 
-    private sealed record SourceSubscription(
-        INotifyPropertyChanged Source,
-        PropertyChangedEventHandler Handler);
+    private sealed class SourceSubscription : IDisposable
+    {
+        private readonly INotifyPropertyChanged? _notifying;
+        private readonly PropertyChangedEventHandler? _propertyHandler;
+        private readonly FrameworkElement? _framework;
+        private readonly EventHandler? _stateHandler;
+        private SourceSubscription(INotifyPropertyChanged source, PropertyChangedEventHandler handler)
+        { _notifying = source; _propertyHandler = handler; }
+        private SourceSubscription(FrameworkElement source, EventHandler handler)
+        { _framework = source; _stateHandler = handler; }
+        public static SourceSubscription ForNotify(INotifyPropertyChanged source, PropertyChangedEventHandler handler) => new(source, handler);
+        public static SourceSubscription ForFramework(FrameworkElement source, EventHandler handler) => new(source, handler);
+        public void Dispose()
+        {
+            if (_notifying is not null && _propertyHandler is not null) _notifying.PropertyChanged -= _propertyHandler;
+            if (_framework is not null && _stateHandler is not null) _framework.StateChanged -= _stateHandler;
+        }
+    }
 }

@@ -27,6 +27,7 @@ public sealed class WclAvaloniaBuilder
     private readonly IWclEventHandlerResolver? eventHandlerResolver;
     private readonly Stack<WclResourceDictionary> resourceScopes = new();
     private readonly Stack<WclControl> templateParents = new();
+    private readonly Stack<WclNameScope> bindingNameScopes = new();
 
     public WclAvaloniaBuilder(IWclEventHandlerResolver? eventHandlerResolver = null)
     {
@@ -97,7 +98,10 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException("Window Content cannot be set both as an attribute and as a child element.", root.FindProperty("Content")!.Source);
             if (root.Children.Count == 1)
             {
-                var builtRoot = BuildRuntimeControl(root.Children[0]);
+                bindingNameScopes.Push(new WclNameScope());
+                object builtRoot;
+                try { builtRoot = BuildRuntimeControl(root.Children[0]); }
+                finally { bindingNameScopes.Pop(); }
                 if (dataContext is not null && GetRuntimeElement(builtRoot) is { } dataContextRoot) dataContextRoot.DataContext = dataContext;
                 window.Content = GetNativeControl(builtRoot);
                 if (rootResources.Dictionary.Count > 0 && GetRuntimeElement(builtRoot) is { } runtimeRoot)
@@ -121,6 +125,8 @@ public sealed class WclAvaloniaBuilder
             if (GetRuntimeElement(built) is { } runtimeElement)
             {
                 runtimeElement.Name = element.Name;
+                if (!string.IsNullOrWhiteSpace(element.Name) && bindingNameScopes.TryPeek(out var bindingScope))
+                    bindingScope.Register(element.Name, runtimeElement);
                 foreach (var entry in localResources.Entries)
                     runtimeElement.Resources.Add(entry.Key, entry.Value);
             }
@@ -285,9 +291,12 @@ public sealed class WclAvaloniaBuilder
 
             var builtChild = BuildRuntimeControl(childElement);
             var nativeControl = GetNativeControl(builtChild);
-            FrameworkElement runtimeChild = builtChild is IWclAvaloniaRuntimeControl
-                ? (FrameworkElement)builtChild
-                : new WclAvaloniaElementProxy(nativeControl);
+            FrameworkElement runtimeChild = builtChild switch
+            {
+                WclAvaloniaPresenter nestedPresenter => nestedPresenter.RuntimeRoot,
+                IWclAvaloniaRuntimeControl runtimeControl => (FrameworkElement)runtimeControl,
+                _ => new WclAvaloniaElementProxy(nativeControl)
+            };
             WclAvaloniaControlSync.RegisterNativeControl(runtimeChild, nativeControl);
             nativeControls.Add(nativeControl);
 
@@ -333,7 +342,10 @@ public sealed class WclAvaloniaBuilder
                     resourceScopes.Push(inheritedScopes[index]);
                     pushedScopes++;
                 }
-                var built = BuildRuntimeControl(visualRoot);
+                bindingNameScopes.Push(new WclNameScope());
+                object built;
+                try { built = BuildRuntimeControl(visualRoot); }
+                finally { bindingNameScopes.Pop(); }
                 var runtimeRoot = GetRuntimeElement(built)
                     ?? throw new WclException("The DataTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
                 WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
@@ -371,7 +383,10 @@ public sealed class WclAvaloniaBuilder
                     resourceScopes.Push(inheritedScopes[index]);
                     pushedScopes++;
                 }
-                var built = BuildRuntimeControl(visualRoot);
+                bindingNameScopes.Push(new WclNameScope());
+                object built;
+                try { built = BuildRuntimeControl(visualRoot); }
+                finally { bindingNameScopes.Pop(); }
                 var runtimeRoot = GetRuntimeElement(built)
                     ?? throw new WclException("The ControlTemplate visual root did not produce a WCL FrameworkElement.", visualRoot.Source);
                 WclAvaloniaControlSync.RegisterNativeControl(runtimeRoot, GetNativeControl(built));
@@ -641,16 +656,25 @@ public sealed class WclAvaloniaBuilder
                 continue;
             if (property.BindingReference is { } binding)
             {
-                switch (property.Name)
+                Action<object?>? apply = property.Name switch
                 {
-                    case "Text" when runtimeElement is WclTextBlock textBlock:
-                        _ = WclBindingExpression.Bind(runtimeElement, binding.Path, x => textBlock.Text = x?.ToString() ?? string.Empty);
-                        continue;
-                    case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
-                        _ = WclBindingExpression.Bind(runtimeElement, binding.Path, x => textBox.Text = x?.ToString() ?? string.Empty);
-                        continue;
-                    default: throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
+                    "Text" when runtimeElement is WclTextBlock textBlock => x => textBlock.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
+                    "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox => x => textBox.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
+                    _ => null
+                };
+                if (apply is null)
+                    throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
+                if (binding.ElementName is { } elementName)
+                {
+                    if (!bindingNameScopes.TryPeek(out var scope))
+                        throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
+                    _ = WclBindingExpression.BindElementName(runtimeElement, scope, elementName, binding.Path, apply);
                 }
+                else if (binding.AncestorType is { } ancestorType)
+                    _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply);
+                else
+                    _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply);
+                continue;
             }
             try
             {

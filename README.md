@@ -32,7 +32,7 @@ The first shell supports `Window`, `Grid`, `StackPanel`, `Border`, `TextBlock` a
 
 WCL is developed independently under [wcl/](wcl/README.md). It includes secure XAML parsing and an explicit compatibility registry, an Avalonia-independent runtime model (dependency properties, visual tree, layout, resources, templates, routed events and an initial VisualStateManager subset), an Avalonia backend, and a standalone Preview Host.
 
-The current preview subset includes `Window`, `Grid`, `StackPanel`, `Border`, `ContentPresenter`, `TextBlock`, `Button` and `TextBox`, with documented limits on resources, bindings, templates and visual states. Run its tests and the interactive visual-state sample with:
+The current preview subset includes `Window`, `Grid`, `StackPanel`, `Border`, `ContentPresenter`, `TextBlock`, `Button` and `TextBox`, with documented limits on resources, bindings, templates and visual states. The current one-way Binding subset includes nested paths, `ElementName`, and `RelativeSource FindAncestor` for TextBlock/TextBox text. Run its tests and the interactive visual-state sample with:
 
 ```bash
 dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj

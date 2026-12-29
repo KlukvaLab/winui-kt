@@ -667,6 +667,49 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderResolvesElementNameAndTracksNamedElementChanges()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <StackPanel>
+                    <TextBlock Text="{Binding Text, ElementName=Source}" />
+                    <TextBlock x:Name="Source" Text="Initial" />
+                </StackPanel>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var target = Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[0]);
+        var source = Assert.IsAssignableFrom<WclTextBlock>(presenter.RuntimeRoot.VisualChildren[1]);
+        Assert.Equal("Initial", target.Text);
+        source.Text = "Changed source";
+        Assert.Equal("Changed source", target.Text);
+    }
+
+    [Fact]
+    public void RuntimeBuilderResolvesRelativeSourceAncestorAndTracksItsChanges()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid Opacity="0.25">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Opacity, RelativeSource={RelativeSource FindAncestor, AncestorType=Grid}}" />
+                    </StackPanel>
+                </Grid>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var gridPresenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(gridPresenter.RuntimeRoot);
+        var stackPresenter = Assert.IsType<WclAvaloniaPresenter>(gridPresenter.Children[0]);
+        var target = Assert.IsAssignableFrom<WclTextBlock>(stackPresenter.RuntimeRoot.VisualChildren[0]);
+        Assert.Equal("0.25", target.Text);
+        grid.Opacity = 0.75;
+        Assert.Equal("0.75", target.Text);
+    }
+
+    [Fact]
     public void RuntimeBuilderBindsTextBoxTextToDataContext()
     {
         const string xaml="""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBox Text="{Binding Name}" /></Window>""";

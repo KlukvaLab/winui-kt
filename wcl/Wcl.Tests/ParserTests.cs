@@ -327,6 +327,37 @@ public sealed class ParserTests
         Assert.Equal("Customer.DisplayName", property.BindingReference?.Path);
     }
 
+    [Fact]
+    public void ParsesElementNameBindingSource()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Text, ElementName=Source}" /></Window>""";
+        var binding = WclXamlParser.Parse(xaml).Root.Children[0].FindProperty("Text")!.BindingReference!;
+        Assert.Equal("Text", binding.Path);
+        Assert.Equal("Source", binding.ElementName);
+        Assert.Null(binding.AncestorType);
+    }
+
+    [Fact]
+    public void ParsesRelativeSourceFindAncestorBinding()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding Opacity, RelativeSource={RelativeSource FindAncestor, AncestorType=Grid, AncestorLevel=2}}" /></Window>""";
+        var binding = WclXamlParser.Parse(xaml).Root.Children[0].FindProperty("Text")!.BindingReference!;
+        Assert.Equal("Opacity", binding.Path);
+        Assert.Equal("Grid", binding.AncestorType);
+        Assert.Equal(2, binding.AncestorLevel);
+    }
+
+    [Theory]
+    [InlineData("{Binding Text, ElementName=}")]
+    [InlineData("{Binding Text, RelativeSource={RelativeSource Self}}")]
+    [InlineData("{Binding Text, RelativeSource={RelativeSource FindAncestor}}")]
+    [InlineData("{Binding Text, ElementName=Source, RelativeSource={RelativeSource FindAncestor, AncestorType=Grid}}")]
+    public void RejectsUnsupportedBindingSourceForms(string expression)
+    {
+        var xaml = $"""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{expression}" /></Window>""";
+        Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+    }
+
     [Theory]
     [InlineData("{Binding}")][InlineData("{Binding .Title")][InlineData("{Binding Title..Name}")][InlineData("{Binding Title.}")][InlineData("{Binding Title, Mode=OneWay}")][InlineData("{Binding Title")]
     public void RejectsUnsupportedOrMalformedBindingPaths(string expression)
