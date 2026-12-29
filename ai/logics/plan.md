@@ -58,7 +58,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Resolve a safe `StaticResource` subset for `Background` / `Foreground` in the Avalonia runtime builder, including local and parent scopes.
 - [x] Add `Thickness` resource materialization and resolve `Padding` / `Margin` references.
 - [x] Add finite non-negative `x:Double` resource materialization and resolve `Width`, `Height` and `Opacity` references.
-- [ ] Add theme-aware lookup and dynamic resource updates.
+- [x] Add backend-neutral theme dictionaries, Light/Dark/Default fallback lookup, inherited RequestedTheme / ActualTheme, and visual-scope theme-aware resource lookup.
+- [ ] Add live DynamicResource expressions and update target properties when resources or effective themes change.
 - [ ] Add styles/setters and explicit target-type validation.
 - [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
 - [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
@@ -73,7 +74,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Drive Button CommonStates / FocusStates from Avalonia pointer, capture, focus and effective inherited enabled-state changes.
 - [x] Enforce one-root ownership for visual-state groups, unique state names across each template collection, and group state-change notifications.
 - [x] Retain values in both public typed Setter factories, validate values during template materialization, and support nullable dependency-property values.
-- [ ] Make multi-property state transitions transactional across callback failures; add structured runtime diagnostics for malformed programmatic templates.
+- [x] Make multi-property state transitions transactional across callback failures, with reverse-order rollback and conflict tests.
+- [ ] Add structured runtime diagnostics for malformed programmatic templates.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
@@ -117,8 +119,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Harden multi-property visual-state transitions against callback failures and add conflict tests.
-2. Add theme-aware resource lookup and dynamic resource updates.
+1. Add live DynamicResource expressions and update target properties when resources or effective themes change.
+2. Add structured runtime diagnostics for malformed programmatic templates.
 3. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
 
 ## Verification commands
