@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace Wcl.Runtime;
 
-/// <summary>A one-way binding to a restricted public property path and an explicit WCL source.</summary>
+/// <summary>A binding to a restricted public property path and an explicit WCL source.</summary>
 public sealed class WclBindingExpression : IDisposable
 {
     private readonly FrameworkElement _target;
@@ -16,12 +16,13 @@ public sealed class WclBindingExpression : IDisposable
     private readonly bool _hasFallbackValue;
     private readonly object? _targetNullValue;
     private readonly bool _hasTargetNullValue;
+    private readonly bool _twoWay;
     private readonly List<SourceSubscription?> _subscriptions = new();
     private bool _disposed;
 
     private WclBindingExpression(FrameworkElement target, string path, Action<object?> apply,
         Func<object?> sourceResolver, WclNameScope? nameScope = null, bool trackVisualTree = false,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false)
     {
         _target = target;
         Path = path;
@@ -34,6 +35,12 @@ public sealed class WclBindingExpression : IDisposable
         _hasFallbackValue = hasFallbackValue;
         _targetNullValue = targetNullValue;
         _hasTargetNullValue = hasTargetNullValue;
+        _twoWay = twoWay;
+        if (twoWay)
+        {
+            if (target is not WclTextBox textBox) throw new ArgumentException("TwoWay binding currently requires a TextBox target.", nameof(target));
+            textBox.TextEdited += OnTargetTextEdited;
+        }
         if (nameScope is not null) nameScope.Changed += OnSourceScopeChanged;
         if (trackVisualTree) target.VisualTreeChanged += OnVisualTreeChanged;
         if (ReferenceEquals(sourceResolver, null)) throw new ArgumentNullException(nameof(sourceResolver));
@@ -44,39 +51,39 @@ public sealed class WclBindingExpression : IDisposable
     /// <summary>Gets the normalized property path used by this expression.</summary>
     public string Path { get; }
 
-    /// <summary>Creates a one-way binding to the target's effective DataContext.</summary>
+    /// <summary>Creates a binding to the target's effective DataContext.</summary>
     public static WclBindingExpression Bind(FrameworkElement target, string path, Action<object?> apply,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false)
     {
         ValidateArguments(target, path, apply);
-        var expression = new WclBindingExpression(target, path, apply, () => target.DataContext, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue);
+        var expression = new WclBindingExpression(target, path, apply, () => target.DataContext, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay);
         target.RegisterBinding(expression);
         return expression;
     }
 
-    /// <summary>Creates a one-way binding to an element resolved in the supplied namescope.</summary>
+    /// <summary>Creates a binding to an element resolved in the supplied namescope.</summary>
     public static WclBindingExpression BindElementName(FrameworkElement target, WclNameScope scope,
         string elementName, string path, Action<object?> apply,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false)
     {
         ValidateArguments(target, path, apply);
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(elementName);
-        var expression = new WclBindingExpression(target, path, apply, () => scope.FindName(elementName), scope, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue);
+        var expression = new WclBindingExpression(target, path, apply, () => scope.FindName(elementName), scope, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay);
         target.RegisterBinding(expression);
         return expression;
     }
 
-    /// <summary>Creates a one-way binding to the requested ancestor in the visual tree.</summary>
+    /// <summary>Creates a binding to the requested ancestor in the visual tree.</summary>
     public static WclBindingExpression BindRelativeSource(FrameworkElement target, string ancestorType,
         int ancestorLevel, string path, Action<object?> apply,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false)
     {
         ValidateArguments(target, path, apply);
         ArgumentException.ThrowIfNullOrWhiteSpace(ancestorType);
         if (ancestorLevel < 1) throw new ArgumentOutOfRangeException(nameof(ancestorLevel));
         var expression = new WclBindingExpression(target, path, apply,
-            () => FindAncestor(target, ancestorType, ancestorLevel), trackVisualTree: true, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue);
+            () => FindAncestor(target, ancestorType, ancestorLevel), trackVisualTree: true, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay);
         target.RegisterBinding(expression);
         return expression;
     }
@@ -87,6 +94,7 @@ public sealed class WclBindingExpression : IDisposable
         if (_disposed) return;
         _disposed = true;
         _target.DataContextChanged -= OnDataContextChanged;
+        if (_twoWay && _target is WclTextBox textBox) textBox.TextEdited -= OnTargetTextEdited;
         if (_nameScope is not null) _nameScope.Changed -= OnSourceScopeChanged;
         if (_trackVisualTree) _target.VisualTreeChanged -= OnVisualTreeChanged;
         ClearSubscriptions();
@@ -134,6 +142,47 @@ public sealed class WclBindingExpression : IDisposable
         };
     }
 
+    private void OnTargetTextEdited(object? sender, EventArgs args)
+    {
+        if (_disposed || sender is not WclTextBox textBox) return;
+        object? current = _sourceResolver();
+        if (current is null) return;
+        for (var index = 0; index < _segments.Length - 1; index++)
+        {
+            var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
+            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0) return;
+            current = property.GetValue(current);
+            if (current is null) return;
+        }
+        var finalProperty = current.GetType().GetProperty(_segments[^1], BindingFlags.Instance | BindingFlags.Public);
+        if (finalProperty?.SetMethod is not { IsPublic: true } || finalProperty.GetIndexParameters().Length != 0) return;
+        if (!TryConvertSourceValue(textBox.Text, finalProperty.PropertyType, out var value)) return;
+        finalProperty.SetValue(current, value);
+    }
+
+    private static bool TryConvertSourceValue(string value, Type targetType, out object? result)
+    {
+        var nullableType = Nullable.GetUnderlyingType(targetType);
+        var effectiveType = nullableType ?? targetType;
+        if (nullableType is not null && string.IsNullOrWhiteSpace(value))
+        {
+            result = null;
+            return true;
+        }
+        try
+        {
+            if (effectiveType == typeof(string) || effectiveType == typeof(object)) result = value;
+            else if (effectiveType.IsEnum) result = Enum.Parse(effectiveType, value, ignoreCase: true);
+            else result = Convert.ChangeType(value, effectiveType, System.Globalization.CultureInfo.InvariantCulture);
+            return true;
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidCastException or OverflowException or ArgumentException)
+        {
+            result = null;
+            return false;
+        }
+    }
+
     private void OnDataContextChanged(object? sender, WclDataContextChangedEventArgs args) => RefreshPath();
     private void OnSourceScopeChanged(object? sender, EventArgs args) => RefreshPath();
     private void OnVisualTreeChanged(object? sender, EventArgs args) => RefreshPath();
@@ -176,6 +225,8 @@ public sealed class WclBindingExpression : IDisposable
             var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
             if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
             { ApplyFallback(); return; }
+            if (_twoWay && index == _segments.Length - 1 && property.SetMethod is not { IsPublic: true })
+                throw new InvalidOperationException($"TwoWay binding path '{Path}' must end in a public writable property.");
             current = property.GetValue(current);
         }
         if (current is null && _hasTargetNullValue) _apply(_targetNullValue);
