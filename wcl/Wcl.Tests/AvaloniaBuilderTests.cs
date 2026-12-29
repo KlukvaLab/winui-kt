@@ -114,12 +114,15 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal("Ready", label.Text);
         Assert.Equal(1d, surface.Opacity);
 
+        var nativeSurface = Assert.IsAssignableFrom<Control>(
+            surface.GetType().GetProperty("NativeControl")!.GetValue(surface));
+        Assert.Equal(180d, nativeSurface.Width);
+        Assert.Equal(new Thickness(4), nativeSurface.Margin);
+        Assert.Equal(new Thickness(8), Assert.IsType<Border>(nativeSurface).Padding);
+
         Assert.True(WclVisualStateManager.GoToState(button, "PointerOver"));
         Assert.Equal("Hovered", label.Text);
         Assert.Equal(0.6d, surface.Opacity);
-
-        var nativeSurface = Assert.IsAssignableFrom<Control>(
-            surface.GetType().GetProperty("NativeControl")!.GetValue(surface));
         var animatedProperties = nativeSurface.Transitions!
             .OfType<TransitionBase>()
             .Select(transition => transition.Property!.Name)
@@ -128,9 +131,6 @@ public sealed class AvaloniaBuilderTests
         Assert.Contains("Width", animatedProperties);
         Assert.Contains("Margin", animatedProperties);
         Assert.Contains("Padding", animatedProperties);
-        Assert.Equal(180d, nativeSurface.Width);
-        Assert.Equal(new Thickness(4), nativeSurface.Margin);
-        Assert.Equal(new Thickness(8), Assert.IsType<Border>(nativeSurface).Padding);
 
         var widthTransition = nativeSurface.Transitions!.OfType<TransitionBase>()
             .Single(transition => transition.Property == Layoutable.WidthProperty);

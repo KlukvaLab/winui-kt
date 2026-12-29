@@ -531,7 +531,9 @@ public sealed class WclAvaloniaBuilder
                     var transition = CreateAvaloniaTransition(nativeTarget, propertyName, duration);
                     if (transition is null)
                         continue;
-                    var key = (nativeTarget, transition.Property);
+                    var property = transition.Property ??
+                        throw new WclException($"Visual-transition target '{targetName}' does not expose a transition property.", groupDefinition.Source);
+                    var key = (nativeTarget, property);
                     if (!transitionsByTarget.TryGetValue(key, out var sharedTransition))
                     {
                         sharedTransition = transition;
