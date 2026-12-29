@@ -294,6 +294,10 @@ public partial class FrameworkElement : UIElement
 
     internal void RegisterBinding(IDisposable binding) => _bindings.Add(binding);
     internal void UnregisterBinding(IDisposable binding) => _bindings.Remove(binding);
+
+    /// <summary>Disposes bindings on this element and all descendants, detaching external subscriptions.</summary>
+    public void DisposeBindings() => DisposeBindingsRecursively();
+
     internal void DisposeBindingsRecursively()
     {
         foreach (var child in VisualChildren.OfType<FrameworkElement>().ToArray()) child.DisposeBindingsRecursively();

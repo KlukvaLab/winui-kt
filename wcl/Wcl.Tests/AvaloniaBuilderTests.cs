@@ -1470,4 +1470,28 @@ public sealed class AvaloniaBuilderTests
         Assert.True(runtimeRoot.TryFindResource("Accent", out var resolved));
         Assert.Equal(new WclSolidColorBrush("#ABCDEF"), resolved);
     }
+    [Fact]
+    public void RuntimeWindowCloseDisposesBindingsAndDetachesApplicationResources()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid />
+            </Window>
+            """;
+        var applicationResources = new WclResourceDictionary();
+        applicationResources.Add("Greeting", "Initial");
+        var window = new WclAvaloniaBuilder(applicationResources: applicationResources)
+            .BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeRoot = presenter.RuntimeRoot;
+        var observed = new List<string>();
+        runtimeRoot.BindDynamicResource<string>("Greeting", observed.Add);
+
+        window.Show();
+        window.Close();
+        applicationResources.Set("Greeting", "After close");
+
+        Assert.Equal(new[] { "Initial" }, observed);
+    }
+
 }

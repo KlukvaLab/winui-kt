@@ -120,6 +120,11 @@ public sealed class WclAvaloniaBuilder
                         runtimeRoot.Resources.AddMergedDictionary(applicationResources);
                     if (rootResources.Dictionary.Count > 0)
                         runtimeRoot.Resources.AddMergedDictionary(rootResources.Dictionary);
+
+                    // The runtime tree can outlive the native Window object through resource
+                    // dictionaries or application services. Explicitly detach all binding
+                    // subscriptions when the Window closes.
+                    window.Closed += (_, _) => runtimeRoot.DisposeBindings();
                 }
             }
             return window;

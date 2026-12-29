@@ -86,3 +86,6 @@ Useful commands:
     dotnet run --project wcl/Wcl.PreviewHost
 
 These checks validate the prototype only. They do not prove broad WinUI API compatibility, pixel-identical rendering, arbitrary application/code-behind support, or integrated Designer preview.
+
+
+Runtime binding lifecycle: `FrameworkElement.DisposeBindings()` recursively detaches registered binding expressions. The Avalonia runtime builder calls it when its Window closes so long-lived application resource dictionaries do not retain closed runtime trees through DynamicResource subscriptions.
