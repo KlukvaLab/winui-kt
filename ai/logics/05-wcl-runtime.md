@@ -25,7 +25,7 @@ Project references in the current solution:
 - `Wcl.Compat` -> `Wcl.IR`.
 - `Wcl.Controls` -> Avalonia.
 - `Wcl.Theme` -> Avalonia, `Wcl.Controls`.
-
+- `Wcl.PreviewHost` is a standalone executable; the Kotlin Designer is not yet connected.
 - `Wcl.IR` owns the data-only document model and source coordinates.
 - `Wcl.Parser` parses the supported XML/XAML subset into IR and rejects DTD/external entity processing.
 - `Wcl.Compat` owns the explicit supported-type/property/event registry.
@@ -45,6 +45,10 @@ The builder maps common dimensions, alignments, margin, selected padding/backgro
 
 `Button.Click` is retained as event metadata in IR. The builder connects it only through an explicitly supplied `IWclEventHandlerResolver`. The sample PreviewHost resolver allowlists `OnDemoButtonClick`, which changes the button content to `Clicked!`; XAML does not dynamically invoke arbitrary code-behind methods.
 
+## Runtime template foundation
+
+The backend-neutral runtime provides per-instance ControlTemplate namescopes, protected `GetTemplateChild` lookup, and an `OnApplyTemplate` hook invoked after the template visual tree and namescope are refreshed. Derived controls may declare `[WclTemplatePart]` metadata describing expected names and `UIElement` types. Required missing parts and type mismatches are exposed as structured, non-fatal validation issues; optional parts may be absent. The contract is WCL-owned and does not assume WinUI's built-in part names or types. Visual states, transitions, and a complete WinUI template lifecycle remain future work.
+
 ## Styling and interaction findings
 
 `WclButton` and `WclTextBox` reuse Avalonia's base style keys via `StyleKeyOverride`. This allows the Avalonia Fluent theme to find the native Avalonia templates for those derived controls. The current screenshot confirms the controls render and receive input on a Linux desktop, including an editable TextBox and a click that updates the button label.
@@ -61,12 +65,7 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 ## Verification
 
-Verification on 2026-12-29, after the Runtime and first Grid implementation slices:
-
-- Linux `dotnet build wcl/Wcl.sln --no-restore` succeeded with 0 warnings and 0 errors on the clean rebuild.
-- `DOTNET_ROLL_FORWARD=Major dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj --no-build --no-restore` passed 32/32 tests.
-- Tests cover parser property-element preservation, Grid row/column definitions, Auto/fixed/star sizing, nested grids, spans, invalid definitions, DependencyProperty behavior, visual-tree ownership, measure/arrange contracts, namescopes, and direct/tunnel/bubble routed events.
-- The earlier PreviewHost was manually launched by the project owner on Linux; the newly updated two-row Grid sample still needs a fresh visual smoke test.
+The runtime template-part contract is covered by backend-neutral unit tests for valid required parts, absent required parts, optional absence, wrong runtime types, and template clearing. CI results must be checked against the exact head SHA before any PR is merged.
 
 Useful commands:
 
