@@ -453,6 +453,33 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderAppliesGridAttachedPropertiesToBorderChildren()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="1" Grid.Column="0" Grid.RowSpan="1" Padding="8">
+                        <TextBlock Text="Placed border" />
+                    </Border>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var border = Assert.IsAssignableFrom<WclBorder>(Assert.Single(grid.VisualChildren));
+
+        Assert.Equal(1, border.GetValue(WclGridProperties.RowProperty));
+        Assert.Equal(0, border.GetValue(WclGridProperties.ColumnProperty));
+        Assert.Equal(1, border.GetValue(WclGridProperties.RowSpanProperty));
+    }
+
+    [Fact]
     public void RuntimeBuilderKeepsNestedGridInsideBorderOnWclLayoutPath()
     {
         const string xaml = """
