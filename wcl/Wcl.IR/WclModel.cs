@@ -73,6 +73,7 @@ public sealed record WclPropertyElement(
 {
     public WclDataTemplateDefinition? DataTemplate { get; init; }
     public WclControlTemplateDefinition? ControlTemplate { get; init; }
+    public WclVisualStateGroupsDefinition? VisualStateGroups { get; init; }
 }
 
 /// <summary>
