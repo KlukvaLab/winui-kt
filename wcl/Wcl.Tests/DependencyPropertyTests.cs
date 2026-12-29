@@ -156,9 +156,9 @@ public sealed class DependencyPropertyTests
         public static readonly DependencyProperty<int> ValueProperty =
             DependencyProperty<int>.Register<ThrowingOwner>(
                 "Value",
-                new PropertyMetadata<int>(0, propertyChanged: (_, _, newValue) =>
+                new PropertyMetadata<int>(0, propertyChanged: (_, oldValue, newValue) =>
                 {
-                    if (newValue is 0 or 9)
+                    if (newValue is 0 or 9 || (oldValue == 6 && newValue == 4))
                         throw new InvalidOperationException("Synthetic callback failure.");
                 }));
     }
