@@ -53,7 +53,7 @@ Implemented in `Wcl.Runtime/WclVisualStateManager.cs`:
 
 Initial programmatic implementation exists in `WclVisualStateSetter` and `WclVisualStateManager.Setter<TTarget, TValue>`. A setter captures a typed dependency-property descriptor, an expected target type, a target element name, and an immutable value. `GoToState` resolves the name within the active template visual tree and preflights target type and metadata validation before removing the old group's overlay. The setter then applies through `SetValueFromVisualState`, using the group as the stable source token. Leaving a state clears that group's source and reveals the latest local value. This is intentionally a typed API, not reflection-based property lookup.
 
-Current policy: when independent active groups target the same property, the most recently applied visual-state source wins; clearing it reveals the next most recent source, then the local value/default. This is a deterministic WCL policy, not a verified WinUI conformance claim. DependencyObject now rolls back its own local/visual-state storage mutation if a property-changed callback throws. Callback side effects outside DependencyObject cannot be rolled back, and a multi-property group transition is not yet a fully transactional operation.
+Current policy: when independent active groups target the same property, the most recently applied visual-state source wins; clearing it reveals the next most recent source, then the local value/default. This is a deterministic WCL policy, not a verified WinUI conformance claim. Each group transition snapshots the affected source entries across all setters. If clearing an old setter or applying a new setter throws, WCL restores the complete captured value-source layer and invokes callbacks to resynchronize effective values. If rollback callbacks also throw, the transition and rollback failures are aggregated. Callback side effects outside DependencyObject cannot be rolled back.
 
 ### Step D — XAML materialization and native interaction
 
@@ -83,7 +83,7 @@ The current implementation targets manual state changes and a narrow automatic B
 - dispatcher/thread-affinity parity;
 - unverified WinUI-specific conflict resolution for setters targeting the same property from different active groups.
 
-A missing state should return `false` and leave every current state and effective property value unchanged. An invalid setter must fail validation before partially applying the new state. Switching state within a group must clear that group's previous setter layer and apply the new state's layer atomically.
+A missing state should return `false` and leave every current state and effective property value unchanged. An invalid setter must fail validation before partially applying the new state. Switching state within a group must clear that group's previous setter layer and apply the new state's layer atomically at the value-source level; arbitrary external side effects performed by callbacks remain outside that guarantee.
 
 ## 5. Conformance tests required
 

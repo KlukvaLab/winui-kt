@@ -125,6 +125,123 @@ public sealed class VisualStateSetterTests
     }
 
     [Fact]
+    public void MultiPropertyTransitionRollsBackEarlierSettersWhenLaterCallbackThrows()
+    {
+        var control = new WclButton();
+        var part = new TransactionalStatePart { Name = "Part" };
+        var group = new WclVisualStateGroup("CommonStates");
+        var initial = new WclVisualState("Normal");
+        initial.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.FirstProperty, "old-first"));
+        initial.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.SecondProperty, "old-second"));
+
+        var failing = new WclVisualState("PointerOver");
+        failing.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.FirstProperty, "new-first"));
+        failing.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.SecondProperty, "fail-apply"));
+
+        group.AddState(initial);
+        group.AddState(failing);
+        var root = new WclStackPanel();
+        root.AddChild(part);
+        WclVisualStateManager.GetVisualStateGroups(root).Add(group);
+        control.Template = new WclControlTemplate(_ => root);
+
+        Assert.True(WclVisualStateManager.GoToState(control, "Normal"));
+        Assert.Throws<InvalidOperationException>(() => WclVisualStateManager.GoToState(control, "PointerOver"));
+
+        Assert.Same(initial, group.CurrentState);
+        Assert.Equal("old-first", part.GetValue(TransactionalStatePart.FirstProperty));
+        Assert.Equal("old-second", part.GetValue(TransactionalStatePart.SecondProperty));
+        Assert.True(part.HasVisualStateValue(TransactionalStatePart.FirstProperty, group));
+        Assert.True(part.HasVisualStateValue(TransactionalStatePart.SecondProperty, group));
+    }
+
+    [Fact]
+    public void MultiPropertyRollbackAggregatesRollbackCallbackFailuresAfterRestoringStorage()
+    {
+        var control = new WclButton();
+        var part = new TransactionalStatePart { Name = "Part" };
+        var group = new WclVisualStateGroup("CommonStates");
+        var initial = new WclVisualState("Normal");
+        initial.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.FirstProperty, "old-first"));
+        initial.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.SecondProperty, "old-second"));
+        var failing = new WclVisualState("PointerOver");
+        failing.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.FirstProperty, "new-first"));
+        failing.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.SecondProperty, "fail-apply"));
+        group.AddState(initial);
+        group.AddState(failing);
+        var root = new WclStackPanel();
+        root.AddChild(part);
+        WclVisualStateManager.GetVisualStateGroups(root).Add(group);
+        control.Template = new WclControlTemplate(_ => root);
+
+        Assert.True(WclVisualStateManager.GoToState(control, "Normal"));
+        TransactionalStatePart.ThrowWhenFirstRestored = true;
+        try
+        {
+            var exception = Assert.Throws<AggregateException>(() =>
+                WclVisualStateManager.GoToState(control, "PointerOver"));
+            Assert.Equal(2, exception.InnerExceptions.Count);
+        }
+        finally
+        {
+            TransactionalStatePart.ThrowWhenFirstRestored = false;
+        }
+
+        Assert.Same(initial, group.CurrentState);
+        Assert.Equal("old-first", part.GetValue(TransactionalStatePart.FirstProperty));
+        Assert.Equal("old-second", part.GetValue(TransactionalStatePart.SecondProperty));
+        Assert.True(part.HasVisualStateValue(TransactionalStatePart.FirstProperty, group));
+        Assert.True(part.HasVisualStateValue(TransactionalStatePart.SecondProperty, group));
+    }
+
+    [Fact]
+    public void MultiPropertyTransitionRollsBackWhenClearingPreviousStateThrows()
+    {
+        var control = new WclButton();
+        var part = new TransactionalStatePart { Name = "Part" };
+        var group = new WclVisualStateGroup("CommonStates");
+        var initial = new WclVisualState("Normal");
+        initial.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.FirstProperty, "old-first"));
+        initial.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.SecondProperty, "old-second"));
+        var next = new WclVisualState("Disabled");
+        next.AddSetter(WclVisualStateManager.Setter<TransactionalStatePart, string>(
+            "Part", TransactionalStatePart.FirstProperty, "new-first"));
+        group.AddState(initial);
+        group.AddState(next);
+        var root = new WclStackPanel();
+        root.AddChild(part);
+        WclVisualStateManager.GetVisualStateGroups(root).Add(group);
+        control.Template = new WclControlTemplate(_ => root);
+
+        Assert.True(WclVisualStateManager.GoToState(control, "Normal"));
+        TransactionalStatePart.ThrowWhenSecondCleared = true;
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => WclVisualStateManager.GoToState(control, "Disabled"));
+        }
+        finally
+        {
+            TransactionalStatePart.ThrowWhenSecondCleared = false;
+        }
+
+        Assert.Same(initial, group.CurrentState);
+        Assert.Equal("old-first", part.GetValue(TransactionalStatePart.FirstProperty));
+        Assert.Equal("old-second", part.GetValue(TransactionalStatePart.SecondProperty));
+        Assert.True(part.HasVisualStateValue(TransactionalStatePart.FirstProperty, group));
+        Assert.True(part.HasVisualStateValue(TransactionalStatePart.SecondProperty, group));
+    }
+
+    [Fact]
     public void IndependentGroupsCanSetDifferentProperties()
     {
         var control = new WclButton();
@@ -150,5 +267,30 @@ public sealed class VisualStateSetterTests
         Assert.True(WclVisualStateManager.GoToState(control, "Focused"));
         Assert.Equal("hover", part.Text);
         Assert.Equal(0.5, part.Opacity);
+    }
+
+    private sealed class TransactionalStatePart : FrameworkElement
+    {
+        public static bool ThrowWhenFirstRestored { get; set; }
+        public static bool ThrowWhenSecondCleared { get; set; }
+
+        public static readonly DependencyProperty<string> FirstProperty =
+            DependencyProperty<string>.Register<TransactionalStatePart>(
+                "First",
+                new PropertyMetadata<string>("base-first", propertyChanged: (_, _, newValue) =>
+                {
+                    if (ThrowWhenFirstRestored && newValue == "old-first")
+                        throw new InvalidOperationException("Synthetic rollback callback failure.");
+                }));
+
+        public static readonly DependencyProperty<string> SecondProperty =
+            DependencyProperty<string>.Register<TransactionalStatePart>(
+                "Second",
+                new PropertyMetadata<string>("base-second", propertyChanged: (_, _, newValue) =>
+                {
+                    if (newValue == "fail-apply" ||
+                        (ThrowWhenSecondCleared && newValue == "base-second"))
+                        throw new InvalidOperationException("Synthetic visual-state callback failure.");
+                }));
     }
 }

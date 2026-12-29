@@ -28,27 +28,37 @@ public sealed class WclVisualStateSetter
 {
     private readonly Type _targetType;
     private readonly Action<object?> _validateValue;
+    private readonly object _propertyIdentity;
     private readonly Action<UIElement, object, object?> _apply;
     private readonly Action<UIElement, object> _clear;
+    private readonly Func<UIElement, object, object> _capture;
+    private readonly Action<UIElement, object, object> _restore;
 
     private WclVisualStateSetter(
         string targetName,
         Type targetType,
+        object propertyIdentity,
         object? value,
         Action<object?> validateValue,
         Action<UIElement, object, object?> apply,
-        Action<UIElement, object> clear)
+        Action<UIElement, object> clear,
+        Func<UIElement, object, object> capture,
+        Action<UIElement, object, object> restore)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetName);
         TargetName = targetName;
         _targetType = targetType;
+        _propertyIdentity = propertyIdentity;
         Value = value;
         _validateValue = validateValue;
         _apply = apply;
         _clear = clear;
+        _capture = capture;
+        _restore = restore;
     }
 
     public string TargetName { get; }
+    internal object PropertyIdentity => _propertyIdentity;
     internal object? Value { get; }
 
     /// <summary>Creates a setter whose target type and dependency property are fixed at construction.</summary>
@@ -85,6 +95,7 @@ public sealed class WclVisualStateSetter
         return new WclVisualStateSetter(
             targetName,
             typeof(TTarget),
+            property,
             value,
             ValidateValue,
             (element, source, boxedValue) =>
@@ -96,7 +107,9 @@ public sealed class WclVisualStateSetter
             {
                 if (element is TTarget target)
                     target.ClearValueFromVisualState(property, source);
-            });
+            },
+            (element, source) => ((TTarget)element).CaptureVisualStateValue(property, source),
+            (element, source, snapshot) => ((TTarget)element).RestoreVisualStateValue(property, source, snapshot));
     }
 
     internal void Validate(UIElement target)
@@ -110,6 +123,11 @@ public sealed class WclVisualStateSetter
     internal void Apply(UIElement target, object source) => _apply(target, source, Value);
 
     internal void Clear(UIElement target, object source) => _clear(target, source);
+
+    internal object Capture(UIElement target, object source) => _capture(target, source);
+
+    internal void Restore(UIElement target, object source, object snapshot) =>
+        _restore(target, source, snapshot);
 }
 
 /// <summary>Reports the previous and requested state for a group transition.</summary>
@@ -180,20 +198,75 @@ public sealed class WclVisualStateGroup
             resolved.Add((target, setter));
         }
 
-        // Validate the entire target state before notifying listeners or mutating either value layer.
-        CurrentStateChanging?.Invoke(this, transition);
+        var previous = CurrentState is not null && _applied.TryGetValue(CurrentState, out var applied)
+            ? applied
+            : null;
+        var snapshots = new List<(UIElement Target, WclVisualStateSetter Setter, object Snapshot)>();
+        var capturedProperties = new Dictionary<UIElement, HashSet<object>>(ReferenceEqualityComparer.Instance);
 
-        // All target names and target types are checked before the old state is removed.
-        if (CurrentState is not null && _applied.TryGetValue(CurrentState, out var previous))
+        void CaptureValueSource(UIElement target, WclVisualStateSetter setter)
         {
-            foreach (var item in previous)
-                item.Setter.Clear(item.Target, this);
-            _applied.Remove(CurrentState);
+            if (!capturedProperties.TryGetValue(target, out var properties))
+            {
+                properties = new HashSet<object>(ReferenceEqualityComparer.Instance);
+                capturedProperties.Add(target, properties);
+            }
+
+            if (properties.Add(setter.PropertyIdentity))
+                snapshots.Add((target, setter, setter.Capture(target, this)));
         }
 
+        if (previous is not null)
+        {
+            foreach (var item in previous)
+                CaptureValueSource(item.Target, item.Setter);
+        }
         foreach (var item in resolved)
-            item.Setter.Apply(item.Target, this);
+            CaptureValueSource(item.Target, item.Setter);
 
+        // Preflight and snapshot the complete transition before notifying listeners or mutating values.
+        CurrentStateChanging?.Invoke(this, transition);
+
+        try
+        {
+            if (previous is not null)
+            {
+                foreach (var item in previous)
+                    item.Setter.Clear(item.Target, this);
+            }
+
+            foreach (var item in resolved)
+                item.Setter.Apply(item.Target, this);
+        }
+        catch (Exception transitionError)
+        {
+            var rollbackErrors = new List<Exception>();
+            for (var index = snapshots.Count - 1; index >= 0; index--)
+            {
+                var snapshot = snapshots[index];
+                try
+                {
+                    snapshot.Setter.Restore(snapshot.Target, this, snapshot.Snapshot);
+                }
+                catch (Exception rollbackError)
+                {
+                    rollbackErrors.Add(rollbackError);
+                }
+            }
+
+            if (rollbackErrors.Count > 0)
+            {
+                rollbackErrors.Insert(0, transitionError);
+                throw new AggregateException(
+                    "The visual-state transition failed and one or more property callbacks also failed during rollback.",
+                    rollbackErrors);
+            }
+
+            throw;
+        }
+
+        if (CurrentState is not null)
+            _applied.Remove(CurrentState);
         _applied[state] = resolved;
         CurrentState = state;
         CurrentStateChanged?.Invoke(this, transition);
