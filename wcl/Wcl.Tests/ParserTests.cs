@@ -97,6 +97,56 @@ public sealed class ParserTests
         Assert.Contains("does not belong", exception.Message, StringComparison.Ordinal);
     }
 
+
+    [Fact]
+    public void PreservesKeyedResourceDictionaryEntries()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <SolidColorBrush x:Key="AccentBrush" Color="#336699" />
+                    <Thickness x:Key="CardPadding">12</Thickness>
+                </Window.Resources>
+                <TextBlock Text="Ready" />
+            </Window>
+            """;
+
+        var root = WclXamlParser.Parse(xaml).Root;
+        var resources = Assert.Single(root.PropertyElements);
+        Assert.Equal("Resources", resources.Name);
+        Assert.Equal("AccentBrush", resources.Items[0].ResourceKey);
+        Assert.Equal("SolidColorBrush", resources.Items[0].TypeName);
+        Assert.Equal("CardPadding", resources.Items[1].ResourceKey);
+    }
+
+    [Fact]
+    public void RejectsResourceEntriesWithoutKeys()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Window.Resources><TextBlock Text="Unkeyed" /></Window.Resources>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("x:Key", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsXamlKeyOutsideResourceDictionary()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <TextBlock x:Key="NotAResource" Text="Invalid" />
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("x:Key", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void RejectsExternalEntitiesAndDoctype()
     {
