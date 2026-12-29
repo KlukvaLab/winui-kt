@@ -112,6 +112,89 @@ public sealed class WclCheckBoxTests
     }
 
     [Fact]
+    public void RuntimeCheckBoxTwoWayElementNameBindingWritesToNamedElementDataContext()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <StackPanel>
+                    <TextBlock x:Name="Source" Text="Binding source" />
+                    <CheckBox Content="Bound choice"
+                              IsChecked="{Binding DataContext.Selected, ElementName=Source, Mode=TwoWay}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new CheckBoxBindingModel();
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclCheckBox>(presenter.RuntimeRoot.VisualChildren[1]);
+        var native = Assert.IsType<Wcl.Controls.WclCheckBox>(presenter.Children[1]);
+
+        native.IsChecked = true;
+        Assert.True(runtime.IsChecked);
+        Assert.True(model.Selected);
+
+        model.Selected = false;
+        Assert.False(native.IsChecked);
+    }
+
+    [Fact]
+    public void RuntimeCheckBoxTwoWayRelativeSourceBindingWritesToAncestorDataContext()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <CheckBox Content="Bound choice"
+                              IsChecked="{Binding DataContext.Selected, Mode=TwoWay, RelativeSource={RelativeSource FindAncestor, AncestorType=Grid}}" />
+                </Grid>
+            </Window>
+            """;
+        var model = new CheckBoxBindingModel();
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var gridPresenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(gridPresenter.RuntimeRoot);
+        var native = Assert.IsType<Wcl.Controls.WclCheckBox>(Assert.Single(gridPresenter.Children));
+        var runtime = Assert.IsAssignableFrom<WclCheckBox>(Assert.Single(grid.VisualChildren));
+
+        native.IsChecked = true;
+        Assert.True(runtime.IsChecked);
+        Assert.True(model.Selected);
+
+        model.Selected = false;
+        Assert.False(native.IsChecked);
+    }
+
+    [Fact]
+    public void RuntimeCheckBoxTwoWayBindingWritesToReplacementIntermediateObject()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <CheckBox Content="Bound choice" IsChecked="{Binding Preferences.Enabled, Mode=TwoWay}" />
+                </StackPanel>
+            </Window>
+            """;
+        var original = new ObservablePreferences(true);
+        var model = new PreferencesBindingModel(original);
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclCheckBox>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclCheckBox>(Assert.Single(presenter.Children));
+        Assert.True(native.IsChecked);
+
+        var replacement = new ObservablePreferences(false);
+        model.Preferences = replacement;
+        Assert.False(runtime.IsChecked);
+        Assert.False(native.IsChecked);
+
+        native.IsChecked = true;
+        Assert.True(replacement.Enabled);
+        Assert.True(native.IsChecked);
+        Assert.True(runtime.IsChecked);
+        Assert.True(original.Enabled);
+    }
+
+    [Fact]
     public void RuntimeCheckBoxTwoWayBindingRejectsReadOnlySourceProperty()
     {
         const string xaml = """
@@ -182,6 +265,38 @@ public sealed class WclCheckBoxTests
 
         public EventHandler<RoutedEventArgs> ResolveUnchecked(string handlerName, WclElement source) =>
             (_, _) => InvokedHandlers.Add(handlerName);
+    }
+
+    private sealed class PreferencesBindingModel(ObservablePreferences preferences) : INotifyPropertyChanged
+    {
+        private ObservablePreferences _preferences = preferences;
+        public ObservablePreferences Preferences
+        {
+            get => _preferences;
+            set
+            {
+                if (ReferenceEquals(_preferences, value)) return;
+                _preferences = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Preferences)));
+            }
+        }
+        public event PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private sealed class ObservablePreferences(bool enabled) : INotifyPropertyChanged
+    {
+        private bool _enabled = enabled;
+        public bool Enabled
+        {
+            get => _enabled;
+            set
+            {
+                if (_enabled == value) return;
+                _enabled = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Enabled)));
+            }
+        }
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     private sealed class ReadOnlyCheckBoxModel
