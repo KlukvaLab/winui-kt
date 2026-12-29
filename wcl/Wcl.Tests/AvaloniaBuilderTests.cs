@@ -31,7 +31,7 @@ public sealed class AvaloniaBuilderTests
         _ = fixture;
     }
 
-    private sealed class TemplateAwareButton : WclButton
+    private sealed class TemplateAwareButton : global::Wcl.Runtime.WclButton
     {
         public UIElement? AppliedPart { get; private set; }
         public int ApplyCount { get; private set; }
