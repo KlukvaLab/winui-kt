@@ -31,8 +31,9 @@ public partial class FrameworkElement
         ArgumentNullException.ThrowIfNull(apply);
         var expression = new WclDynamicResourceExpression<T>(this, key, apply);
         _dynamicResourceExpressions.Add(expression);
+        RegisterBinding(expression);
         try { expression.RefreshScope(); expression.Refresh(true); return expression; }
-        catch { _dynamicResourceExpressions.Remove(expression); expression.Dispose(); throw; }
+        catch { _dynamicResourceExpressions.Remove(expression); UnregisterBinding(expression); expression.Dispose(); throw; }
     }
 
     private void OnWclResourceParentChanged(WclThemeVariant oldTheme)
@@ -105,6 +106,7 @@ public partial class FrameworkElement
             foreach (var dictionary in _observed) dictionary.Changed -= OnDictionaryChanged;
             _observed.Clear();
             _owner._dynamicResourceExpressions.Remove(this);
+            _owner.UnregisterBinding(this);
         }
     }
 }
