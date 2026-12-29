@@ -1121,6 +1121,20 @@ public sealed class WclAvaloniaBuilder
             : -1;
     }
 
+    private static bool TryBindingBoolean(object? value, out bool result)
+    {
+        if (value is bool boolean)
+        {
+            result = boolean;
+            return true;
+        }
+        return bool.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out result);
+    }
+
+    private static bool TryBindingInteger(object? value, out int result) =>
+        int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Integer,
+            CultureInfo.InvariantCulture, out result);
+
     private static bool BindingBoolean(object? value, WclProperty property)
     {
         if (value is bool boolean) return boolean;
@@ -1872,14 +1886,28 @@ public sealed class WclAvaloniaBuilder
         if (property.BindingReference is not { } binding)
             return false;
 
+        Action<object?>? apply = null;
+        var needsNativeControl = property.Name is "Focusable" or "TabIndex" or
+            "AutomationProperties.Name" or "AutomationProperties.HelpText" or "AutomationProperties.AutomationId";
+        if (!needsNativeControl)
+            return false;
+
         var nativeControl = runtimeElement is IWclAvaloniaRuntimeControl proxy
             ? proxy.NativeControl
             : WclAvaloniaControlSync.TryGetRegisteredNativeControl(runtimeElement);
         if (nativeControl is null)
-            throw new WclException("AutomationProperties binding requires a native Avalonia control.", property.Source);
+            throw new WclException("Input/accessibility property binding requires a native Avalonia control.", property.Source);
 
-        Action<object?>? apply = property.Name switch
+        apply = property.Name switch
         {
+            "Focusable" => value =>
+            {
+                if (TryBindingBoolean(value, out var focusable)) nativeControl.Focusable = focusable;
+            },
+            "TabIndex" => value =>
+            {
+                if (TryBindingInteger(value, out var tabIndex)) nativeControl.TabIndex = tabIndex;
+            },
             "AutomationProperties.Name" => value => AutomationProperties.SetName(nativeControl, BindingString(value)),
             "AutomationProperties.HelpText" => value => AutomationProperties.SetHelpText(nativeControl, BindingString(value)),
             "AutomationProperties.AutomationId" => value => AutomationProperties.SetAutomationId(nativeControl, BindingString(value)),

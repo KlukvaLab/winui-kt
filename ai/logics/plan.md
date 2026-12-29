@@ -94,7 +94,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial ItemsControl subset with immutable static string items declared by TextBlock children; Avalonia supplies the default vertical item presentation. ItemsSource, templates, binding, selection and virtualization remain deferred.
 - [x] Add an initial ListView subset with static ListViewItem strings, backend-neutral single SelectedIndex, OneWay Binding/Style setters, routed SelectionChanged, and native Avalonia ListBox interaction. ItemsSource, templates, multi-selection and WinUI-specific accessibility semantics remain deferred.
 - [ ] Expand controls incrementally: NavigationView based on demand.
-- [x] Add an initial keyboard/accessibility bridge: literal Focusable and TabIndex values, live OneWay/OneTime Binding for AutomationProperties Name/HelpText/AutomationId, and visible WCL focus indicators for Button and CheckBox. Native Avalonia controls retain their keyboard/focus behavior; automation metadata is not yet a Style/Setter target.
+- [x] Add an initial keyboard/accessibility bridge: literal and OneWay/OneTime-bound Focusable/TabIndex values, live OneWay/OneTime Binding for AutomationProperties Name/HelpText/AutomationId, and visible WCL focus indicators for Button and CheckBox. Native Avalonia controls retain their keyboard/focus behavior; automation metadata is not yet a Style/Setter target.
 - [ ] Verify Tab / Shift+Tab traversal and assistive-technology exposure on supported desktop platforms; implement the remaining WinUI-specific focus/accessibility semantics.
 - [ ] Keep control semantics in WCL and rendering details in the backend.
 

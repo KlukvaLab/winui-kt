@@ -107,6 +107,46 @@ public sealed class WclInputAccessibilityTests
     }
 
     [Fact]
+    public void RuntimeFocusableAndTabIndexSupportOneWayAndOneTimeBindingsOnRootAndControls()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel Focusable="{Binding RootFocusable}"
+                            TabIndex="{Binding RootTabIndex, Mode=OneTime}">
+                    <Button Content="Save"
+                            Focusable="{Binding ButtonFocusable}"
+                            TabIndex="{Binding ButtonTabIndex}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new FocusMetadataModel
+        {
+            RootFocusable = false,
+            RootTabIndex = 5,
+            ButtonFocusable = true,
+            ButtonTabIndex = 2
+        };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var button = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+
+        Assert.False(presenter.Focusable);
+        Assert.Equal(5, presenter.TabIndex);
+        Assert.True(button.Focusable);
+        Assert.Equal(2, button.TabIndex);
+
+        model.RootFocusable = true;
+        model.RootTabIndex = 8;
+        model.ButtonFocusable = false;
+        model.ButtonTabIndex = 4;
+
+        Assert.True(presenter.Focusable);
+        Assert.Equal(5, presenter.TabIndex);
+        Assert.False(button.Focusable);
+        Assert.Equal(4, button.TabIndex);
+    }
+
+    [Fact]
     public void DirectBuilderAppliesFocusableAndAutomationMetadata()
     {
         const string xaml = """
@@ -124,6 +164,28 @@ public sealed class WclInputAccessibilityTests
         Assert.Equal(4, button.TabIndex);
         Assert.Equal("Continue action", AutomationProperties.GetName(button));
         Assert.Equal("continue", AutomationProperties.GetAutomationId(button));
+    }
+
+    private sealed class FocusMetadataModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private bool _rootFocusable;
+        private int _rootTabIndex;
+        private bool _buttonFocusable;
+        private int _buttonTabIndex;
+
+        public bool RootFocusable { get => _rootFocusable; set => Set(ref _rootFocusable, value); }
+        public int RootTabIndex { get => _rootTabIndex; set => Set(ref _rootTabIndex, value); }
+        public bool ButtonFocusable { get => _buttonFocusable; set => Set(ref _buttonFocusable, value); }
+        public int ButtonTabIndex { get => _buttonTabIndex; set => Set(ref _buttonTabIndex, value); }
+
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+        private void Set<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value)) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(propertyName));
+        }
     }
 
     private sealed class AutomationMetadataModel : System.ComponentModel.INotifyPropertyChanged
