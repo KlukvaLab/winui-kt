@@ -91,12 +91,11 @@ You can also pass the XAML path as the first positional argument.
 This prototype does not implement full Microsoft.UI.Xaml, WinUI binary compatibility,
 COM/WinRT, full DependencyProperty precedence/inheritance, bindings, markup extensions,
 resource dictionaries, styles from XAML, attached properties beyond the listed Grid
-placement subset, templates,
+placement subset, template instantiation,
 VisualStateManager, Composition, code-behind compilation, navigation or arbitrary CLR
 type activation. It does not execute markup extensions or instantiate types named by
 untrusted XAML.
 
-The parser keeps the original source text and source coordinates, but it is not yet a
-lossless editing syntax tree. The Designer should continue to edit its authoritative
+The parser preserves keyed entries inside element-level `Resources` property elements as IR data, but the backend does not yet resolve `StaticResource` references or instantiate resource values. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
 xaml-core model; a future bridge can exchange document text/diagnostics and explicit
 IR edits over a versioned IPC protocol.
