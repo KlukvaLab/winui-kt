@@ -85,6 +85,70 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void ParsesDataTemplateIntoTypedIrWithoutExecutingBindings()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button>
+                        <Button.ContentTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" />
+                                    <TextBlock Text="Static suffix" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </Button.ContentTemplate>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var button = WclXamlParser.Parse(xaml).Root.Children[0].Children[0];
+        var property = Assert.Single(button.PropertyElements);
+        var template = Assert.IsType<WclDataTemplateDefinition>(property.DataTemplate);
+        Assert.Equal("ContentTemplate", property.Name);
+        Assert.Equal("StackPanel", template.VisualRoot.TypeName);
+        Assert.Equal("{Binding Title}", template.VisualRoot.Children[0].FindProperty("Text")?.Value);
+        Assert.Null(template.VisualRoot.Children[0].FindProperty("Text")?.StaticResourceReference);
+        Assert.True(template.Source.Line > 0);
+    }
+
+    [Theory]
+    [InlineData("<Button.ContentTemplate />")]
+    [InlineData("<Button.ContentTemplate><TextBlock Text=\"wrong\" /></Button.ContentTemplate>")]
+    [InlineData("<Button.ContentTemplate><DataTemplate /><DataTemplate /></Button.ContentTemplate>")]
+    public void RejectsMalformedContentTemplatePropertyElements(string propertyMarkup)
+    {
+        var xaml = $"""
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button>{propertyMarkup}</Button>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("DataTemplate", exception.Message, StringComparison.Ordinal);
+        Assert.True(exception.Location.Line > 0);
+    }
+
+    [Fact]
+    public void RejectsContentTemplateOnUnsupportedOwner()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <TextBlock>
+                    <TextBlock.ContentTemplate>
+                        <DataTemplate><TextBlock Text="X" /></DataTemplate>
+                    </TextBlock.ContentTemplate>
+                </TextBlock>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("not supported", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RejectsPropertyElementWithWrongOwner()
     {
         const string xaml = """

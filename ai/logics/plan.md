@@ -106,9 +106,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Extend the safe resource-value allow-list and property coverage deliberately; specify dynamic update semantics separately.
-2. Add XAML `DataTemplate` parsing and runtime materialization.
-3. Expand runtime resource scopes to application/theme dictionaries and merged-dictionary XAML syntax.
+1. Materialize the typed DataTemplate IR as a runtime WclDataTemplate only after defining the safe binding/DataContext contract.
+2. Add a narrow, tested Binding path resolver and DataContext inheritance.
+3. Add template lifecycle/update semantics, then consider application/theme resource scopes.
 
 ## Verification commands
 
