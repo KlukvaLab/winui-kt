@@ -58,8 +58,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Resolve a safe `StaticResource` subset for `Background` / `Foreground` in the Avalonia runtime builder, including local and parent scopes.
 - [x] Add `Thickness` resource materialization and resolve `Padding` / `Margin` references.
 - [x] Add finite non-negative `x:Double` resource materialization and resolve `Width`, `Height` and `Opacity` references.
-- [x] Add backend-neutral theme dictionaries, Light/Dark/Default fallback lookup, inherited RequestedTheme / ActualTheme, and visual-scope theme-aware resource lookup.
-- [ ] Add live DynamicResource expressions and update target properties when resources or effective themes change.
+- [x] Add backend-neutral theme dictionaries (Default/Light/Dark/HighContrast), inherited RequestedTheme / ActualTheme, visual-scope theme-aware lookup, and disposable typed DynamicResource expressions that refresh on dictionary, theme, and reparenting changes; XAML DynamicResource materialization remains deferred.
 - [ ] Add styles/setters and explicit target-type validation.
 - [x] Materialize typed DataTemplate IR for Button and ContentPresenter in the Avalonia runtime path, including inherited content DataContext and parent resource scopes.
 - [x] Add an initial Button ControlTemplate path with one visual root, template replacement, and recursive binding cleanup.
@@ -119,9 +118,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add live DynamicResource expressions and update target properties when resources or effective themes change.
-2. Add structured runtime diagnostics for malformed programmatic templates.
-3. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
+1. Add structured runtime diagnostics for malformed programmatic templates.
+2. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
+3. Expand resource support to application-level scopes and XAML DynamicResource materialization.
 
 ## Verification commands
 

@@ -268,6 +268,7 @@ public partial class FrameworkElement : UIElement
         if (_dataContextParent is not null) _dataContextParent.DataContextChanged += OnDataContextParentChanged;
         RaiseDataContextChanged(DataContext);
         OnThemeVisualParentChanged();
+        OnWclResourceParentChanged();
     }
     private void OnDataContextParentChanged(object? sender, WclDataContextChangedEventArgs args) => RaiseDataContextChanged(DataContext);
     private void RaiseDataContextChanged(object? value)

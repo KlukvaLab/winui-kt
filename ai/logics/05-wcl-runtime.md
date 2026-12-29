@@ -67,7 +67,7 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 ## Verification
 
-The runtime template-part contract and visual-state model are covered by backend-neutral tests. Theme-aware lookup is backend-neutral: RequestedTheme inherits through the visual tree, a root defaults to Light, and dictionaries resolve local entries before matching theme, Default fallback, and reverse-ordered merged dictionaries. DynamicResource subscriptions and application-level resource scopes remain unimplemented. Avalonia builder tests cover XAML state materialization and supported setters; PreviewHost provides a manual desktop sample. Automatic pointer/focus transitions are implemented for the WCL Button proxy only. CI results must be checked against the exact head SHA before any PR is merged.
+The runtime template-part contract and visual-state model are covered by backend-neutral tests. Theme-aware lookup is backend-neutral: RequestedTheme inherits through the visual tree, a root defaults to Light, and dictionaries resolve local entries before matching theme, Default fallback, and reverse-ordered merged dictionaries. Typed DynamicResource expressions refresh on dictionary mutations, effective-theme changes, and visual reparenting; XAML DynamicResource materialization and application-level resource scopes remain unimplemented. Avalonia builder tests cover XAML state materialization and supported setters; PreviewHost provides a manual desktop sample. Automatic pointer/focus transitions are implemented for the WCL Button proxy only. CI results must be checked against the exact head SHA before any PR is merged.
 
 ### Preserved historical verification baseline
 

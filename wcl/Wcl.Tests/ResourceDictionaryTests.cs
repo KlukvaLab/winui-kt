@@ -104,6 +104,124 @@ public sealed class ResourceDictionaryTests
         var detached = new WclTextBlock();
         Assert.Throws<KeyNotFoundException>(() => detached.FindResource("Accent"));
     }
+}
+
+
+public sealed class ThemeResourceTests
+{
+    [Fact]
+    public void ThemeDictionaryOverridesDefaultAndLocalEntryOverridesBoth()
+    {
+        var resources = new WclResourceDictionary(); var defaults = new WclResourceDictionary(); var dark = new WclResourceDictionary();
+        defaults.Add("Accent", "default"); dark.Add("Accent", "dark");
+        resources.SetThemeDictionary(WclTheme.Default, defaults); resources.SetThemeDictionary(WclTheme.Dark, dark);
+        Assert.Equal("dark", resources.Get("Accent", WclTheme.Dark));
+        Assert.Equal("default", resources.Get("Accent", WclTheme.Light));
+        resources.Add("Accent", "local"); Assert.Equal("local", resources.Get("Accent", WclTheme.Dark));
+    }
+
+    [Fact]
+    public void ThemeDictionaryChangesPropagateAndRejectCycles()
+    {
+        var theme = new WclResourceDictionary(); var owner = new WclResourceDictionary(); owner.SetThemeDictionary(WclTheme.Dark, theme);
+        var changes = 0; owner.Changed += (_, _) => changes++;
+        theme.Add("Accent", "dark"); Assert.Equal(1, changes);
+        Assert.Throws<InvalidOperationException>(() => theme.AddMergedDictionary(owner));
+        Assert.True(owner.RemoveThemeDictionary(WclTheme.Dark)); theme.Set("Accent", "updated"); Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void RequestedThemeIsInheritedAndCanBeOverriddenLocally()
+    {
+        var root = new WclStackPanel { RequestedTheme = WclTheme.Dark }; var child = new WclTextBlock(); root.AddChild(child);
+        Assert.Equal(WclTheme.Dark, child.ActualTheme);
+        child.RequestedTheme = WclTheme.Light; Assert.Equal(WclTheme.Light, child.ActualTheme);
+        root.RequestedTheme = WclTheme.Light; Assert.Equal(WclTheme.Light, child.ActualTheme);
+        child.RequestedTheme = WclTheme.Default; Assert.Equal(WclTheme.Light, child.ActualTheme);
+    }
+
+    [Fact]
+    public void DynamicResourceUpdatesOnDictionaryMutationAndThemeChange()
+    {
+        var root = new WclStackPanel(); var child = new WclTextBlock(); var light = new WclResourceDictionary(); var dark = new WclResourceDictionary();
+        light.Add("Accent", "light-1"); dark.Add("Accent", "dark-1");
+        root.Resources.SetThemeDictionary(WclTheme.Light, light); root.Resources.SetThemeDictionary(WclTheme.Dark, dark); root.AddChild(child);
+        var observed = new List<string>(); using var binding = child.BindDynamicResource<string>("Accent", observed.Add);
+        light.Set("Accent", "light-2"); root.RequestedTheme = WclTheme.Dark; dark.Set("Accent", "dark-2");
+        Assert.Equal(new[] { "light-1", "light-2", "dark-1", "dark-2" }, observed);
+    }
+
+    [Fact]
+    public void DynamicResourceRebindsWhenElementIsReparented()
+    {
+        var firstRoot = new WclStackPanel(); var secondRoot = new WclStackPanel(); var child = new WclTextBlock();
+        firstRoot.Resources.Add("Accent", "first"); secondRoot.Resources.Add("Accent", "second"); firstRoot.AddChild(child);
+        var observed = new List<string>(); using var binding = child.BindDynamicResource<string>("Accent", observed.Add);
+        Assert.Equal("first", observed[^1]); firstRoot.RemoveChild(child); secondRoot.AddChild(child); Assert.Equal("second", observed[^1]);
+    }
+    [Fact]
+    public void ThemeDictionariesExposeOnlyAReadOnlyView()
+    {
+        var resources = new WclResourceDictionary();
+        var dictionary = new WclResourceDictionary();
+
+        Assert.IsNotType<Dictionary<WclTheme, WclResourceDictionary>>(resources.ThemeDictionaries);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<WclTheme, WclResourceDictionary>)resources.ThemeDictionaries)
+                .Add(WclTheme.Dark, dictionary));
+        Assert.False(resources.TryGetValue("Missing", WclTheme.Dark, out _));
+    }
+
+    [Fact]
+    public void DynamicResourceDescendantsRefreshWhenAnAncestorSubtreeIsReparented()
+    {
+        var firstRoot = new WclStackPanel();
+        var secondRoot = new WclStackPanel();
+        var subtree = new WclStackPanel();
+        var child = new WclTextBlock();
+        firstRoot.Resources.Add("Accent", "first");
+        secondRoot.Resources.Add("Accent", "second");
+        subtree.AddChild(child);
+        firstRoot.AddChild(subtree);
+
+        var observed = new List<string>();
+        using var binding = child.BindDynamicResource<string>("Accent", observed.Add);
+        Assert.Equal("first", observed[^1]);
+
+        firstRoot.RemoveChild(subtree);
+        secondRoot.AddChild(subtree);
+
+        Assert.Equal("second", observed[^1]);
+        Assert.Equal(new[] { "first", "second" }, observed);
+    }
+
+    [Fact]
+    public void DynamicResourceRetriesSameResolvedValueAfterApplyCallbackThrows()
+    {
+        var root = new WclStackPanel();
+        var resources = root.Resources;
+        resources.Add("Accent", "initial");
+        var attempts = 0;
+        var observed = new List<string>();
+        using var binding = root.BindDynamicResource<string>("Accent", value =>
+        {
+            attempts++;
+            if (value == "next" && attempts == 2)
+                throw new InvalidOperationException("Synthetic apply failure.");
+            observed.Add(value);
+        });
+
+        Assert.Throws<InvalidOperationException>(() => resources.Set("Accent", new string("next".ToCharArray())));
+        resources.Set("Accent", new string("next".ToCharArray()));
+
+        Assert.Equal(3, attempts);
+        Assert.Equal(new[] { "initial", "next" }, observed);
+    }
+
+}
+
+public sealed class ThemeLookupRegressionTests
+{
     [Fact]
     public void ThemeLookupUsesLocalThenMatchingThemeThenDefaultThenMerged()
     {

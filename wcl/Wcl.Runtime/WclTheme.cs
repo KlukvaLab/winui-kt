@@ -8,7 +8,9 @@ public enum WclTheme
     /// <summary>Light theme.</summary>
     Light,
     /// <summary>Dark theme.</summary>
-    Dark
+    Dark,
+    /// <summary>High-contrast theme.</summary>
+    HighContrast
 }
 
 /// <summary>Describes a change to an element's effective theme.</summary>
