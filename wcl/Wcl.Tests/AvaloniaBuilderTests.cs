@@ -470,6 +470,21 @@ public sealed class AvaloniaBuilderTests
 
         button.Template = new WclControlTemplate(parent => new WclTextBlock { Text = $"Replacement: {parent.Content}" });
         Assert.Equal("Replacement: Updated", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+        button.Content = "After replacement";
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(updatedContentHost.Child).Text);
+        Assert.Equal("Replacement: After replacement", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+    }
+
+    [Fact]
+    public void DirectBuilderRejectsTemplateBindingWithoutRuntimeTemplateContext()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ContentPresenter Content="{TemplateBinding Content}" />
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("TemplateBinding is available only", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

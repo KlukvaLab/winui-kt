@@ -601,6 +601,9 @@ public sealed class WclAvaloniaBuilder
     private Control BuildControl(WclElement element, Func<WclElement, Control> buildChild)
     {
         var descriptor = WclCompatibilityRegistry.Resolve(element);
+        var templateBinding = element.Properties.FirstOrDefault(property => property.TemplateBindingReference is not null);
+        if (templateBinding is not null)
+            throw new WclException("TemplateBinding is available only in the WCL runtime ControlTemplate path.", templateBinding.Source);
         var unsupportedTemplate = element.PropertyElements.FirstOrDefault(property => property.Name is "ContentTemplate" or "Template");
         if (unsupportedTemplate is not null)
             throw new WclException("Template rendering is available only through BuildRuntimeWindow in this WCL subset.", unsupportedTemplate.Source);

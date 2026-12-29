@@ -1,6 +1,6 @@
 namespace Wcl.Runtime;
 
-/// <summary>A reusable backend-neutral factory for turning a data item into a visual element.</summary>
+/// <summary>A backend-neutral factory for a templated control's visual tree.</summary>
 public sealed class WclControlTemplate
 {
     private readonly Func<WclControl, UIElement> _factory;
@@ -16,6 +16,7 @@ public sealed class WclControlTemplate
         ?? throw new InvalidOperationException("A WCL control template must return a visual element.");
 }
 
+/// <summary>A reusable backend-neutral factory for turning a data item into a visual element.</summary>
 public sealed class WclDataTemplate
 {
     private readonly Func<object?, UIElement> _factory;
