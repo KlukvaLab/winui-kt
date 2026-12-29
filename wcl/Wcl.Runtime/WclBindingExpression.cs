@@ -156,16 +156,31 @@ public sealed class WclBindingExpression : IDisposable
         }
         var finalProperty = current.GetType().GetProperty(_segments[^1], BindingFlags.Instance | BindingFlags.Public);
         if (finalProperty?.SetMethod is not { IsPublic: true } || finalProperty.GetIndexParameters().Length != 0) return;
-        var value = ConvertSourceValue(textBox.Text, finalProperty.PropertyType);
+        if (!TryConvertSourceValue(textBox.Text, finalProperty.PropertyType, out var value)) return;
         finalProperty.SetValue(current, value);
     }
 
-    private static object? ConvertSourceValue(string value, Type targetType)
+    private static bool TryConvertSourceValue(string value, Type targetType, out object? result)
     {
-        var effectiveType = Nullable.GetUnderlyingType(targetType) ?? targetType;
-        if (effectiveType == typeof(string) || effectiveType == typeof(object)) return value;
-        if (effectiveType.IsEnum) return Enum.Parse(effectiveType, value, ignoreCase: true);
-        return Convert.ChangeType(value, effectiveType, System.Globalization.CultureInfo.InvariantCulture);
+        var nullableType = Nullable.GetUnderlyingType(targetType);
+        var effectiveType = nullableType ?? targetType;
+        if (nullableType is not null && string.IsNullOrWhiteSpace(value))
+        {
+            result = null;
+            return true;
+        }
+        try
+        {
+            if (effectiveType == typeof(string) || effectiveType == typeof(object)) result = value;
+            else if (effectiveType.IsEnum) result = Enum.Parse(effectiveType, value, ignoreCase: true);
+            else result = Convert.ChangeType(value, effectiveType, System.Globalization.CultureInfo.InvariantCulture);
+            return true;
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidCastException or OverflowException or ArgumentException)
+        {
+            result = null;
+            return false;
+        }
     }
 
     private void OnDataContextChanged(object? sender, WclDataContextChangedEventArgs args) => RefreshPath();
@@ -210,6 +225,8 @@ public sealed class WclBindingExpression : IDisposable
             var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
             if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
             { ApplyFallback(); return; }
+            if (_twoWay && index == _segments.Length - 1 && property.SetMethod is not { IsPublic: true })
+                throw new InvalidOperationException($"TwoWay binding path '{Path}' must end in a public writable property.");
             current = property.GetValue(current);
         }
         if (current is null && _hasTargetNullValue) _apply(_targetNullValue);
