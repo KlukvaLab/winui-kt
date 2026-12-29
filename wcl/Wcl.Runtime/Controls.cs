@@ -171,7 +171,16 @@ public class WclTextBox : FrameworkElement
     }
 }
 
-/// <summary>Backend-neutral text display state.</summary>
+/// <summary>Controls whether a text block wraps text at its available line width.</summary>
+public enum WclTextWrapping
+{
+    /// <summary>Keep text on a single line and allow it to extend beyond the available width.</summary>
+    NoWrap,
+    /// <summary>Wrap text at the available line width.</summary>
+    Wrap
+}
+
+/// <summary>Backend-neutral text display control.</summary>
 public class WclTextBlock : FrameworkElement
 {
     /// <summary>Dependency property backing <see cref="Text"/>.</summary>
@@ -179,10 +188,26 @@ public class WclTextBlock : FrameworkElement
         DependencyProperty<string>.Register<WclTextBlock>(
             nameof(Text), new PropertyMetadata<string>(string.Empty, propertyChanged: OnTextChanged));
 
+    /// <summary>Dependency property backing <see cref="TextWrapping"/>.</summary>
+    public static readonly DependencyProperty<WclTextWrapping> TextWrappingProperty =
+        DependencyProperty<WclTextWrapping>.Register<WclTextBlock>(
+            nameof(TextWrapping), new PropertyMetadata<WclTextWrapping>(WclTextWrapping.NoWrap,
+                value => Enum.IsDefined(value), OnTextWrappingChanged));
+
     /// <summary>Gets or sets the displayed text.</summary>
     public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value ?? string.Empty); }
 
+    /// <summary>Gets or sets whether text wraps at the available line width. Defaults to NoWrap.</summary>
+    public WclTextWrapping TextWrapping { get => GetValue(TextWrappingProperty); set => SetValue(TextWrappingProperty, value); }
+
     private static void OnTextChanged(DependencyObject target, string oldValue, string newValue)
+    {
+        var textBlock = (WclTextBlock)target;
+        textBlock.InvalidateMeasure();
+        textBlock.NotifyStateChanged();
+    }
+
+    private static void OnTextWrappingChanged(DependencyObject target, WclTextWrapping oldValue, WclTextWrapping newValue)
     {
         var textBlock = (WclTextBlock)target;
         textBlock.InvalidateMeasure();

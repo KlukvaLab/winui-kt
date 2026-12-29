@@ -53,7 +53,7 @@ XAML language namespace:
 Elements: Window, Grid, StackPanel, Border, ContentPresenter, TextBlock, Button, TextBox.
 
 Common properties where appropriate: Width, Height, Margin, Padding, Background,
-Foreground, HorizontalAlignment, VerticalAlignment, Text, Content; Window.Title,
+Foreground, HorizontalAlignment, VerticalAlignment, Text, TextWrapping, Content; Window.Title,
 StackPanel.Orientation and StackPanel.Spacing are also supported. Grid supports
 RowDefinitions, ColumnDefinitions, RowDefinition.Height / MinHeight / MaxHeight,
 ColumnDefinition.Width / MinWidth / MaxWidth, RowSpacing, ColumnSpacing, and attached
@@ -113,3 +113,9 @@ untrusted XAML.
 `BuildRuntimeWindow` accepts an optional `applicationTheme` argument (Light by default) to select the initial WCL theme inherited by the runtime visual tree. The runtime root's `RequestedTheme` can be changed later; theme-aware DynamicResource expressions refresh from the matching theme dictionaries. This selects WCL resource variants and does not change Avalonia's native application theme. The parser preserves keyed entries inside element-level `Resources` property elements as IR data and represents the narrow `StaticResource` and `DynamicResource` reference syntaxes as typed IR values. The runtime builder resolves StaticResource values at build time and materializes DynamicResource as live typed expressions for Background, Foreground, Padding, Margin, Width, Height and Opacity; expressions are attached after the complete visual/resource scope is assembled and are disposed when the Window closes. The runtime Avalonia builder currently materializes only `SolidColorBrush`, `Thickness` and `x:Double` resources and resolves references for `Background`, `Foreground`, `Padding`, `Margin`, `Width`, `Height` and `Opacity` within element and parent scopes. `WclAvaloniaBuilder` can also receive an application-level `WclResourceDictionary`; it is a fallback scope below Window resources and remains observable by programmatic DynamicResource expressions. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
 xaml-core model; a future bridge can exchange document text/diagnostics and explicit
 IR edits over a versioned IPC protocol.
+
+
+`TextBlock.TextWrapping` supports the `NoWrap` and `Wrap` values and defaults to
+`NoWrap`, matching the WinUI default. A responsive text layout should set
+`TextWrapping="Wrap"` and place the TextBlock in a parent that measures it with a
+finite width (for example, a Star-sized Grid column or a vertical StackPanel).

@@ -23,3 +23,12 @@ dotnet run -- --xaml Samples/VisualStates.xaml
 - A second, intentionally disabled Button makes the `Disabled` state visible at startup without disabling the interactive example.
 
 The current implementation wires Avalonia pointer and focus events for Button proxies. It does not yet implement VisualTransition durations, storyboards, or general trigger declarations.
+
+
+## Responsive layout sample
+
+`Samples/ResponsiveLayout.xaml` demonstrates a resizable Window with Auto and Star
+Grid rows, a vertical StackPanel, and TextBlocks that explicitly set
+`TextWrapping="Wrap"`. Resize the preview window to check that text reflows within
+the available width and that the Star row uses the remaining height. TextBlock
+retains WinUI's `NoWrap` default; wrapping must be requested explicitly.

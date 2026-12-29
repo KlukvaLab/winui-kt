@@ -1,0 +1,18 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL responsive layout sample" Width="640" Height="360">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Vertical" Spacing="8" Margin="16">
+            <TextBlock Text="Responsive layout" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="Resize the window to a narrow width. This paragraph should reflow inside the available Grid column instead of continuing beyond the right edge. The WCL layout tree is measured again when the host size changes." />
+        </StackPanel>
+        <Border Grid.Row="1" Margin="16" Padding="12">
+            <TextBlock TextWrapping="Wrap"
+                       Text="The lower region occupies the remaining star-sized row. Its text also wraps to the current available width." />
+        </Border>
+    </Grid>
+</Window>

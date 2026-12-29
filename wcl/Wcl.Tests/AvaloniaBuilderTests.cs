@@ -143,6 +143,37 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeTextBlockWrapsWithinTheAvailableWindowWidthWhenRequested()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="320" Height="240">
+                <Grid>
+                    <TextBlock TextWrapping="Wrap" Text="A long line of text that should wrap when the available window width becomes smaller." />
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeText = Assert.IsAssignableFrom<WclTextBlock>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeText = Assert.IsType<TextBlock>(runtimeText.GetType().GetProperty("NativeControl")!.GetValue(runtimeText));
+
+        Assert.Equal(WclTextWrapping.Wrap, runtimeText.TextWrapping);
+        Assert.Equal(global::Avalonia.Media.TextWrapping.Wrap, nativeText.TextWrapping);
+
+        presenter.Measure(new Size(120, 240));
+        var narrowHeight = runtimeText.DesiredSize.Height;
+        presenter.Arrange(new Rect(0, 0, 120, 240));
+
+        presenter.Measure(new Size(300, 240));
+        var wideHeight = runtimeText.DesiredSize.Height;
+        presenter.Arrange(new Rect(0, 0, 300, 240));
+
+        Assert.True(narrowHeight > wideHeight,
+            $"Expected wrapped text to need more height at 120px than at 300px; got {narrowHeight} and {wideHeight}.");
+    }
+
+    [Fact]
     public void RuntimeBuilderRejectsUnsupportedVisualStateSetterPropertyWithSourceLocation()
     {
         const string xaml = """

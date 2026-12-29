@@ -224,6 +224,9 @@ internal sealed class WclAvaloniaTextBlockProxy : WclTextBlock, IWclAvaloniaRunt
     private void SyncToNative()
     {
         NativeControl.Text = Text;
+        NativeControl.TextWrapping = TextWrapping == WclTextWrapping.Wrap
+            ? global::Avalonia.Media.TextWrapping.Wrap
+            : global::Avalonia.Media.TextWrapping.NoWrap;
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }
 }

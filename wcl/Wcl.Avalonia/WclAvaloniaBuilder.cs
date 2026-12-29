@@ -961,6 +961,9 @@ public sealed class WclAvaloniaBuilder
                     case "Content" when runtimeElement is WclTextBlock textBlock:
                         textBlock.Text = property.Value;
                         break;
+                    case "TextWrapping" when runtimeElement is WclTextBlock textBlock:
+                        textBlock.TextWrapping = Enum.Parse<WclTextWrapping>(value, true);
+                        break;
                     case "Background":
                         SetBackground(GetNativeControl(runtimeElement), ParseBrushProperty(property), property.Source);
                         break;
@@ -1253,6 +1256,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "Text":
                         SetText(control, property.Value, property.Source);
+                        break;
+                    case "TextWrapping" when control is TextBlock textBlock:
+                        textBlock.TextWrapping = Enum.Parse<global::Avalonia.Media.TextWrapping>(value, ignoreCase: true);
                         break;
                     case "Orientation" when control is StackPanel stackPanel:
                         stackPanel.Orientation = Enum.Parse<Orientation>(value, ignoreCase: true);
