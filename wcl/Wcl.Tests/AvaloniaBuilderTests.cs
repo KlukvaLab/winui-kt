@@ -769,6 +769,32 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderBindsButtonContentAndTracksSourceChanges()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Button Content="{Binding Title}" /></Window>""";
+        var model = new BindingTestModel("Initial button content");
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(window.Content);
+        Assert.Equal("Initial button content", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+
+        model.Title = "Updated button content";
+        Assert.Equal("Updated button content", Assert.IsType<TextBlock>(nativeButton.Content).Text);
+
+    }
+
+    [Fact]
+    public void RuntimeBuilderBindsContentPresenterContent()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><ContentPresenter Content="{Binding Title}" /></Window>""";
+        var model = new BindingTestModel("Initial presenter content");
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var nativeHost = Assert.IsType<Border>(window.Content);
+        Assert.Equal("Initial presenter content", Assert.IsType<TextBlock>(nativeHost.Child).Text);
+        model.Title = "Updated presenter content";
+        Assert.Equal("Updated presenter content", Assert.IsType<TextBlock>(nativeHost.Child).Text);
+    }
+
+    [Fact]
     public void RuntimeBuilderBindsTextBoxTextToDataContext()
     {
         const string xaml="""<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBox Text="{Binding Name}" /></Window>""";

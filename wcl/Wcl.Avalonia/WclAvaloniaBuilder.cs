@@ -818,6 +818,7 @@ public sealed class WclAvaloniaBuilder
                 {
                     "Text" when runtimeElement is WclTextBlock textBlock => x => textBlock.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox => x => textBox.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
+                    "Content" when runtimeElement is WclContentPresenter contentPresenter => x => contentPresenter.Content = x,
                     _ => null
                 };
                 if (apply is null)
