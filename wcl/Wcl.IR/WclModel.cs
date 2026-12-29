@@ -32,11 +32,16 @@ public sealed record WclEvent(
     WclSourceLocation Source);
 
 /// <summary>Property-element syntax and its contained collection items.</summary>
+public sealed record WclDataTemplateDefinition(WclElement VisualRoot, WclSourceLocation Source);
+
 public sealed record WclPropertyElement(
     string OwnerType,
     string Name,
     IReadOnlyList<WclElement> Items,
-    WclSourceLocation Source);
+    WclSourceLocation Source)
+{
+    public WclDataTemplateDefinition? DataTemplate { get; init; }
+}
 
 /// <summary>
 /// Platform-independent visual node. It contains no Avalonia or WinUI runtime objects.

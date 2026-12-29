@@ -185,6 +185,7 @@ public static class WclXamlParser
                     throw new WclException("Text content inside property elements is not supported.", GetLocation(child));
 
                 WclElement[] items;
+                WclDataTemplateDefinition? dataTemplate = null;
                 if (propertyName == "Resources")
                 {
                     items = child.Elements().Select(item => ParseElement(item, isResource: true)).ToArray();
@@ -196,12 +197,37 @@ public static class WclXamlParser
                                 item.Source);
                     }
                 }
+                else if (propertyName == "ContentTemplate")
+                {
+                    if (ownerType is not ("Button" or "ContentControl" or "ContentPresenter"))
+                        throw new WclException($"ContentTemplate is not supported on '{ownerType}'.", GetLocation(child));
+
+                    var templateElements = child.Elements().ToArray();
+                    if (templateElements.Length != 1 ||
+                        templateElements[0].Name.LocalName != "DataTemplate" ||
+                        templateElements[0].Name.NamespaceName != PresentationNamespace)
+                        throw new WclException(
+                            "ContentTemplate must contain exactly one DataTemplate element.",
+                            GetLocation(child));
+
+                    var parsedTemplate = ParseElement(templateElements[0]);
+                    if (parsedTemplate.Children.Count != 1)
+                        throw new WclException(
+                            "DataTemplate must contain exactly one root visual element.",
+                            parsedTemplate.Source);
+
+                    dataTemplate = new WclDataTemplateDefinition(parsedTemplate.Children[0], parsedTemplate.Source);
+                    items = Array.Empty<WclElement>();
+                }
                 else
                 {
                     items = child.Elements().Select(item => ParseElement(item)).ToArray();
                 }
 
-                propertyElements.Add(new WclPropertyElement(ownerType, propertyName, items, GetLocation(child)));
+                propertyElements.Add(new WclPropertyElement(ownerType, propertyName, items, GetLocation(child))
+                {
+                    DataTemplate = dataTemplate
+                });
             }
             else
             {
