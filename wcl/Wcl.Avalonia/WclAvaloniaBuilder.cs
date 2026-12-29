@@ -501,6 +501,7 @@ public sealed class WclAvaloniaBuilder
             return;
 
         var groups = WclVisualStateManager.GetVisualStateGroups(root);
+        var transitionsByTarget = new Dictionary<(Control Target, AvaloniaProperty Property), TransitionBase>();
         foreach (var groupDefinition in groupsDefinition.Groups)
         {
             var group = new WclVisualStateGroup(groupDefinition.Name)
