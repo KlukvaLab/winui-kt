@@ -1,0 +1,112 @@
+# WCL — WinUI XAML Compatibility Layer
+
+WCL is a separate .NET runtime prototype that interprets a deliberately limited,
+WinUI-shaped XAML subset and creates Avalonia controls. It is **not** WinUI 3,
+does not load Microsoft.UI.Xaml, and does not provide binary or API compatibility
+with the full WinUI runtime.
+
+## Licensing and attribution
+
+WCL is a compatibility implementation, not a Microsoft WinUI distribution. It currently uses Avalonia UI as its rendering backend. Avalonia is licensed under MIT; its copyright and license notice, along with the WinUI compatibility-reference attribution and the current scope of that reference, are recorded in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Preserve the notices when redistributing builds that include Avalonia. This notice file is not yet a complete inventory of every transitive dependency; review package metadata and include all required notices when producing a distributable application.
+
+## Architecture
+
+    WinUI-shaped XAML
+          |
+          v
+      Wcl.Parser  ----> Wcl.IR
+          |                |
+          +----------------+
+                           v
+                     Wcl.Compat
+                           |
+                           v
+                    Wcl.Avalonia
+                     /       \
+                    v         v
+              Wcl.Runtime   Avalonia Controls
+                    |         ^
+                    +---> WclAvaloniaPresenter
+
+- **Wcl.IR** — Avalonia-independent document, element, property, event and source-location records.
+- **Wcl.Parser** — secure XML parsing into the IR. DTDs and external entity resolution are prohibited.
+- **Wcl.Compat** — explicit element/property/event allow-list and WinUI-shaped type mapping.
+- **Wcl.Avalonia** — adapts IR to WCL Runtime layout trees and renders them through Avalonia; it also retains a direct Avalonia builder path.
+- **Wcl.Controls** — WCL Button and TextBox customization points backed by Avalonia controls.
+- **Wcl.Theme** — light/dark theme selection, WCL resource tokens and baseline control sizing.
+- **Wcl.PreviewHost** — standalone desktop preview executable.
+- **Wcl.Tests** — parser and headless Avalonia backend tests.
+
+The Kotlin xaml-core, designer-core and designer-app modules are not referenced by WCL.
+No Designer IPC is introduced in this first vertical slice.
+
+## Supported subset
+
+Presentation namespace:
+
+    http://schemas.microsoft.com/winfx/2006/xaml/presentation
+
+XAML language namespace:
+
+    http://schemas.microsoft.com/winfx/2006/xaml
+
+Elements: Window, Grid, StackPanel, Border, ContentPresenter, TextBlock, Button, TextBox.
+
+Common properties where appropriate: Width, Height, Margin, Padding, Background,
+Foreground, HorizontalAlignment, VerticalAlignment, Text, Content; Window.Title,
+StackPanel.Orientation and StackPanel.Spacing are also supported. Grid supports
+RowDefinitions, ColumnDefinitions, RowDefinition.Height / MinHeight / MaxHeight,
+ColumnDefinition.Width / MinWidth / MaxWidth, RowSpacing, ColumnSpacing, and attached
+Grid.Row, Grid.Column, Grid.RowSpan, and Grid.ColumnSpan on direct children.
+Grid lengths support Auto, fixed pixel values, and weighted Star sizing. x:Name and the
+unqualified Name alias are retained as the element name.
+
+Button.Click is represented in the IR. Executing code-behind is deliberately
+not automatic: the Avalonia builder requires an explicit IWclEventHandlerResolver
+before it can connect a handler. WCL Button and TextBox are backed by Avalonia
+controls. Button pointer, pressed, capture-loss, focus and enabled-state changes
+drive the supported CommonStates / FocusStates visual-state groups.
+
+ControlTemplate supports a single visual root, per-instance namescopes, template-part
+validation, TemplateBinding for the documented common properties, and a bounded
+VisualStateManager subset. XAML visual states support literal Setter targets from
+an explicit property allow-list. Button interaction automatically updates
+CommonStates and FocusStates. Storyboards, VisualTransition, StateTriggers and
+keyframe animations are not implemented.
+
+Unknown elements, properties, event names, namespaces and invalid property values
+produce diagnostics with source line/column information when available. They are
+not silently dropped. The parser recognizes the narrow `{StaticResource Key}`
+attribute syntax as a typed, data-only IR reference; it does not resolve the key,
+execute the extension, or activate CLR types.
+
+## Build and run
+
+Requirements: .NET 10 SDK and a desktop session supported by Avalonia.
+
+From the repository root:
+
+    dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
+    dotnet run --project wcl/Wcl.PreviewHost/Wcl.PreviewHost.csproj
+
+The Preview Host defaults to its bundled Samples/Hello.xaml file and the light theme. A visual-state sample demonstrates independent `CommonStates` and `FocusStates` on a templated Button; run `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/VisualStates.xaml` from the repository root. A second sample demonstrates scoped `StaticResource` values: run `dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/Resources.xaml` to preview it. The sample uses SolidColorBrush, Thickness and x:Double resources for brushes, layout spacing, button dimensions and opacity. It uses `BuildRuntimeWindow`, so Grid and StackPanel geometry is calculated by WCL Runtime. Button, TextBox and TextBlock have WCL-owned text state; Border uses a WCL content-control model with single-child ownership and Padding-aware layout; ContentPresenter owns and lays out one visual child without padding. Avalonia adapters synchronize those properties, propagate Button Click through WCL routed events, and synchronize TextBox edits back into the runtime model. Framework properties including IsEnabled, Opacity and Visibility are mirrored to native controls. Native Avalonia controls provide leaf rendering and intrinsic measurement.
+A custom document and theme can be selected with:
+
+    dotnet run --project wcl/Wcl.PreviewHost -- --xaml ./path/to/view.xaml --theme dark
+
+You can also pass the XAML path as the first positional argument.
+
+## Explicit limitations
+
+This prototype does not implement full Microsoft.UI.Xaml, WinUI binary compatibility,
+COM/WinRT, full DependencyProperty precedence/inheritance, bindings, general markup-extension
+execution, arbitrary resource instantiation/resolution, styles from XAML, attached properties beyond the listed Grid
+placement subset, template instantiation,
+Composition, VisualTransition, StateTriggers, Storyboard/keyframe animation,
+code-behind compilation, navigation or arbitrary CLR
+type activation. It does not execute markup extensions or instantiate types named by
+untrusted XAML.
+
+The parser preserves keyed entries inside element-level `Resources` property elements as IR data and represents the narrow `StaticResource` reference syntax as a typed IR value. The runtime Avalonia builder currently materializes only `SolidColorBrush`, `Thickness` and `x:Double` resources and resolves references for `Background`, `Foreground`, `Padding`, `Margin`, `Width`, `Height` and `Opacity` within element and parent scopes. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
+xaml-core model; a future bridge can exchange document text/diagnostics and explicit
+IR edits over a versioned IPC protocol.

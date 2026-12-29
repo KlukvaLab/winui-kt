@@ -1,0 +1,155 @@
+# 06 — WinUI compatibility runtime on Avalonia
+
+- **Status:** accepted target architecture; Runtime foundation and a narrow Avalonia preview path implemented
+- **Last reviewed:** 2026-12-29
+
+## Context
+
+WinUI controls and Avalonia controls are not interchangeable merely because both can be described with XAML-like markup. WinUI exposes a framework model that includes dependency objects and properties, UI elements, framework elements, layout, resources, styles, templates, binding, input, and visual states. `FrameworkElement` is documented as providing common UI interaction, automatic layout, binding, object-tree, and lifetime APIs; `DependencyObject` underpins much of the XAML property and style system. See the [FrameworkElement API](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.frameworkelement) and [DependencyObject API](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.dependencyobject).
+
+WinUI's framework layer is built on the Windows Composition visual layer, which in turn sits on the graphics layer. See Microsoft's [Visual layer overview](https://learn.microsoft.com/en-us/windows/apps/develop/composition/visual-layer).
+
+Avalonia already provides its own control, layout, styling, windowing, and rendering stack. Its templated-control and control-theme mechanisms allow a control's behavior and appearance to be separated. See [Avalonia templated controls](https://docs.avaloniaui.net/docs/custom-controls/templated-controls) and [control themes](https://docs.avaloniaui.net/docs/styling/control-themes).
+
+The architectural opportunity is therefore not to port the WinUI graphics renderer. It is to reproduce the WinUI-facing framework semantics that applications depend on, then use Avalonia as the platform and drawing backend.
+
+## Decision proposed
+
+**WCL should be a WinUI-compatible UI runtime whose Avalonia backend owns native windows, input integration, composition primitives, and drawing.** WCL owns the compatibility contract: object model, property semantics, layout behavior, controls, resources, templates, bindings, routed events, and supported visual states.
+
+Do not start by implementing DirectX, DComposition, or a replacement for the WinUI renderer. Do not assume that mapping a WinUI control name to an Avalonia control makes their appearance or behavior identical.
+
+The intended runtime path is:
+
+    WinUI-flavored XAML / future compatible API surface
+                       |
+                       v
+             WCL parser / object loader
+                       |
+                       v
+                WCL runtime model
+          /            |             \
+     properties      layout      framework services
+          \            |             /
+                       v
+              WCL control library
+                       |
+                       v
+              Avalonia backend adapter
+                       |
+                       v
+             Avalonia visual / control tree
+                       |
+                       v
+             Avalonia compositor / renderer
+                       |
+                       v
+                 Linux / Windows
+
+The WCL runtime model and parser/IR should stay independent of Avalonia wherever practical. Avalonia-specific objects should be created or updated behind a backend boundary.
+
+## Responsibilities by layer
+
+### 1. XAML input and document representation
+
+- Preserve the original XAML document for editing and round-trip serialization.
+- Resolve namespace-qualified element/property names against an explicit compatibility registry.
+- Distinguish syntax parsing from object construction and from application-code execution.
+- Produce source-aware diagnostics for unsupported types, properties, markup extensions, and values.
+
+The Kotlin `xaml-core` remains the authoritative Designer document model. The current `Wcl.IR` is a smaller preview projection, not a second full-fidelity editor model. A versioned contract is required before connecting the two.
+
+### 2. WCL object and property system
+
+Implement the subset of WinUI's object model required by supported applications:
+
+- `DependencyObject`-like base and registered property metadata;
+- property identifiers, owner types, value types, defaults, validation, and change callbacks;
+- local values, style values, inherited values, bindings, and animation precedence where required;
+- attached properties and property storage;
+- `UIElement` / `FrameworkElement`-like layout, parentage, namescopes, visibility, enabled state, focus, and lifetime contracts.
+
+Do not blindly alias WinUI dependency properties to Avalonia properties. Similar concepts exist, but registration, precedence, inheritance, notification, and attached-property semantics must be checked and adapted.
+
+### 3. Framework services
+
+Build compatibility services above the backend:
+
+- layout measure/arrange contracts and panel semantics;
+- resources and dictionary lookup;
+- styles, setters, theme resources, and template resolution;
+- control templates and data templates;
+- data context and binding evaluation;
+- routed input/events, focus, keyboard navigation, and access-key behavior;
+- visual states and state transitions;
+- accessibility metadata and automation-facing behavior;
+- a defined subset of animations, transforms, and composition concepts.
+
+Where Avalonia already has equivalent behavior, WCL can adapt to it. Where behavior differs, WCL must preserve the supported WinUI contract instead of silently inheriting Avalonia defaults.
+
+### 4. WinUI-compatible controls and themes
+
+Build controls around their observable contract, not just their names. A Button, for example, includes content, command/event behavior, focus and keyboard interaction, enabled/disabled states, pointer states, automation semantics, and a visual template.
+
+WCL-owned templates/themes should provide the intended WinUI look on top of Avalonia's templating and drawing facilities. Avalonia's default Fluent theme is a useful development fallback, but it is not a substitute for WinUI's templates or pixel/behavior parity.
+
+Use Avalonia templated controls and control themes where practical. Use custom drawing only where a template cannot express the required visual behavior or performance characteristics.
+
+### 5. Avalonia backend
+
+The backend should be responsible for:
+
+- creating and managing Avalonia top-level windows;
+- mapping WCL visual nodes to Avalonia controls or custom visuals;
+- forwarding pointer, keyboard, text input, focus, and accessibility integration;
+- translating layout invalidation and rendering invalidation;
+- implementing supported WCL transforms/animations with Avalonia facilities;
+- exposing diagnostics when a WinUI semantic cannot be represented faithfully.
+
+The backend should not become the owner of the XAML document model or of WinUI property semantics.
+
+## Compatibility levels: define the promise
+
+There are materially different goals. They must not be conflated:
+
+1. **XAML subset compatibility** — load supported XAML, map it to WCL runtime objects, and preview it. This is the current direction of the prototype.
+2. **Source API compatibility** — let application source code compile against WCL-provided APIs shaped like `Microsoft.UI.Xaml.*`. This requires compatible public types, inheritance, members, events, properties, and signatures, and is a substantially larger project.
+3. **Binary/ABI compatibility** — load existing WinUI binaries and generated artifacts without recompilation. This would additionally involve Windows Runtime/COM ABI, metadata, generated XAML artifacts, and Windows-specific dependencies. It is not a current project goal and must not be implied by the XAML preview milestone.
+
+The first practical target should be a documented XAML subset plus an explicit WCL application API. Source-level namespace compatibility can be evaluated after the object model stabilizes. Binary compatibility is out of scope unless a separate feasibility study justifies it.
+
+## Suggested implementation sequence
+
+These are proposed milestones, not existing modules or completed features:
+
+1. **Runtime foundation:** dependency-object/property registry, value precedence, change notifications, object parentage, namescopes, diagnostics.
+2. **Layout semantics:** panel base, attached layout properties, `Grid` row/column definitions and placement, alignment, sizing, measure/arrange conformance tests.
+3. **Resources and styling:** resource dictionaries, lookup scopes, static/theme resources, styles/setters, control themes and templates.
+4. **Control primitives:** `ContentControl`, `Button`, `TextBox`, `Border`, `TextBlock`, `CheckBox`, `ComboBox`, list controls; implement states, commands/events, focus and keyboard behavior.
+5. **Bindings and templates:** data context, basic binding paths, element-name/relative-source forms, data templates, then a constrained markup-extension model. `x:Bind` needs a separate design because it includes compile-time/code-generation semantics.
+6. **Visual states and composition subset:** state groups, transitions, transforms, opacity, clipping, and supported animation primitives mapped to Avalonia. Do not promise full `Microsoft.UI.Composition` compatibility.
+7. **Designer integration:** versioned preview protocol, document-change synchronization, diagnostics, selection mapping, reload/update strategy, and process lifetime.
+
+Each milestone should add behavior tests against a written compatibility rule and, where possible, comparable WinUI reference behavior. Avoid growing the supported type list before the shared property/layout/style semantics are reliable.
+
+## Important constraints and risks
+
+- **Visual parity is not automatic.** Font rendering, text metrics, DPI scaling, platform decorations, focus visuals, animations, control defaults, and layout edge cases can differ. Define whether each milestone promises semantic compatibility, approximate visual similarity, or pixel parity.
+- **Composition is a separate scope.** WinUI's visual layer exposes retained visuals, effects, and animation behavior. Avalonia has a different compositor/rendering model. Translate the commonly needed subset rather than recreating the Windows Composition API wholesale.
+- **Threading and dispatcher semantics matter.** UI-affine object updates, event ordering, and asynchronous resource loads must be explicitly specified.
+- **XAML is not safe just because it is XML.** Restrict assembly/type activation, markup extensions, external resources, and event-handler resolution. Keep preview capabilities explicit and least-privileged.
+- **A matching type name is not a matching contract.** Every supported type/property/event needs documented semantics and tests.
+- **Licensing and branding need a separate review.** WCL should not copy Microsoft source or bundled theme assets without checking their licenses. Public API compatibility and independently authored behavior should be distinguished from copying implementation or assets. Do not use Microsoft product names or logos in a way that suggests endorsement. Current Avalonia and WinUI notices are recorded in `wcl/THIRD-PARTY-NOTICES.md`; the repository still needs a complete transitive dependency inventory before packaging.
+
+## Current implementation boundary
+
+As of 2026-12-29, the original vertical slice in note 05 is running. `Wcl.Runtime` provides typed DependencyProperty registration/storage plus initial `UIElement`, `FrameworkElement`, parent/child ownership, `WclPanel`, `WclContentControl`, namescopes, geometry, base measure/arrange contracts, and direct/tunnel/bubble routed events with class/instance handlers. Grid property elements and attached placement attributes are preserved in IR and translated to Avalonia Grid. `DependencyObject` now has a narrow value-source layer: visual-state overlays take precedence over local values, and local values take precedence over metadata defaults. This is groundwork for setter-based VisualStateManager support, not full WinUI value precedence; style, inherited, binding and animation sources, coercion, dispatcher/thread-affinity, panel layout algorithms, metadata overrides, and integration of visual objects with the semantic Runtime remain future work. See `ai/logics/plan.md` for the live milestone checklist.
+
+## References
+
+- [Microsoft: XAML overview](https://learn.microsoft.com/windows/uwp/xaml-platform/xaml-overview)
+- [Microsoft: FrameworkElement](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.frameworkelement)
+- [Microsoft: DependencyObject](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.dependencyobject)
+- [Microsoft: Visual layer overview](https://learn.microsoft.com/en-us/windows/apps/develop/composition/visual-layer)
+- [Avalonia: Templated controls](https://docs.avaloniaui.net/docs/custom-controls/templated-controls)
+- [Avalonia: Control themes](https://docs.avaloniaui.net/docs/styling/control-themes)
