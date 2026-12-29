@@ -63,8 +63,16 @@ unqualified Name alias are retained as the element name.
 
 Button.Click is represented in the IR. Executing code-behind is deliberately
 not automatic: the Avalonia builder requires an explicit IWclEventHandlerResolver
-before it can connect a handler. Native Avalonia pointer, keyboard, focus and
-disabled behavior is inherited by WCL Button and TextBox controls.
+before it can connect a handler. WCL Button and TextBox are backed by Avalonia
+controls. Button pointer, pressed, capture-loss, focus and enabled-state changes
+drive the supported CommonStates / FocusStates visual-state groups.
+
+ControlTemplate supports a single visual root, per-instance namescopes, template-part
+validation, TemplateBinding for the documented common properties, and a bounded
+VisualStateManager subset. XAML visual states support literal Setter targets from
+an explicit property allow-list. Button interaction automatically updates
+CommonStates and FocusStates. Storyboards, VisualTransition, StateTriggers and
+keyframe animations are not implemented.
 
 Unknown elements, properties, event names, namespaces and invalid property values
 produce diagnostics with source line/column information when available. They are
@@ -91,10 +99,11 @@ You can also pass the XAML path as the first positional argument.
 ## Explicit limitations
 
 This prototype does not implement full Microsoft.UI.Xaml, WinUI binary compatibility,
-COM/WinRT, full DependencyProperty precedence/inheritance, bindings, general markup-extension
+COM/WinRT, full DependencyProperty precedence/inheritance, a full binding engine, general markup-extension
 execution, arbitrary resource instantiation/resolution, styles from XAML, attached properties beyond the listed Grid
-placement subset, template instantiation,
-Composition, code-behind compilation, navigation or arbitrary CLR
+placement subset, the full WinUI template lifecycle,
+Composition, VisualTransition, StateTriggers, Storyboard/keyframe animation,
+code-behind compilation, navigation or arbitrary CLR
 type activation. It does not execute markup extensions or instantiate types named by
 untrusted XAML.
 

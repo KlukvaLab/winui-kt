@@ -1,6 +1,6 @@
 # 05 — WCL Avalonia runtime prototype
 
-- **Status:** working vertical slice; target compatibility runtime is specified separately in note 06
+- **Status:** working Avalonia preview prototype; runtime, templates, resources and a bounded visual-state subset are implemented
 - **Last reviewed:** 2026-12-29
 
 ## Context
@@ -47,7 +47,9 @@ The builder maps common dimensions, alignments, margin, selected padding/backgro
 
 ## Runtime template foundation
 
-The backend-neutral runtime provides per-instance ControlTemplate namescopes, protected `GetTemplateChild` lookup, and an `OnApplyTemplate` hook invoked after the template visual tree and namescope are refreshed. Derived controls may declare `[WclTemplatePart]` metadata describing expected names and `UIElement` types. Required missing parts and type mismatches are exposed as structured, non-fatal validation issues; optional parts may be absent. The contract is WCL-owned and does not assume WinUI's built-in part names or types. Visual states, transitions, and a complete WinUI template lifecycle remain future work.
+The backend-neutral runtime provides per-instance ControlTemplate namescopes, protected `GetTemplateChild` lookup, and an `OnApplyTemplate` hook invoked after the template visual tree and namescope are refreshed. Derived controls may declare `[WclTemplatePart]` metadata describing expected names and `UIElement` types. Required missing parts and type mismatches are exposed as structured, non-fatal validation issues; optional parts may be absent. The contract is WCL-owned and does not assume WinUI's built-in part names or types.
+
+Visual-state support includes backend-neutral groups/states, manual and group-scoped `GoToState`, typed Setter application with local-value restoration, safe XAML materialization of `VisualStateManager.VisualStateGroups`, and automatic Button CommonStates / FocusStates transitions through Avalonia pointer and focus events. The sample is `wcl/Wcl.PreviewHost/Samples/VisualStates.xaml`. This remains a narrow subset: Storyboard, keyframes, VisualTransition, StateTriggers and a complete WinUI template lifecycle are not implemented.
 
 ## Styling and interaction findings
 
@@ -65,7 +67,7 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 ## Verification
 
-The runtime template-part contract is covered by backend-neutral unit tests for valid required parts, absent required parts, optional absence, wrong runtime types, and template clearing. CI results must be checked against the exact head SHA before any PR is merged.
+The runtime template-part contract and visual-state model are covered by backend-neutral tests. Avalonia builder tests cover XAML state materialization and supported setters; PreviewHost provides a manual desktop sample. Automatic pointer/focus transitions are implemented for the WCL Button proxy only. CI results must be checked against the exact head SHA before any PR is merged.
 
 Useful commands:
 

@@ -10,6 +10,7 @@
 - Effective values currently resolve in this order: visual-state overlays, local values, then the metadata default.
 - `SetValue` updates the local value without replacing an active visual-state overlay. Change callbacks run only when the effective value changes.
 - `ClearValue` removes the local value and reveals the active visual-state value or metadata default.
+- If a property-changed callback throws during `SetValue`, `ClearValue`, `SetValueFromVisualState` or `ClearValueFromVisualState`, the individual storage mutation is rolled back before the exception propagates. Side effects performed by the callback itself cannot be rolled back; a multi-property visual-state transition is not yet transactional.
 - `SetValueFromVisualState` / `ClearValueFromVisualState` manage temporary values keyed by a stable source token. Visual-state values override local values; multiple sources use most-recently-applied order as the current deterministic WCL policy.
 - Clearing a visual-state source reveals the latest local value, including local changes made while the overlay was active.
 - All sources use the registered property's validation predicate before mutating state. A descriptor instance is the identity key for the value stored on an object.

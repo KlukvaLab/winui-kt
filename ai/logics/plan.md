@@ -1,6 +1,6 @@
 # WCL implementation plan
 
-- **Status:** active roadmap; Phase 3 in progress (Phase 2 implementation and visual smoke test complete)
+- **Status:** active roadmap; Phase 3 framework/runtime semantics in progress, with template and visual-state foundations implemented
 - **Last reviewed:** 2026-12-29
 - **Scope:** WCL sidecar under `wcl/`; Kotlin Designer modules remain independent unless a later integration milestone explicitly changes that boundary.
 
@@ -47,7 +47,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial backend-neutral `Measure` / `Arrange` contract and geometry types.
 - [x] Define direct/tunnel/bubble routed-event dispatch, class-handler ordering, handled state, and handled-events-too semantics independent of Avalonia.
 - [x] Implement initial vertical/horizontal StackPanel measure/arrange algorithms, spacing, collapsed-child exclusion, margin consumption, and alignment geometry.
-- [ ] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
+- [x] Implement Grid measure/arrange algorithms and connect WCL runtime geometry to the Avalonia backend.
 - [ ] Define focus, enabled-state inheritance, padding, clipping, and transforms behavior.
 
 ### Phase 4 — Resources, styles, and templates
@@ -67,8 +67,11 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add protected template-part lookup and an `OnApplyTemplate` lifecycle hook invoked after replacement or clearing.
 - [x] Add declarative `[WclTemplatePart]` contracts with required/optional part validation and structured diagnostics.
 - [x] Add dependency-property value-source precedence for local and visual-state values.
-- [x] Add backend-neutral visual-state groups, states, and manual `GoToState` against the current template root.
-- [x] Implement typed setter target resolution and value restoration for programmatic visual states; harden cross-group conflicts and callback-failure behavior.
+- [x] Add backend-neutral visual-state groups, states, and manual/group-scoped `GoToState` against the current template root.
+- [x] Implement typed setter target resolution, safe XAML materialization, and local-value restoration.
+- [x] Define deterministic cross-group overlay precedence as a WCL policy; roll back individual value-source mutations when property-changed callbacks throw.
+- [x] Drive Button CommonStates / FocusStates from Avalonia pointer, capture, focus and enabled-state events.
+- [ ] Make multi-property state transitions transactional across callback failures; add structured runtime diagnostics for malformed programmatic templates.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
@@ -112,9 +115,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Harden visual-state setter conflicts across active groups and callback-failure behavior.
-2. Parse/materialize the safe XAML VisualStateGroups / VisualState / Setter subset.
-3. Consider application/theme resource scopes and broaden Binding paths.
+1. Harden multi-property visual-state transitions against callback failures and add conflict tests.
+2. Add theme-aware resource lookup and dynamic resource updates.
+3. Expand Binding paths/targets and add ElementName / RelativeSource binding after namescope integration.
 
 ## Verification commands
 

@@ -24,7 +24,7 @@ The repository currently has two distinct UI-related tracks:
 - The Kotlin Multiplatform Designer keeps the editable XAML document model and Windows-native WinUI application shell.
 - WCL is a side-by-side .NET prototype that parses a supported XAML subset and creates a Linux-capable preview using Avalonia.
 
-The intended direction for WCL is broader than a one-to-one XAML converter: implement WinUI-facing object, property, layout, control, styling, and interaction semantics, while delegating platform windows and drawing to Avalonia. This is a proposed target architecture, not a claim that those compatibility layers already exist. See note 06.
+The intended direction for WCL is broader than a one-to-one XAML converter: implement WinUI-facing object, property, layout, control, styling, and interaction semantics, while delegating platform windows and drawing to Avalonia. The repository now has a working preview vertical slice plus a growing backend-neutral runtime; notes 05–07 and the live plan distinguish implemented subsets from deferred WinUI semantics. This is not full WinUI compatibility. See note 06.
 
 ## Adding a note
 

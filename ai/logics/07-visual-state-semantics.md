@@ -1,6 +1,6 @@
 # 07 — Visual State Manager semantics and implementation boundary
 
-- **Status:** programmatic group/state model and typed Setter application implemented
+- **Status:** programmatic and safe XAML group/state/Setter subset implemented; Button pointer/focus transitions wired in Avalonia backend
 - **Reviewed:** 2026-12-29
 - **Reference API:** Microsoft.UI.Xaml / Windows App SDK documentation; the exact Windows App SDK version used as WCL's conformance oracle still needs to be pinned.
 
@@ -50,9 +50,17 @@ Implemented in `Wcl.Runtime/WclVisualStateManager.cs`:
 
 Initial programmatic implementation exists in `WclVisualStateSetter` and `WclVisualStateManager.Setter<TTarget, TValue>`. A setter captures a typed dependency-property descriptor, an expected target type, a target element name, and an immutable value. `GoToState` resolves the name within the active template visual tree and preflights target type and metadata validation before removing the old group's overlay. The setter then applies through `SetValueFromVisualState`, using the group as the stable source token. Leaving a state clears that group's source and reveals the latest local value. This is intentionally a typed API, not reflection-based property lookup.
 
-Remaining hardening: define and test conflict semantics when independent active groups target the same dependency property; make application robust against exceptions thrown by user-supplied property-changed callbacks; expose structured diagnostics instead of throwing for malformed programmatic templates; and add XAML materialization only after these runtime contracts stabilize.
+Current policy: when independent active groups target the same property, the most recently applied visual-state source wins; clearing it reveals the next most recent source, then the local value/default. This is a deterministic WCL policy, not a verified WinUI conformance claim. DependencyObject now rolls back its own local/visual-state storage mutation if a property-changed callback throws. Callback side effects outside DependencyObject cannot be rolled back, and a multi-property group transition is not yet a fully transactional operation.
 
-### Step D — Transitions, triggers, and storyboards
+### Step D — XAML materialization and native interaction
+
+Implemented:
+- The parser accepts the bounded `VisualStateManager.VisualStateGroups` / `VisualStateGroup` / `VisualState` / `VisualState.Setters` / `Setter` syntax and validates names, target paths and literal values.
+- The Avalonia builder creates runtime groups and typed setters for a documented property allow-list.
+- The Button proxy drives `CommonStates` and `FocusStates` from pointer, capture, focus and enabled-state changes.
+- A PreviewHost sample demonstrates independent common/focus groups and state setters.
+
+### Step E — Transitions, triggers, and storyboards
 
 Implement these as separate milestones:
 
@@ -63,7 +71,7 @@ Implement these as separate milestones:
 
 ## 4. Initial WCL scope
 
-The first implementation should target manual state changes and setter-based states only. Defer:
+The current implementation targets manual state changes and a narrow automatic Button interaction subset. Defer:
 
 - custom VisualStateManager subclasses;
 - arbitrary StateTriggerBase subclasses and trigger arbitration;
