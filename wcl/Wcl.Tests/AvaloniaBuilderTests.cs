@@ -1418,4 +1418,56 @@ public sealed class AvaloniaBuilderTests
 
         Assert.Contains("event resolver", exception.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void RuntimeBuilderResolvesApplicationResourcesAsFallbackScope()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid><Border Background="{StaticResource Accent}" /></Grid>
+            </Window>
+            """;
+        var applicationResources = new WclResourceDictionary();
+        var accent = new WclSolidColorBrush("#123456");
+        applicationResources.Add("Accent", accent);
+        applicationResources.Add("Greeting", "Initial");
+
+        var window = new WclAvaloniaBuilder(applicationResources: applicationResources)
+            .BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeRoot = Assert.IsAssignableFrom<FrameworkElement>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+
+        Assert.True(runtimeRoot.TryFindResource("Accent", out var resolved));
+        Assert.Same(accent, resolved);
+
+        var observed = new List<string>();
+        using var binding = runtimeRoot.BindDynamicResource<string>("Greeting", observed.Add);
+        applicationResources.Set("Greeting", "Updated");
+        Assert.Equal(new[] { "Initial", "Updated" }, observed);
+    }
+
+    [Fact]
+    public void RuntimeBuilderPrefersWindowResourcesOverApplicationResources()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Window.Resources>
+                    <SolidColorBrush x:Key="Accent" Color="#ABCDEF" />
+                </Window.Resources>
+                <Grid><TextBlock Text="Window resource" /></Grid>
+            </Window>
+            """;
+        var applicationResources = new WclResourceDictionary();
+        var applicationAccent = new WclSolidColorBrush("#123456");
+        applicationResources.Add("Accent", applicationAccent);
+
+        var window = new WclAvaloniaBuilder(applicationResources: applicationResources)
+            .BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeRoot = Assert.IsAssignableFrom<FrameworkElement>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+
+        Assert.True(runtimeRoot.TryFindResource("Accent", out var resolved));
+        Assert.Equal(new WclSolidColorBrush("#ABCDEF"), resolved);
+    }
 }

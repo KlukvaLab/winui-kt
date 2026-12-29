@@ -25,13 +25,17 @@ public interface IWclEventHandlerResolver
 public sealed class WclAvaloniaBuilder
 {
     private readonly IWclEventHandlerResolver? eventHandlerResolver;
+    private readonly WclResourceDictionary? applicationResources;
     private readonly Stack<WclResourceDictionary> resourceScopes = new();
     private readonly Stack<WclControl> templateParents = new();
     private readonly Stack<WclNameScope> bindingNameScopes = new();
 
-    public WclAvaloniaBuilder(IWclEventHandlerResolver? eventHandlerResolver = null)
+    public WclAvaloniaBuilder(
+        IWclEventHandlerResolver? eventHandlerResolver = null,
+        WclResourceDictionary? applicationResources = null)
     {
         this.eventHandlerResolver = eventHandlerResolver;
+        this.applicationResources = applicationResources;
     }
 
     public Window BuildWindow(WclDocument document)
@@ -88,6 +92,8 @@ public sealed class WclAvaloniaBuilder
         if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
 
         var rootResources = CreateResourceScope(root);
+        if (applicationResources is not null)
+            resourceScopes.Push(applicationResources);
         resourceScopes.Push(rootResources.Dictionary);
         try
         {
@@ -106,14 +112,23 @@ public sealed class WclAvaloniaBuilder
                 finally { bindingNameScopes.Pop(); }
                 if (dataContext is not null && GetRuntimeElement(builtRoot) is { } dataContextRoot) dataContextRoot.DataContext = dataContext;
                 window.Content = GetNativeControl(builtRoot);
-                if (rootResources.Dictionary.Count > 0 && GetRuntimeElement(builtRoot) is { } runtimeRoot)
-                    runtimeRoot.Resources.AddMergedDictionary(rootResources.Dictionary);
+                if (GetRuntimeElement(builtRoot) is { } runtimeRoot)
+                {
+                    // Merged dictionaries are searched from last to first: window resources
+                    // override application resources while application resources remain fallback.
+                    if (applicationResources is not null)
+                        runtimeRoot.Resources.AddMergedDictionary(applicationResources);
+                    if (rootResources.Dictionary.Count > 0)
+                        runtimeRoot.Resources.AddMergedDictionary(rootResources.Dictionary);
+                }
             }
             return window;
         }
         finally
         {
             resourceScopes.Pop();
+            if (applicationResources is not null)
+                resourceScopes.Pop();
         }
     }
 
