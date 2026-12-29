@@ -256,6 +256,21 @@ public sealed class WclAvaloniaBuilder
                     continue;
                 if (TryApplyRuntimeTemplateBinding(runtimeBorder, element, property))
                     continue;
+                if (property.Name == "Content" && property.BindingReference is { } binding)
+                {
+                    Action<object?> apply = content => runtimeBorder.Content = content;
+                    if (binding.ElementName is { } elementName)
+                    {
+                        if (!bindingNameScopes.TryPeek(out var scope))
+                            throw new WclException("ElementName binding requires an active XAML namescope.", property.Source);
+                        _ = WclBindingExpression.BindElementName(runtimeBorder, scope, elementName, binding.Path, apply);
+                    }
+                    else if (binding.AncestorType is { } ancestorType)
+                        _ = WclBindingExpression.BindRelativeSource(runtimeBorder, ancestorType, binding.AncestorLevel, binding.Path, apply);
+                    else
+                        _ = WclBindingExpression.Bind(runtimeBorder, binding.Path, apply);
+                    continue;
+                }
                 try
                 {
                     switch (property.Name)

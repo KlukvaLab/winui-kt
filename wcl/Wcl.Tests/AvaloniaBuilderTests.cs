@@ -783,6 +783,18 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderBindsBorderContentAndTracksSourceChanges()
+    {
+        const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Border Content="{Binding Title}" /></Window>""";
+        var model = new BindingTestModel("Initial border content");
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var nativeBorder = Assert.IsType<Border>(window.Content);
+        Assert.Equal("Initial border content", Assert.IsType<TextBlock>(nativeBorder.Child).Text);
+        model.Title = "Updated border content";
+        Assert.Equal("Updated border content", Assert.IsType<TextBlock>(nativeBorder.Child).Text);
+    }
+
+    [Fact]
     public void RuntimeBuilderBindsContentPresenterContent()
     {
         const string xaml = """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><ContentPresenter Content="{Binding Title}" /></Window>""";
