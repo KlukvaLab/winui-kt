@@ -47,9 +47,6 @@ public sealed record WclElement(
     /// <summary>Gets property-element syntax such as Grid.RowDefinitions, separate from visual children.</summary>
     public IReadOnlyList<WclPropertyElement> PropertyElements { get; init; } = Array.Empty<WclPropertyElement>();
 
-    /// <summary>Gets the x:Key assigned when this element is declared inside a resource dictionary.</summary>
-    public string? ResourceKey { get; init; }
-
     /// <summary>Finds the first regular or attached property with the specified stored name.</summary>
     public WclProperty? FindProperty(string name) =>
         Properties.FirstOrDefault(property =>

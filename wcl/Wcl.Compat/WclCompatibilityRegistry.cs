@@ -86,12 +86,8 @@ public static class WclCompatibilityRegistry
 
         foreach (var propertyElement in element.PropertyElements)
         {
-            var isGridDefinitions = descriptor.Kind == WclControlKind.Grid &&
-                propertyElement.OwnerType == "Grid" &&
-                propertyElement.Name is "RowDefinitions" or "ColumnDefinitions";
-            var isResources = propertyElement.OwnerType == element.TypeName &&
-                propertyElement.Name == "Resources";
-            if (!isGridDefinitions && !isResources)
+            if (descriptor.Kind != WclControlKind.Grid || propertyElement.OwnerType != "Grid" ||
+                propertyElement.Name is not ("RowDefinitions" or "ColumnDefinitions"))
             {
                 throw new WclException(
                     $"Property element '{propertyElement.OwnerType}.{propertyElement.Name}' is not supported on '{element.TypeName}'.",

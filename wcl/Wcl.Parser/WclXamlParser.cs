@@ -77,7 +77,7 @@ public static class WclXamlParser
         }
     }
 
-    private static WclElement ParseElement(XElement element, bool isResource = false)
+    private static WclElement ParseElement(XElement element)
     {
         var location = GetLocation(element);
         if (!string.Equals(
@@ -91,7 +91,6 @@ public static class WclXamlParser
         }
 
         string? name = null;
-        string? resourceKey = null;
         var properties = new List<WclProperty>();
         var events = new List<WclEvent>();
         var propertyElements = new List<WclPropertyElement>();
@@ -107,25 +106,18 @@ public static class WclXamlParser
 
             if (namespaceUri == XamlLanguageNamespace)
             {
-                if (localName == "Name")
+                if (localName != "Name")
                 {
-                    if (name is not null)
-                        throw new WclException("An element cannot declare x:Name more than once.", attributeLocation);
-                    name = attribute.Value;
-                    continue;
+                    throw new WclException(
+                        $"XAML directive 'x:{localName}' is not supported by this WCL subset.",
+                        attributeLocation);
                 }
 
-                if (localName == "Key" && isResource)
-                {
-                    if (resourceKey is not null)
-                        throw new WclException("A resource cannot declare x:Key more than once.", attributeLocation);
-                    resourceKey = attribute.Value;
-                    continue;
-                }
+                if (name is not null)
+                    throw new WclException("An element cannot declare x:Name more than once.", attributeLocation);
 
-                throw new WclException(
-                    $"XAML directive 'x:{localName}' is not supported in this context.",
-                    attributeLocation);
+                name = attribute.Value;
+                continue;
             }
 
             if (!string.IsNullOrEmpty(namespaceUri))
@@ -177,23 +169,7 @@ public static class WclXamlParser
                 if (child.Nodes().OfType<XText>().Any(text => !string.IsNullOrWhiteSpace(text.Value)))
                     throw new WclException("Text content inside property elements is not supported.", GetLocation(child));
 
-                WclElement[] items;
-                if (propertyName == "Resources")
-                {
-                    items = child.Elements().Select(item => ParseElement(item, isResource: true)).ToArray();
-                    foreach (var item in items)
-                    {
-                        if (string.IsNullOrWhiteSpace(item.ResourceKey))
-                            throw new WclException(
-                                $"Every item in '{ownerType}.Resources' must declare a non-empty x:Key.",
-                                item.Source);
-                    }
-                }
-                else
-                {
-                    items = child.Elements().Select(item => ParseElement(item)).ToArray();
-                }
-
+                var items = child.Elements().Select(ParseElement).ToArray();
                 propertyElements.Add(new WclPropertyElement(ownerType, propertyName, items, GetLocation(child)));
             }
             else
@@ -247,8 +223,7 @@ public static class WclXamlParser
             children,
             location)
         {
-            PropertyElements = propertyElements,
-            ResourceKey = resourceKey
+            PropertyElements = propertyElements
         };
     }
 

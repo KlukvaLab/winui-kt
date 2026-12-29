@@ -54,9 +54,8 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ### Phase 4 — Resources, styles, and templates
 
-- [x] Preserve element-level resource dictionary entries and `x:Key` in the parser IR.
-- [ ] Add runtime resource dictionaries, merged dictionaries, and scoped lookup.
-- [ ] Resolve `StaticResource` references in supported properties, then add theme-aware lookup.
+- [ ] Add resource dictionaries and scoped lookup.
+- [ ] Support `StaticResource` first, then theme-aware resource lookup.
 - [ ] Add styles/setters and explicit target-type validation.
 - [ ] Add control/data template subset and visual states.
 - [ ] Create WCL-owned WinUI-like templates rather than relying on Avalonia Fluent defaults for compatibility controls.
@@ -102,9 +101,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Add backend-neutral resource dictionary and scoped lookup semantics in `Wcl.Runtime`.
-2. Resolve a safe `StaticResource` subset through the Avalonia adapter, with source-aware failures.
-3. Add XAML `DataTemplate` parsing and runtime materialization after resources and lookup are stable.
+1. Implement WCL Grid track sizing and placement in `Wcl.Runtime`, then test Auto/pixel/star, spans, and nested grids.
+2. Add a narrow Avalonia adapter that consumes WCL layout results without introducing Avalonia dependencies into `Wcl.Runtime`.
+3. Define dispatcher/thread-affinity, focus, and enabled-state propagation contracts.
 
 ## Verification commands
 

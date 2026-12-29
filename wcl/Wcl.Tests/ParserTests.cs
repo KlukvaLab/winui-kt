@@ -106,7 +106,7 @@ public sealed class ParserTests
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
                 <Window.Resources>
                     <SolidColorBrush x:Key="AccentBrush" Color="#336699" />
-                    <Thickness x:Key="CardPadding">12</Thickness>
+                    <SolidColorBrush x:Key="SecondaryBrush" Color="#669933" />
                 </Window.Resources>
                 <TextBlock Text="Ready" />
             </Window>
@@ -117,7 +117,7 @@ public sealed class ParserTests
         Assert.Equal("Resources", resources.Name);
         Assert.Equal("AccentBrush", resources.Items[0].ResourceKey);
         Assert.Equal("SolidColorBrush", resources.Items[0].TypeName);
-        Assert.Equal("CardPadding", resources.Items[1].ResourceKey);
+        Assert.Equal("SecondaryBrush", resources.Items[1].ResourceKey);
     }
 
     [Fact]
