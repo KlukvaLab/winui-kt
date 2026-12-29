@@ -98,6 +98,8 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException("Window Content cannot be set both as an attribute and as a child element.", root.FindProperty("Content")!.Source);
             if (root.Children.Count == 1)
             {
+                if (!string.IsNullOrWhiteSpace(root.Name) && ContainsElementNameBinding(root.Children[0], root.Name))
+                    throw new WclException($"ElementName binding cannot target the Window root '{root.Name}' because Window is not part of the WCL runtime visual tree.", root.Source);
                 bindingNameScopes.Push(new WclNameScope());
                 object builtRoot;
                 try { builtRoot = BuildRuntimeControl(root.Children[0]); }
@@ -114,6 +116,10 @@ public sealed class WclAvaloniaBuilder
             resourceScopes.Pop();
         }
     }
+
+    private static bool ContainsElementNameBinding(WclElement element, string name) =>
+        element.Properties.Any(property => string.Equals(property.BindingReference?.ElementName, name, StringComparison.Ordinal)) ||
+        element.Children.Any(child => ContainsElementNameBinding(child, name));
 
     private object BuildRuntimeControl(WclElement element)
     {

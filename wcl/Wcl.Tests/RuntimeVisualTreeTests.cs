@@ -169,6 +169,23 @@ public sealed class RuntimeVisualTreeTests
         a.AddChild(child);Assert.Same(ca,child.DataContext);a.RemoveChild(child);b.AddChild(child);Assert.Same(cb,child.DataContext);
     }
     [Fact]
+    public void ElementNameBindingTracksFrameworkElementDataContextReplacement()
+    {
+        var scope = new WclNameScope();
+        var source = new WclTextBlock { DataContext = new BindingData("first") };
+        scope.Register("Source", source);
+        var target = new WclTextBlock();
+        using var binding = WclBindingExpression.BindElementName(target, scope, "Source", "DataContext.Title",
+            value => target.Text = value?.ToString() ?? string.Empty);
+
+        Assert.Equal("first", target.Text);
+        source.DataContext = new BindingData("second");
+        Assert.Equal("second", target.Text);
+        source.ClearDataContext();
+        Assert.Equal(string.Empty, target.Text);
+    }
+
+    [Fact]
     public void RelativeSourceBindingReResolvesWhenTargetSubtreeIsReparented()
     {
         var firstGrid = new WclGrid { Opacity = 0.2 };
@@ -323,6 +340,8 @@ public sealed class RuntimeVisualTreeTests
         Assert.Equal(new WclRect(45, 45, 10, 10), panel.ArrangedRect);
         Assert.Equal(new WclRect(45, 45, 10, 10), child.LayoutSlot);
     }
+
+    private sealed record BindingData(string Title);
 
     private sealed class FixedElement(double width, double height) : FrameworkElement
     {

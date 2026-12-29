@@ -688,6 +688,20 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeBuilderRejectsElementNameReferenceToWindowRoot()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Name="Root">
+                <TextBlock Text="{Binding Name, ElementName=Root}" />
+            </Window>
+            """;
+        var document = WclXamlParser.Parse(xaml);
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildRuntimeWindow(document));
+        Assert.Contains("Window root 'Root'", exception.Message);
+    }
+
+    [Fact]
     public void RuntimeBuilderResolvesRelativeSourceAncestorAndTracksItsChanges()
     {
         const string xaml = """

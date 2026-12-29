@@ -154,8 +154,10 @@ public sealed class WclBindingExpression : IDisposable
             {
                 var segmentIndex = index;
                 EventHandler handler = (_, _) => RefreshPath(segmentIndex);
-                _subscriptions[index] = SourceSubscription.ForFramework(frameworkElement, handler);
                 frameworkElement.StateChanged += handler;
+                EventHandler<WclDataContextChangedEventArgs> dataContextHandler = (_, _) => RefreshPath(segmentIndex);
+                _subscriptions[index] = SourceSubscription.ForFramework(frameworkElement, handler, dataContextHandler);
+                frameworkElement.DataContextChanged += dataContextHandler;
             }
 
             var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
@@ -196,16 +198,20 @@ public sealed class WclBindingExpression : IDisposable
         private readonly PropertyChangedEventHandler? _propertyHandler;
         private readonly FrameworkElement? _framework;
         private readonly EventHandler? _stateHandler;
+        private readonly EventHandler<WclDataContextChangedEventArgs>? _dataContextHandler;
         private SourceSubscription(INotifyPropertyChanged source, PropertyChangedEventHandler handler)
         { _notifying = source; _propertyHandler = handler; }
-        private SourceSubscription(FrameworkElement source, EventHandler handler)
-        { _framework = source; _stateHandler = handler; }
+        private SourceSubscription(FrameworkElement source, EventHandler handler,
+            EventHandler<WclDataContextChangedEventArgs> dataContextHandler)
+        { _framework = source; _stateHandler = handler; _dataContextHandler = dataContextHandler; }
         public static SourceSubscription ForNotify(INotifyPropertyChanged source, PropertyChangedEventHandler handler) => new(source, handler);
-        public static SourceSubscription ForFramework(FrameworkElement source, EventHandler handler) => new(source, handler);
+        public static SourceSubscription ForFramework(FrameworkElement source, EventHandler handler,
+            EventHandler<WclDataContextChangedEventArgs> dataContextHandler) => new(source, handler, dataContextHandler);
         public void Dispose()
         {
             if (_notifying is not null && _propertyHandler is not null) _notifying.PropertyChanged -= _propertyHandler;
             if (_framework is not null && _stateHandler is not null) _framework.StateChanged -= _stateHandler;
+            if (_framework is not null && _dataContextHandler is not null) _framework.DataContextChanged -= _dataContextHandler;
         }
     }
 }
