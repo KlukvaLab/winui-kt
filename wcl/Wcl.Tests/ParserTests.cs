@@ -259,6 +259,18 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void RejectsUnsupportedDataTemplateAttributes()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Button><Button.ContentTemplate><DataTemplate x:Name="Ignored"><TextBlock Text="X" /></DataTemplate></Button.ContentTemplate></Button>
+            </Window>
+            """;
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+        Assert.Contains("DataTemplate attributes", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ParsesSimpleBindingAsTypedDataOnlyReference()
     {
         const string xaml = """

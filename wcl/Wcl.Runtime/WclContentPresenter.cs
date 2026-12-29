@@ -82,6 +82,8 @@ public class WclContentPresenter : FrameworkElement
                 _ => new WclTextBlock { Text = Content.ToString() ?? string.Empty }
             };
 
+        if (_presentedContent is FrameworkElement previousContent)
+            previousContent.DisposeBindingsRecursively();
         ReplaceVisualChild(_presentedContent, next);
         _presentedContent = next;
         InvalidateMeasure();

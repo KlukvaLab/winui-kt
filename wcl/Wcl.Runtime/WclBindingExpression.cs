@@ -12,10 +12,12 @@ public sealed class WclBindingExpression : IDisposable
     {
         ArgumentNullException.ThrowIfNull(target);ArgumentException.ThrowIfNullOrWhiteSpace(path);ArgumentNullException.ThrowIfNull(apply);
         if (!(char.IsLetter(path[0])||path[0]=='_')||path.Skip(1).Any(c=>!(char.IsLetterOrDigit(c)||c=='_'))) throw new ArgumentException("Only a single simple property name is supported.",nameof(path));
-        return new WclBindingExpression(target,path,apply);
+        var expression = new WclBindingExpression(target,path,apply);
+        target.RegisterBinding(expression);
+        return expression;
     }
     public void Dispose()
-    { if(_disposed)return;_disposed=true;_target.DataContextChanged-=OnDataContextChanged;if(_notifyingSource is not null)_notifyingSource.PropertyChanged-=OnSourcePropertyChanged;_notifyingSource=null;_source=null; }
+    { if(_disposed)return;_disposed=true;_target.DataContextChanged-=OnDataContextChanged;if(_notifyingSource is not null)_notifyingSource.PropertyChanged-=OnSourcePropertyChanged;_notifyingSource=null;_source=null;_target.UnregisterBinding(this); }
     private void OnDataContextChanged(object? sender,WclDataContextChangedEventArgs args)=>RefreshSource();
     private void RefreshSource()
     { if(_notifyingSource is not null)_notifyingSource.PropertyChanged-=OnSourcePropertyChanged;_source=_target.DataContext;_notifyingSource=_source as INotifyPropertyChanged;if(_notifyingSource is not null)_notifyingSource.PropertyChanged+=OnSourcePropertyChanged;UpdateTarget(); }
