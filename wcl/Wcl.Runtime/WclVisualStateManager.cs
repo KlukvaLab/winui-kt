@@ -29,19 +29,22 @@ public sealed class WclVisualState
 public sealed class WclVisualStateSetter
 {
     private readonly Type _targetType;
-    private readonly Action<UIElement, object, object> _validateAndApply;
+    private readonly Action<UIElement, object> _validate;
+    private readonly Action<UIElement, object, object> _apply;
     private readonly Action<UIElement, object> _clear;
 
     private WclVisualStateSetter(
         string targetName,
         Type targetType,
-        Action<UIElement, object, object> validateAndApply,
+        Action<UIElement, object> validate,
+        Action<UIElement, object, object> apply,
         Action<UIElement, object> clear)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetName);
         TargetName = targetName;
         _targetType = targetType;
-        _validateAndApply = validateAndApply;
+        _validate = validate;
+        _apply = apply;
         _clear = clear;
     }
 
@@ -63,17 +66,21 @@ public sealed class WclVisualStateSetter
         return new WclVisualStateSetter(
             targetName,
             typeof(TTarget),
-            (element, source, boxedValue) =>
+            (element, boxedValue) =>
             {
-                if (element is not TTarget target)
+                if (element is not TTarget)
                     throw new InvalidOperationException(
                         $"Visual-state target '{targetName}' must be a '{typeof(TTarget).Name}', not '{element.GetType().Name}'.");
-                if (boxedValue is not TValue typedValue && boxedValue is not null)
+                if (boxedValue is not TValue && boxedValue is not null)
                     throw new InvalidOperationException($"Setter value for '{property.Name}' has an invalid type.");
-                var valueToSet = (TValue)boxedValue;
-                if (property.Metadata.ValidateValue is not null && !property.Metadata.ValidateValue(valueToSet))
+                var typedValue = (TValue)boxedValue;
+                if (property.Metadata.ValidateValue is not null && !property.Metadata.ValidateValue(typedValue))
                     throw new ArgumentException($"Value is invalid for dependency property '{property.Name}'.");
-                target.SetValueFromVisualState(property, source, valueToSet);
+            },
+            (element, source, boxedValue) =>
+            {
+                var target = (TTarget)element;
+                target.SetValueFromVisualState(property, source, (TValue)boxedValue);
             },
             (element, source) =>
             {
@@ -87,14 +94,10 @@ public sealed class WclVisualStateSetter
         if (!_targetType.IsInstanceOfType(target))
             throw new InvalidOperationException(
                 $"Visual-state target '{TargetName}' must be a '{_targetType.Name}', not '{target.GetType().Name}'.");
-        // Validation is performed by the typed apply delegate before it mutates the property.
-        // The delegate is not invoked during the separate preflight pass.
-        if (value is null)
-            throw new InvalidOperationException($"Visual-state setter for '{TargetName}' has a null value.");
+        _validate(target, value);
     }
 
-    internal void Apply(UIElement target, object source, object value) =>
-        _validateAndApply(target, source, value);
+    internal void Apply(UIElement target, object source, object value) => _apply(target, source, value);
 
     internal void Clear(UIElement target, object source) => _clear(target, source);
 }
@@ -135,13 +138,14 @@ public sealed class WclVisualStateGroup
         var root = control.PresentedContent ??
             throw new InvalidOperationException("The control has no instantiated template root.");
 
-        var resolved = new List<(UIElement Target, WclVisualStateSetter Setter)>();
+        var resolved = new List<(UIElement Target, WclVisualStateSetter Setter, object Value)>();
         foreach (var setter in state.Setters)
         {
             var target = WclVisualStateManager.FindNamedElement(root, setter.TargetName) ??
                 throw new InvalidOperationException($"Visual-state target '{setter.TargetName}' was not found.");
-            setter.Validate(target, WclVisualStateManager.GetSetterValue(setter));
-            resolved.Add((target, setter));
+            var value = WclVisualStateManager.GetSetterValue(setter);
+            setter.Validate(target, value);
+            resolved.Add((target, setter, value));
         }
 
         // All target names and target types are checked before the old state is removed.
@@ -153,9 +157,9 @@ public sealed class WclVisualStateGroup
         }
 
         foreach (var item in resolved)
-            item.Setter.Apply(item.Target, this, WclVisualStateManager.GetSetterValue(item.Setter));
+            item.Setter.Apply(item.Target, this, item.Value);
 
-        _applied[state] = resolved;
+        _applied[state] = resolved.Select(item => (item.Target, item.Setter)).ToList();
         CurrentState = state;
     }
 }
