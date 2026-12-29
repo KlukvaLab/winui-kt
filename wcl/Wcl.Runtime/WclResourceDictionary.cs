@@ -91,9 +91,12 @@ public sealed class WclResourceDictionary
         return true;
     }
 
-    /// <summary>Looks up a resource or throws when the key is not present.</summary>
-    public object Get(string key) =>
-        TryGetValue(key, out var value)
+    /// <summary>Looks up a resource using the Default theme or throws when the key is not present.</summary>
+    public object Get(string key) => Get(key, WclThemeVariant.Default);
+
+    /// <summary>Looks up a resource using the specified theme or throws when the key is not present.</summary>
+    public object Get(string key, WclThemeVariant theme) =>
+        TryGetValue(key, theme, out var value)
             ? value!
             : throw new KeyNotFoundException($"Resource '{key}' was not found in this dictionary.");
 
