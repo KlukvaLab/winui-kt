@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Wcl.Runtime;
 
 /// <summary>Backend-neutral base for controls whose visual tree is supplied by a ControlTemplate.</summary>
@@ -10,6 +12,8 @@ public class WclControl : WclContentControl
     public WclControlTemplate? Template { get => GetValue(TemplateProperty); set => SetValue(TemplateProperty, value); }
 
     private WclNameScope _templateNameScope = new();
+    private IReadOnlyList<WclTemplatePartValidationIssue> _templatePartValidationIssues =
+        Array.Empty<WclTemplatePartValidationIssue>();
 
     /// <summary>Gets the isolated namescope for the currently instantiated ControlTemplate.</summary>
     public WclNameScope TemplateNameScope => _templateNameScope;
@@ -17,8 +21,16 @@ public class WclControl : WclContentControl
     /// <summary>Finds a named element in the current template instance, or null when absent.</summary>
     public UIElement? FindTemplateName(string name) => _templateNameScope.FindName(name);
 
+    /// <summary>Gets the validation issues found in the current template instance.</summary>
+    public IReadOnlyList<WclTemplatePartValidationIssue> TemplatePartValidationIssues =>
+        _templatePartValidationIssues;
+
     /// <summary>Gets a named child from the currently applied ControlTemplate.</summary>
     protected UIElement? GetTemplateChild(string childName) => _templateNameScope.FindName(childName);
+
+    /// <summary>Gets a named child as the requested UIElement type.</summary>
+    protected T? GetTemplateChild<T>(string childName) where T : UIElement =>
+        GetTemplateChild(childName) as T;
 
     /// <summary>Called after a ControlTemplate has been instantiated and its namescope is ready.</summary>
     protected virtual void OnApplyTemplate() { }
@@ -47,10 +59,43 @@ public class WclControl : WclContentControl
         NotifyStateChanged();
     }
 
+    private void ValidateTemplateParts()
+    {
+        if (Template is null)
+        {
+            _templatePartValidationIssues = Array.Empty<WclTemplatePartValidationIssue>();
+            return;
+        }
+
+        var issues = new List<WclTemplatePartValidationIssue>();
+        foreach (var contract in GetType().GetCustomAttributes<WclTemplatePartAttribute>(inherit: true))
+        {
+            var part = GetTemplateChild(contract.Name);
+            if (part is null)
+            {
+                if (contract.IsRequired)
+                {
+                    issues.Add(new WclTemplatePartValidationIssue(
+                        contract.Name, contract.Type, null, WclTemplatePartValidationIssueKind.MissingRequired));
+                }
+                continue;
+            }
+
+            if (!contract.Type.IsInstanceOfType(part))
+            {
+                issues.Add(new WclTemplatePartValidationIssue(
+                    contract.Name, contract.Type, part.GetType(), WclTemplatePartValidationIssueKind.TypeMismatch));
+            }
+        }
+
+        _templatePartValidationIssues = Array.AsReadOnly(issues.ToArray());
+    }
+
     private static void OnTemplateChanged(DependencyObject target, WclControlTemplate? oldValue, WclControlTemplate? newValue)
     {
         var control = (WclControl)target;
         control.RefreshPresentedContent();
+        control.ValidateTemplateParts();
         control.OnApplyTemplate();
     }
 }
