@@ -99,13 +99,51 @@ public static class WclTheme
             Setters = { new Setter(Visual.OpacityProperty, 0.55d) }
         });
 
-        application.Styles.Add(new Style(selector => selector.OfType<WclTextBox>())
+        application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box"))
         {
             Setters =
             {
                 new Setter(Layoutable.MinHeightProperty, 32d),
-                new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6))
+                new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
+                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF666666" : "#FF8A8A8A"))),
+                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
+                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4)),
+                new Setter(TextBox.CaretBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
+                new Setter(TextBox.SelectionBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#8060CDFF" : "#800067C0"))),
+                new Setter(TextBox.SelectionForegroundBrushProperty, Brushes.White)
             }
+        });
+
+        // Keep Avalonia's editing template and its required TextPresenter/ScrollViewer
+        // parts, but replace the visual surface with WCL-owned palette values.
+        application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box")
+            .Template().Descendant().OfType<Border>().Name("PART_BorderElement"))
+        {
+            Setters =
+            {
+                new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
+                new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.Parse(variant == WclThemeVariant.Dark ? "#FF666666" : "#FF8A8A8A"))),
+                new Setter(Border.BorderThicknessProperty, new Thickness(1)),
+                new Setter(Border.CornerRadiusProperty, new CornerRadius(4))
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box").Class(":focus")
+            .Template().Descendant().OfType<Border>().Name("PART_BorderElement"))
+        {
+            Setters =
+            {
+                new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
+                new Setter(Border.BorderThicknessProperty, new Thickness(2))
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box").Class(":disabled")
+            .Template().Descendant().OfType<Border>().Name("PART_BorderElement"))
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0.55d) }
         });
     }
 

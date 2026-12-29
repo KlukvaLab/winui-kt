@@ -82,7 +82,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add structured runtime diagnostics for programmatic templates: stable codes/severity, immutable snapshots and change notifications for template-part warnings, plus typed validation exceptions for duplicate names and missing roots.
 - [x] Add a bounded `VisualTransition` subset: one `GeneratedDuration` per group, applied to supported Avalonia opacity/layout setters; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.
-- [x] Add the first WCL-owned Button template with template-bound content/surface properties and WCL pointer-over, pressed, and disabled palette states; keep TextBox on Fluent until a complete editable template can preserve caret, selection, and scrolling behavior.
+- [x] Add the first WCL-owned Button template with template-bound content/surface properties and WCL pointer-over, pressed, and disabled palette states. Add a WCL TextBox visual layer (surface, focus border, caret and selection palette) by styling Fluent template parts while retaining Avalonia's required TextPresenter/ScrollViewer editing pipeline; a fully independent TextBox template remains deferred until parity can be demonstrated.
 
 **Exit criteria:** a sample can define and resolve local resources/styles predictably; unsupported template features produce source-aware diagnostics.
 
@@ -133,7 +133,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 ## Current execution queue
 
 1. Finish responsive layout hardening: Grid Auto/Pixel/Star edge cases now cover zero/infinite constraints, spacing-adjusted Star allocation, spans, empty axes, collapsed children and Min/Max behavior. Continue with narrow-window clipping/overflow and the `ResponsiveLayout.xaml` manual regression case.
-2. Extend WCL-owned templates beyond Button. TextBox is deliberately deferred until a replacement can preserve the full editing interaction contract.
+2. Extend WCL-owned templates beyond Button. TextBox now has a WCL visual layer over Avalonia's native editing template; a fully independent template remains deferred until the complete editing interaction contract can be preserved and tested.
 3. Validate Tab / Shift+Tab and assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping now exists; full WinUI focus and accessibility parity remains open.
 4. Extend Binding validation and target coverage beyond the current OneWay/OneTime/TwoWay subset. OneTime snapshots, transactional initialization and subscription/disposal cleanup are already regression-tested.
 

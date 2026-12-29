@@ -65,4 +65,43 @@ public sealed class WclThemeTests
         checkBoxWindow.Close();
     }
 
+    [Fact]
+    public void WclTextBoxReceivesWclEditingPaletteWithoutReplacingNativeEditingTemplate()
+    {
+        var application = Application.Current!;
+        WclTheme.Apply(application, WclThemeVariant.Dark);
+
+        var textBox = new WclTextBox
+        {
+            Text = "Editable text",
+            SelectionStart = 0,
+            SelectionEnd = 8
+        };
+        var window = new Window { Width = 360, Height = 140, Content = textBox };
+        window.Show();
+        textBox.ApplyTemplate();
+
+        Assert.Equal("Editable text", textBox.Text);
+        Assert.Equal(0, textBox.SelectionStart);
+        Assert.Equal(8, textBox.SelectionEnd);
+        Assert.Equal(new Thickness(10, 6), textBox.Padding);
+        Assert.Equal(new Thickness(1), textBox.BorderThickness);
+        Assert.Equal(new CornerRadius(4), textBox.CornerRadius);
+        Assert.Equal(
+            Assert.IsType<SolidColorBrush>(textBox.FindResource("Wcl.Accent")).Color,
+            Assert.IsType<SolidColorBrush>(textBox.CaretBrush).Color);
+        Assert.NotNull(textBox.SelectionBrush);
+        Assert.NotNull(textBox.SelectionForegroundBrush);
+
+        var plainTextBox = new TextBox();
+        var plainWindow = new Window { Width = 200, Height = 80, Content = plainTextBox };
+        plainWindow.Show();
+        Assert.Equal(new Thickness(0), plainTextBox.Padding);
+        plainWindow.Close();
+
+        textBox.Text = "Updated while keeping the native TextBox editing pipeline";
+        Assert.StartsWith("Updated", textBox.Text);
+        window.Close();
+    }
+
 }

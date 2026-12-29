@@ -15,6 +15,7 @@
     <Content Include="Samples/Hello.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Samples/Resources.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Samples/VisualStates.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Samples/TextBox.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../THIRD-PARTY-NOTICES.md"
              Link="THIRD-PARTY-NOTICES.md"
              CopyToOutputDirectory="PreserveNewest"

@@ -71,4 +71,9 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 
 ## Focus and accessibility sample
 
-`Samples/FocusAccessibility.xaml` demonstrates `Focusable`, `TabIndex`, and `AutomationProperties` values from Style setters and local properties. The local Name overrides the style value; clearing it at runtime reveals the style value again. WCL forwards the effective WCL dependency-property values to Avalonia's native controls. Button and CheckBox have WCL focus indicators; TextBox and selection controls keep Avalonia's native keyboard-focus visuals. The sample is useful for manual Tab / Shift+Tab checks in a desktop session.
+`Samples/FocusAccessibility.xaml` demonstrates `Focusable`, `TabIndex`, and `AutomationProperties` values from Style setters and local properties. The local Name overrides the style value; clearing it at runtime reveals the style value again. WCL forwards the effective WCL dependency-property values to Avalonia's native controls. Button, CheckBox and TextBox have WCL focus indicators; selection controls keep Avalonia's native keyboard-focus visuals. The sample is useful for manual Tab / Shift+Tab checks in a desktop session.
+
+
+## TextBox visual layer
+
+`Samples/TextBox.xaml` demonstrates the WCL TextBox palette, caret/selection colors and disabled state. The visual layer targets only `WclTextBox` instances and styles the native Fluent template's `PART_BorderElement`; it does not replace Avalonia's `PART_TextPresenter` or scrolling/editing behavior.
