@@ -20,7 +20,11 @@ public sealed record WclProperty(
 {
     /// <summary>Gets a parsed StaticResource reference, without resolving or activating it.</summary>
     public WclStaticResourceReference? StaticResourceReference { get; init; }
+    public WclBindingReference? BindingReference { get; init; }
 }
+
+/// <summary>A restricted data-only Binding path.</summary>
+public sealed record WclBindingReference(string Path);
 
 /// <summary>A data-only reference to a resource key in the current XAML scope.</summary>
 public sealed record WclStaticResourceReference(string Key);

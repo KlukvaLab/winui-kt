@@ -157,7 +157,8 @@ public static class WclXamlParser
                     attribute.Value,
                     attributeLocation)
                 {
-                    StaticResourceReference = ParseStaticResourceReference(attribute.Value, attributeLocation)
+                    StaticResourceReference = ParseStaticResourceReference(attribute.Value, attributeLocation),
+                    BindingReference = ParseBindingReference(attribute.Value, attributeLocation)
                 });
             }
         }
@@ -318,6 +319,20 @@ public static class WclXamlParser
         }
 
         return new WclStaticResourceReference(key);
+    }
+
+    private static WclBindingReference? ParseBindingReference(string value, WclSourceLocation source)
+    {
+        var expression = value.Trim();
+        const string prefix = "{Binding";
+        if (!expression.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        if (expression.Length > prefix.Length && !char.IsWhiteSpace(expression[prefix.Length]) && expression[prefix.Length] != '}') return null;
+        if (!expression.EndsWith("}", StringComparison.Ordinal)) throw new WclException("Binding markup extension must end with '}'.", source);
+        var body = expression[1..^1].Trim();
+        var path = body["Binding".Length..].Trim();
+        if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('.') || path.Contains('[') || path.Contains(']') || path.Contains('{') || path.Contains('}') || !(char.IsLetter(path[0]) || path[0] == '_') || path.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
+            throw new WclException("Binding supports exactly one simple property name (for example {Binding Title}).", source);
+        return new WclBindingReference(path);
     }
 
     private static WclSourceLocation GetLocation(XObject node)

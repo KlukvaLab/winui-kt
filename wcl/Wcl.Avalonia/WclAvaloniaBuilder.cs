@@ -73,7 +73,7 @@ public sealed class WclAvaloniaBuilder
     }
 
     /// <summary>Builds a Window whose Grid and StackPanel layout is calculated by WCL Runtime.</summary>
-    public Window BuildRuntimeWindow(WclDocument document)
+    public Window BuildRuntimeWindow(WclDocument document, object? dataContext = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         var root = document.Root;
@@ -97,6 +97,7 @@ public sealed class WclAvaloniaBuilder
             if (root.Children.Count == 1)
             {
                 var builtRoot = BuildRuntimeControl(root.Children[0]);
+                if (dataContext is not null && GetRuntimeElement(builtRoot) is { } dataContextRoot) dataContextRoot.DataContext = dataContext;
                 window.Content = GetNativeControl(builtRoot);
                 if (rootResources.Dictionary.Count > 0 && GetRuntimeElement(builtRoot) is { } runtimeRoot)
                     runtimeRoot.Resources.AddMergedDictionary(rootResources.Dictionary);
@@ -347,6 +348,19 @@ public sealed class WclAvaloniaBuilder
         {
             var value = property.Value.Trim();
             EnsureStaticResourcePropertySupported(property);
+            if (property.BindingReference is { } binding)
+            {
+                switch (property.Name)
+                {
+                    case "Text" when runtimeElement is WclTextBlock textBlock:
+                        _ = WclBindingExpression.Bind(runtimeElement, binding.Path, x => textBlock.Text = x?.ToString() ?? string.Empty);
+                        continue;
+                    case "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox:
+                        _ = WclBindingExpression.Bind(runtimeElement, binding.Path, x => textBox.Text = x?.ToString() ?? string.Empty);
+                        continue;
+                    default: throw new WclException($"Binding is not supported for property '{property.Name}' on '{element.TypeName}'.", property.Source);
+                }
+            }
             try
             {
                 switch (property.Name)
