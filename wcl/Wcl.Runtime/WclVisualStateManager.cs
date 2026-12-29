@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Wcl.Runtime;
 
 /// <summary>A named visual state with optional dependency-property setters.</summary>
@@ -29,26 +27,29 @@ public sealed class WclVisualState
 public sealed class WclVisualStateSetter
 {
     private readonly Type _targetType;
-    private readonly Action<UIElement, object> _validate;
-    private readonly Action<UIElement, object, object> _apply;
+    private readonly Action<object?> _validateValue;
+    private readonly Action<UIElement, object, object?> _apply;
     private readonly Action<UIElement, object> _clear;
 
     private WclVisualStateSetter(
         string targetName,
         Type targetType,
-        Action<UIElement, object> validate,
-        Action<UIElement, object, object> apply,
+        object? value,
+        Action<object?> validateValue,
+        Action<UIElement, object, object?> apply,
         Action<UIElement, object> clear)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetName);
         TargetName = targetName;
         _targetType = targetType;
-        _validate = validate;
+        Value = value;
+        _validateValue = validateValue;
         _apply = apply;
         _clear = clear;
     }
 
     public string TargetName { get; }
+    internal object? Value { get; }
 
     /// <summary>Creates a setter whose target type and dependency property are fixed at construction.</summary>
     public static WclVisualStateSetter Create<TTarget, TValue>(
@@ -63,24 +64,33 @@ public sealed class WclVisualStateSetter
                 $"Dependency property '{property.OwnerType.Name}.{property.Name}' is not valid for '{typeof(TTarget).Name}'.",
                 nameof(property));
 
+        void ValidateValue(object? boxedValue)
+        {
+            if (boxedValue is null)
+            {
+                if (typeof(TValue).IsValueType && Nullable.GetUnderlyingType(typeof(TValue)) is null)
+                    throw new ArgumentException($"Null is not valid for dependency property '{property.Name}'.");
+            }
+            else if (boxedValue is not TValue)
+            {
+                throw new ArgumentException($"Setter value for '{property.Name}' has an invalid type.");
+            }
+
+            var typedValue = (TValue)boxedValue!;
+            if (property.Metadata.ValidateValue is not null && !property.Metadata.ValidateValue(typedValue))
+                throw new ArgumentException($"Value is invalid for dependency property '{property.Name}'.");
+        }
+
+        ValidateValue(value);
         return new WclVisualStateSetter(
             targetName,
             typeof(TTarget),
-            (element, boxedValue) =>
-            {
-                if (element is not TTarget)
-                    throw new InvalidOperationException(
-                        $"Visual-state target '{targetName}' must be a '{typeof(TTarget).Name}', not '{element.GetType().Name}'.");
-                if (boxedValue is not TValue && boxedValue is not null)
-                    throw new InvalidOperationException($"Setter value for '{property.Name}' has an invalid type.");
-                var typedValue = (TValue)boxedValue;
-                if (property.Metadata.ValidateValue is not null && !property.Metadata.ValidateValue(typedValue))
-                    throw new ArgumentException($"Value is invalid for dependency property '{property.Name}'.");
-            },
+            value,
+            ValidateValue,
             (element, source, boxedValue) =>
             {
                 var target = (TTarget)element;
-                target.SetValueFromVisualState(property, source, (TValue)boxedValue);
+                target.SetValueFromVisualState(property, source, (TValue)boxedValue!);
             },
             (element, source) =>
             {
@@ -89,17 +99,26 @@ public sealed class WclVisualStateSetter
             });
     }
 
-    internal void Validate(UIElement target, object value)
+    internal void Validate(UIElement target)
     {
         if (!_targetType.IsInstanceOfType(target))
             throw new InvalidOperationException(
                 $"Visual-state target '{TargetName}' must be a '{_targetType.Name}', not '{target.GetType().Name}'.");
-        _validate(target, value);
+        _validateValue(Value);
     }
 
-    internal void Apply(UIElement target, object source, object value) => _apply(target, source, value);
+    internal void Apply(UIElement target, object source) => _apply(target, source, Value);
 
     internal void Clear(UIElement target, object source) => _clear(target, source);
+}
+
+/// <summary>Reports the previous and requested state for a group transition.</summary>
+public sealed class WclVisualStateChangedEventArgs(
+    WclVisualState? oldState,
+    WclVisualState newState) : EventArgs
+{
+    public WclVisualState? OldState { get; } = oldState;
+    public WclVisualState NewState { get; } = newState;
 }
 
 /// <summary>A mutually-exclusive collection of visual states with one optional current state.</summary>
@@ -108,6 +127,7 @@ public sealed class WclVisualStateGroup
     private readonly List<WclVisualState> _states = new();
     private readonly IReadOnlyList<WclVisualState> _readOnlyStates;
     private readonly Dictionary<WclVisualState, List<(UIElement Target, WclVisualStateSetter Setter)>> _applied = new();
+    private WclVisualStateGroupCollection? _owner;
 
     public WclVisualStateGroup(string name)
     {
@@ -119,13 +139,23 @@ public sealed class WclVisualStateGroup
     public string Name { get; }
     public IReadOnlyList<WclVisualState> States => _readOnlyStates;
     public WclVisualState? CurrentState { get; private set; }
+    public event EventHandler<WclVisualStateChangedEventArgs>? CurrentStateChanging;
+    public event EventHandler<WclVisualStateChangedEventArgs>? CurrentStateChanged;
 
     public void AddState(WclVisualState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (_states.Any(existing => string.Equals(existing.Name, state.Name, StringComparison.Ordinal)))
             throw new InvalidOperationException($"Visual state '{state.Name}' is already present in group '{Name}'.");
+        _owner?.ValidateStateName(this, state.Name);
         _states.Add(state);
+    }
+
+    internal void AttachTo(WclVisualStateGroupCollection collection)
+    {
+        if (_owner is not null && !ReferenceEquals(_owner, collection))
+            throw new InvalidOperationException($"Visual state group '{Name}' is already attached to another template root.");
+        _owner = collection;
     }
 
     internal void SetCurrentState(WclVisualState state, WclControl control)
@@ -135,17 +165,21 @@ public sealed class WclVisualStateGroup
         if (ReferenceEquals(CurrentState, state))
             return;
 
+        if (control.Template is null)
+            throw new InvalidOperationException("Visual states can be changed only on a control with an active ControlTemplate.");
         var root = control.PresentedContent ??
             throw new InvalidOperationException("The control has no instantiated template root.");
 
-        var resolved = new List<(UIElement Target, WclVisualStateSetter Setter, object Value)>();
+        var transition = new WclVisualStateChangedEventArgs(CurrentState, state);
+        CurrentStateChanging?.Invoke(this, transition);
+
+        var resolved = new List<(UIElement Target, WclVisualStateSetter Setter)>();
         foreach (var setter in state.Setters)
         {
             var target = WclVisualStateManager.FindNamedElement(root, setter.TargetName) ??
                 throw new InvalidOperationException($"Visual-state target '{setter.TargetName}' was not found.");
-            var value = WclVisualStateManager.GetSetterValue(setter);
-            setter.Validate(target, value);
-            resolved.Add((target, setter, value));
+            setter.Validate(target);
+            resolved.Add((target, setter));
         }
 
         // All target names and target types are checked before the old state is removed.
@@ -157,10 +191,11 @@ public sealed class WclVisualStateGroup
         }
 
         foreach (var item in resolved)
-            item.Setter.Apply(item.Target, this, item.Value);
+            item.Setter.Apply(item.Target, this);
 
-        _applied[state] = resolved.Select(item => (item.Target, item.Setter)).ToList();
+        _applied[state] = resolved;
         CurrentState = state;
+        CurrentStateChanged?.Invoke(this, transition);
     }
 }
 
@@ -178,15 +213,24 @@ public sealed class WclVisualStateGroupCollection
         ArgumentNullException.ThrowIfNull(group);
         if (_groups.Any(existing => string.Equals(existing.Name, group.Name, StringComparison.Ordinal)))
             throw new InvalidOperationException($"Visual state group '{group.Name}' is already present on this root.");
+        foreach (var state in group.States)
+            ValidateStateName(group, state.Name);
+        group.AttachTo(this);
         _groups.Add(group);
+    }
+
+    internal void ValidateStateName(WclVisualStateGroup owner, string stateName)
+    {
+        if (_groups.Any(group => !ReferenceEquals(group, owner) &&
+            group.States.Any(state => string.Equals(state.Name, stateName, StringComparison.Ordinal))))
+            throw new InvalidOperationException($"Visual state '{stateName}' is duplicated in this template.");
     }
 }
 
 /// <summary>Attaches backend-neutral visual-state groups to a template root and performs manual state changes.</summary>
 public static class WclVisualStateManager
 {
-    private static readonly ConditionalWeakTable<UIElement, WclVisualStateGroupCollection> GroupsByRoot = new();
-    private static readonly ConditionalWeakTable<WclVisualStateSetter, SetterValueHolder> SetterValues = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIElement, WclVisualStateGroupCollection> GroupsByRoot = new();
 
     public static WclVisualStateGroupCollection GetVisualStateGroups(UIElement root)
     {
@@ -199,13 +243,8 @@ public static class WclVisualStateManager
         string targetName, DependencyProperty<TValue> property, TValue value)
         where TTarget : UIElement
     {
-        var setter = WclVisualStateSetter.Create<TTarget, TValue>(targetName, property, value);
-        SetterValues.Add(setter, new SetterValueHolder(value!));
-        return setter;
+        return WclVisualStateSetter.Create<TTarget, TValue>(targetName, property, value);
     }
-
-    internal static object GetSetterValue(WclVisualStateSetter setter) => SetterValues.GetValue(
-        setter, static _ => throw new InvalidOperationException("Setter value was not registered.")).Value;
 
     internal static UIElement? FindNamedElement(UIElement root, string name)
     {
@@ -224,7 +263,7 @@ public static class WclVisualStateManager
     {
         ArgumentNullException.ThrowIfNull(control);
         ArgumentException.ThrowIfNullOrWhiteSpace(stateName);
-        if (control.PresentedContent is not { } root ||
+        if (control.Template is null || control.PresentedContent is not { } root ||
             !GroupsByRoot.TryGetValue(root, out var collection))
             return false;
 
@@ -242,7 +281,7 @@ public static class WclVisualStateManager
         ArgumentNullException.ThrowIfNull(control);
         ArgumentException.ThrowIfNullOrWhiteSpace(groupName);
         ArgumentException.ThrowIfNullOrWhiteSpace(stateName);
-        if (control.PresentedContent is not { } root ||
+        if (control.Template is null || control.PresentedContent is not { } root ||
             !GroupsByRoot.TryGetValue(root, out var collection))
             return false;
 
@@ -261,5 +300,4 @@ public static class WclVisualStateManager
         return true;
     }
 
-    private sealed record SetterValueHolder(object Value);
 }

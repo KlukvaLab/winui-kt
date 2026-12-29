@@ -20,5 +20,6 @@ dotnet run -- --xaml Samples/VisualStates.xaml
 - `FocusStates`: `Unfocused` and `Focused`.
 - State setters update a template-local TextBlock and Border opacity.
 - Common and focus groups remain independent, so each can hold a state simultaneously.
+- A second, intentionally disabled Button makes the `Disabled` state visible at startup without disabling the interactive example.
 
 The current implementation wires Avalonia pointer and focus events for Button proxies. It does not yet implement VisualTransition durations, storyboards, or general trigger declarations.

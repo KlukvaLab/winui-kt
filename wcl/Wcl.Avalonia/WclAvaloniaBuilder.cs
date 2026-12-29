@@ -485,6 +485,7 @@ public sealed class WclAvaloniaBuilder
     private static void ValidateTemplateNames(WclElement root)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var stateNames = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<WclElement>();
         pending.Push(root);
 
@@ -495,6 +496,17 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException(
                     $"The ControlTemplate contains duplicate name '{current.Name}'. Names must be unique within one template instance.",
                     current.Source);
+
+            if (current.VisualStateGroups is { } groups)
+            {
+                foreach (var state in groups.Groups.SelectMany(group => group.States))
+                {
+                    if (!stateNames.Add(state.Name))
+                        throw new WclException(
+                            $"Visual state '{state.Name}' is duplicated in the ControlTemplate.",
+                            state.Source);
+                }
+            }
 
             for (var index = current.Children.Count - 1; index >= 0; index--)
                 pending.Push(current.Children[index]);

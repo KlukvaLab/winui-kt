@@ -12,9 +12,10 @@ The following behaviors are part of the compatibility target:
 
 1. Each group has at most one active state at a time. Multiple groups can be active simultaneously, allowing independent dimensions such as common interaction state and focus state.
 2. A group name is metadata for the group. `GoToState` is requested with a **state name**, not a group name.
-3. Group names in one template's visual-state collection must be unique. A group should normally have one state representing its neutral/default appearance.
+3. Group names and named VisualState names must each be unique across one ControlTemplate, not merely within an individual group.
+4. A group should normally have one state representing its neutral/default appearance.
 4. `VisualState` can contain `Setter` values, a `Storyboard`, and `StateTriggers`. Setters express discrete property values; storyboards express time-based behavior.
-5. A `VisualTransition` can constrain a transition by `From` and/or `To`. `GeneratedDuration` controls generated interpolation for supported property types. Without an applicable transition, the state change is instantaneous.
+5. A `VisualTransition` can constrain a transition by `From` and/or `To`. `GeneratedDuration` is not a generic interpolation rule for two Setter-only values; generated animation applies to supported animated property values in a Storyboard transition. Without an applicable transition, a Setter-only state change is instantaneous.
 6. `CurrentStateChanging` and `CurrentStateChanged` belong to a group. A state change does not reapply the control template; `OnApplyTemplate` and visual-state changes are separate lifecycle operations.
 
 When a VisualState contains a Setter, its `Target` identifies both a named element and a property. The `Setter.Property` form is for styles, not for the VisualState target path. A Setter must provide both its target and value.
@@ -41,10 +42,12 @@ Implemented in `Wcl.Runtime/WclVisualStateManager.cs`:
 
 - Backend-neutral `WclVisualState` and `WclVisualStateGroup` models.
 - Ordered groups are associated with one template visual root and have unique names.
-- A group owns uniquely named states and an optional current-state reference.
-- `WclVisualStateManager.GoToState(control, stateName)` searches the current template's groups by state name and changes the matching group only.
+- A group owns uniquely named states and an optional current-state reference; a group instance is attached to one template root only.
+- Group names and state names are unique within the template's visual-state model.
+- `WclVisualStateManager.GoToState(control, stateName)` searches the current ControlTemplate root's groups by state name and changes the matching group only.
+- `CurrentStateChanging` and `CurrentStateChanged` expose the group transition lifecycle.
 - State changes do not rebuild the template or call `OnApplyTemplate`.
-- This is programmatic only; XAML materialization and setter application are not part of this step.
+- This step defines the programmatic model; XAML materialization is implemented separately in Step D below.
 
 ### Step C — Setter target resolution
 
@@ -57,8 +60,9 @@ Current policy: when independent active groups target the same property, the mos
 Implemented:
 - The parser accepts the bounded `VisualStateManager.VisualStateGroups` / `VisualStateGroup` / `VisualState` / `VisualState.Setters` / `Setter` syntax and validates names, target paths and literal values.
 - The Avalonia builder creates runtime groups and typed setters for a documented property allow-list.
-- The Button proxy drives `CommonStates` and `FocusStates` from pointer, capture, focus and enabled-state changes.
-- A PreviewHost sample demonstrates independent common/focus groups and state setters.
+- The Button proxy drives `CommonStates` and `FocusStates` from pointer, capture, focus and effective enabled-state changes, including inherited disablement from an Avalonia parent.
+- Setter values are checked against dependency-property metadata while the template is materialized, before the state is first entered.
+- A PreviewHost sample demonstrates independent common/focus groups, a reachable Disabled state, and state setters.
 
 ### Step E — Transitions, triggers, and storyboards
 

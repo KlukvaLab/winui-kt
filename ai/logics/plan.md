@@ -70,7 +70,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add backend-neutral visual-state groups, states, and manual/group-scoped `GoToState` against the current template root.
 - [x] Implement typed setter target resolution, safe XAML materialization, and local-value restoration.
 - [x] Define deterministic cross-group overlay precedence as a WCL policy; roll back individual value-source mutations when property-changed callbacks throw.
-- [x] Drive Button CommonStates / FocusStates from Avalonia pointer, capture, focus and enabled-state events.
+- [x] Drive Button CommonStates / FocusStates from Avalonia pointer, capture, focus and effective inherited enabled-state changes.
+- [x] Enforce one-root ownership for visual-state groups, unique state names across each template collection, and group state-change notifications.
+- [x] Retain values in both public typed Setter factories, validate values during template materialization, and support nullable dependency-property values.
 - [ ] Make multi-property state transitions transactional across callback failures; add structured runtime diagnostics for malformed programmatic templates.
 - [ ] Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 - [ ] Expand template support to additional owners, template resources, selectors, and full WinUI lifecycle semantics.

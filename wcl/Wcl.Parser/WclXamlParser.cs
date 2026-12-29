@@ -332,6 +332,7 @@ public static class WclXamlParser
         EnsurePropertyElementHasNoAttributesOrText(propertyElement, "VisualStateManager.VisualStateGroups");
         var groups = new List<WclVisualStateGroupDefinition>();
         var groupNames = new HashSet<string>(StringComparer.Ordinal);
+        var stateNames = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var groupElement in propertyElement.Elements())
         {
@@ -343,7 +344,6 @@ public static class WclXamlParser
                 throw new WclException($"Visual state group '{groupName}' is duplicated.", GetLocation(groupElement));
 
             var states = new List<WclVisualStateDefinition>();
-            var stateNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (var stateElement in groupElement.Elements())
             {
                 EnsurePresentationElement(stateElement, "VisualState");
@@ -351,7 +351,7 @@ public static class WclXamlParser
                     throw new WclException("VisualStateGroup may contain only VisualState elements in this subset.", GetLocation(stateElement));
                 var stateName = ReadRequiredXamlName(stateElement, "VisualState");
                 if (!stateNames.Add(stateName))
-                    throw new WclException($"Visual state '{stateName}' is duplicated in group '{groupName}'.", GetLocation(stateElement));
+                    throw new WclException($"Visual state '{stateName}' is duplicated in this template.", GetLocation(stateElement));
 
                 var setters = new List<WclVisualStateSetterDefinition>();
                 var setterTargets = new HashSet<string>(StringComparer.Ordinal);
@@ -367,7 +367,7 @@ public static class WclXamlParser
                         if (setterElement.Name.LocalName != "Setter")
                             throw new WclException("VisualState.Setters may contain only Setter elements.", GetLocation(setterElement));
                         var target = ReadRequiredAttribute(setterElement, "Target");
-                        var value = ReadRequiredAttribute(setterElement, "Value");
+                        var value = ReadSetterValueAttribute(setterElement);
                         foreach (var attribute in setterElement.Attributes())
                         {
                             if (attribute.IsNamespaceDeclaration) continue;
@@ -379,8 +379,6 @@ public static class WclXamlParser
                             setterElement.Nodes().OfType<XText>().Any(text => !string.IsNullOrWhiteSpace(text.Value)))
                             throw new WclException("Setter must be empty and specify Target and Value as attributes.", GetLocation(setterElement));
                         ValidateSetterTarget(target, GetLocation(setterElement));
-                        if (value.Contains('{') || value.Contains('}'))
-                            throw new WclException("Visual-state Setter values must be literals in this WCL subset.", GetLocation(setterElement));
                         if (!setterTargets.Add(target))
                             throw new WclException($"Visual-state Setter target '{target}' is duplicated in state '{stateName}'.", GetLocation(setterElement));
                         setters.Add(new WclVisualStateSetterDefinition(target, value, GetLocation(setterElement)));
@@ -437,6 +435,20 @@ public static class WclXamlParser
         if (attribute is null || string.IsNullOrWhiteSpace(attribute.Value))
             throw new WclException($"Setter requires a non-empty '{name}' attribute.", GetLocation(element));
         return attribute.Value.Trim();
+    }
+
+    private static string ReadSetterValueAttribute(XElement element)
+    {
+        var attribute = element.Attribute("Value");
+        if (attribute is null)
+            throw new WclException("Setter requires a 'Value' attribute.", GetLocation(element));
+
+        var value = attribute.Value;
+        if (value.StartsWith("{}", StringComparison.Ordinal))
+            return value[2..];
+        if (value.StartsWith("{", StringComparison.Ordinal))
+            throw new WclException("Visual-state Setter values must be literals; markup extensions are not supported.", GetLocation(attribute));
+        return value;
     }
 
     private static void ValidateSetterTarget(string target, WclSourceLocation source)

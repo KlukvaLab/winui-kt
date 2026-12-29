@@ -129,6 +129,78 @@ public sealed class VisualStateManagerTests
     }
 
     [Fact]
+    public void GroupCannotBeAttachedToTwoTemplateRoots()
+    {
+        var firstRoot = new WclTextBlock();
+        var secondRoot = new WclTextBlock();
+        var group = new WclVisualStateGroup("CommonStates");
+        group.AddState(new WclVisualState("Normal"));
+        WclVisualStateManager.GetVisualStateGroups(firstRoot).Add(group);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            WclVisualStateManager.GetVisualStateGroups(secondRoot).Add(group));
+    }
+
+    [Fact]
+    public void StateNamesMustBeUniqueAcrossGroupsOnOneRoot()
+    {
+        var root = new WclTextBlock();
+        var groups = WclVisualStateManager.GetVisualStateGroups(root);
+        var first = new WclVisualStateGroup("CommonStates");
+        first.AddState(new WclVisualState("Normal"));
+        groups.Add(first);
+
+        var second = new WclVisualStateGroup("FocusStates");
+        second.AddState(new WclVisualState("Normal"));
+        Assert.Throws<InvalidOperationException>(() => groups.Add(second));
+    }
+
+    [Fact]
+    public void StateChangesRaiseChangingAndChangedEventsInOrder()
+    {
+        var control = new TestControl();
+        var root = new WclTextBlock();
+        var group = new WclVisualStateGroup("CommonStates");
+        var normal = new WclVisualState("Normal");
+        var hover = new WclVisualState("PointerOver");
+        group.AddState(normal);
+        group.AddState(hover);
+        WclVisualStateManager.GetVisualStateGroups(root).Add(group);
+        control.Template = new WclControlTemplate(_ => root);
+
+        var events = new List<string>();
+        group.CurrentStateChanging += (_, args) =>
+        {
+            events.Add("changing");
+            Assert.Null(args.OldState);
+            Assert.Same(normal, args.NewState);
+        };
+        group.CurrentStateChanged += (_, args) =>
+        {
+            events.Add("changed");
+            Assert.Same(normal, args.NewState);
+            Assert.Same(normal, group.CurrentState);
+        };
+
+        Assert.True(WclVisualStateManager.GoToState(control, "Normal"));
+        Assert.Equal(new[] { "changing", "changed" }, events);
+    }
+
+    [Fact]
+    public void ContentWithoutControlTemplateCannotExposeVisualStates()
+    {
+        var control = new TestControl();
+        var root = new WclTextBlock();
+        var group = new WclVisualStateGroup("CommonStates");
+        group.AddState(new WclVisualState("Normal"));
+        WclVisualStateManager.GetVisualStateGroups(root).Add(group);
+        control.Content = root;
+
+        Assert.False(WclVisualStateManager.GoToState(control, "Normal"));
+        Assert.Null(group.CurrentState);
+    }
+
+    [Fact]
     public void MissingTemplateOrGroupsReturnsFalse()
     {
         var control = new TestControl();

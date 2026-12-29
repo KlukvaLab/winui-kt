@@ -69,6 +69,15 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 The runtime template-part contract and visual-state model are covered by backend-neutral tests. Avalonia builder tests cover XAML state materialization and supported setters; PreviewHost provides a manual desktop sample. Automatic pointer/focus transitions are implemented for the WCL Button proxy only. CI results must be checked against the exact head SHA before any PR is merged.
 
+### Preserved historical verification baseline
+
+The following record is retained from the original Runtime/Grid implementation milestone; it is historical evidence, not a claim about the current expanded test suite:
+
+- Linux `dotnet build wcl/Wcl.sln --no-restore` succeeded with 0 warnings and 0 errors on the clean rebuild.
+- `DOTNET_ROLL_FORWARD=Major dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj --no-build --no-restore` passed 32/32 tests.
+- Tests covered parser property-element preservation, Grid row/column definitions, Auto/fixed/star sizing, nested grids, spans, invalid definitions, DependencyProperty behavior, visual-tree ownership, measure/arrange contracts, namescopes, and direct/tunnel/bubble routed events.
+- The earlier PreviewHost had been manually launched by the project owner on Linux; the then-new two-row Grid sample still needed a fresh visual smoke test.
+
 Useful commands:
 
     dotnet restore wcl/Wcl.sln
