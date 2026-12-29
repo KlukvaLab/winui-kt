@@ -17,6 +17,10 @@ public sealed class WclAvaloniaPresenter : Panel
     internal WclAvaloniaPresenter(WclPanel runtimeRoot, IReadOnlyList<Control> nativeControls)
     {
         _runtimeRoot = runtimeRoot ?? throw new ArgumentNullException(nameof(runtimeRoot));
+        // The root presenter represents the Window content viewport. Child layout may
+        // legitimately overflow (for example, a MinWidth track in a narrow window),
+        // but pixels must not escape the window's client area.
+        ClipToBounds = true;
         _runtimeRoot.LayoutInvalidated += OnRuntimeLayoutInvalidated;
         _runtimeRoot.StateChanged += (_, _) => WclAvaloniaControlSync.Sync(_runtimeRoot, this);
         WclAvaloniaControlSync.Sync(_runtimeRoot, this);

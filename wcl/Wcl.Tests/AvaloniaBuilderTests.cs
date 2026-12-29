@@ -606,6 +606,7 @@ public sealed class AvaloniaBuilderTests
 
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
         var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        Assert.True(presenter.ClipToBounds);
         var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
         Assert.Equal(5, grid.RowSpacing);
         Assert.Equal(10, grid.ColumnSpacing);
