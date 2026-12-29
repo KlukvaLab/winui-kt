@@ -118,7 +118,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Expand resource support to application-level scopes and XAML DynamicResource materialization.
+1. Complete resource support with XAML DynamicResource parsing/materialization and application-level theme selection (application resource injection and lookup precedence are implemented).
 2. Add a bounded `VisualTransition` subset; defer Storyboard/keyframe animation and automatic StateTriggers.
 3. Expand Binding targets and semantics: modes, fallback/null values, validation, and broader target-property materialization.
 
