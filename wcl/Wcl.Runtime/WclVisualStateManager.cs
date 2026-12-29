@@ -50,6 +50,7 @@ public sealed class WclVisualStateSetter
 
     public string TargetName { get; }
 
+    /// <summary>Creates a setter whose target type and dependency property are fixed at construction.</summary>
     public static WclVisualStateSetter Create<TTarget, TValue>(
         string targetName,
         DependencyProperty<TValue> property,
@@ -97,6 +98,7 @@ public sealed class WclVisualStateSetter
     }
 
     internal void Apply(UIElement target, object source, object value) => _apply(target, source, value);
+
     internal void Clear(UIElement target, object source) => _clear(target, source);
 }
 
@@ -146,6 +148,7 @@ public sealed class WclVisualStateGroup
             resolved.Add((target, setter, value));
         }
 
+        // All target names and target types are checked before the old state is removed.
         if (CurrentState is not null && _applied.TryGetValue(CurrentState, out var previous))
         {
             foreach (var item in previous)
@@ -179,7 +182,7 @@ public sealed class WclVisualStateGroupCollection
     }
 }
 
-/// <summary>Attaches backend-neutral visual-state groups to a template root and performs state changes.</summary>
+/// <summary>Attaches backend-neutral visual-state groups to a template root and performs manual state changes.</summary>
 public static class WclVisualStateManager
 {
     private static readonly ConditionalWeakTable<UIElement, WclVisualStateGroupCollection> GroupsByRoot = new();
@@ -191,6 +194,7 @@ public static class WclVisualStateManager
         return GroupsByRoot.GetValue(root, static _ => new WclVisualStateGroupCollection());
     }
 
+    /// <summary>Creates a typed setter and stores its immutable value.</summary>
     public static WclVisualStateSetter Setter<TTarget, TValue>(
         string targetName, DependencyProperty<TValue> property, TValue value)
         where TTarget : UIElement

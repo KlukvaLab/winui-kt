@@ -23,6 +23,7 @@ public sealed class WclAvaloniaPresenter : Panel
             Children.Add(nativeControl);
     }
 
+    /// <summary>Gets the backend-neutral layout root rendered by this presenter.</summary>
     public WclPanel RuntimeRoot => _runtimeRoot;
 
     private void OnRuntimeLayoutInvalidated(object? sender, WclLayoutInvalidatedEventArgs args)
@@ -62,8 +63,25 @@ internal sealed class WclAvaloniaElementProxy(Control nativeControl) : Framework
     }
 }
 
+internal sealed class WclAvaloniaElementProxy(Control nativeControl) : FrameworkElement
+{
+    public Control NativeControl { get; } = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+
+    protected override WclSize MeasureOverride(WclSize availableSize)
+    {
+        NativeControl.Measure(new Size(availableSize.Width, availableSize.Height));
+        return new WclSize(NativeControl.DesiredSize.Width, NativeControl.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(WclSize finalSize)
+    {
+        NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
+    }
+}
+
 public interface IWclAvaloniaRuntimeControl
 {
+    /// <summary>Gets the native Avalonia control hosted by this runtime proxy.</summary>
     Control NativeControl { get; }
 }
 
