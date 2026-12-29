@@ -31,6 +31,17 @@ public sealed class VisualStateManagerTests
     }
 
     [Fact]
+    public void GeneratedDurationIsStoredAndRejectsOutOfRangeValues()
+    {
+        var group = new WclVisualStateGroup("CommonStates");
+        group.GeneratedDuration = TimeSpan.FromMilliseconds(250);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(250), group.GeneratedDuration);
+        Assert.Throws<ArgumentOutOfRangeException>(() => group.GeneratedDuration = TimeSpan.FromMinutes(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => group.GeneratedDuration = TimeSpan.FromMilliseconds(-1));
+    }
+
+    [Fact]
     public void IndependentGroupsCanHoldStatesAtTheSameTime()
     {
         var control = new TestControl();

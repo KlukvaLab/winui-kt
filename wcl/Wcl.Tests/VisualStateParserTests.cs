@@ -55,6 +55,31 @@ public sealed class VisualStateParserTests
     }
 
     [Fact]
+    public void ParsesGeneratedDurationForSingleVisualTransition()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualStateGroup.Transitions>
+                                <VisualTransition GeneratedDuration="0:0:0.25" />
+                            </VisualStateGroup.Transitions>
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver" />
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                </Grid>
+            </Window>
+            """;
+
+        var group = Assert.Single(WclXamlParser.Parse(xaml).Root.Children[0].VisualStateGroups!.Groups);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(250), group.GeneratedDuration);
+    }
+
+    [Fact]
     public void CompatibilityRegistryAcceptsVisualStateGroupsOnTemplateVisualRoot()
     {
         var root = WclXamlParser.Parse(Prefix).Root.Children[0]
@@ -66,6 +91,8 @@ public sealed class VisualStateParserTests
     }
 
     [Theory]
+    [InlineData("<VisualStateGroup x:Name=\"Common\"><VisualStateGroup.Transitions><VisualTransition /></VisualStateGroup.Transitions></VisualStateGroup>", "GeneratedDuration")]
+    [InlineData("<VisualStateGroup x:Name=\"Common\"><VisualStateGroup.Transitions><VisualTransition GeneratedDuration=\"-1\" /></VisualStateGroup.Transitions></VisualStateGroup>", "non-negative")]
     [InlineData("<VisualStateGroup />", "x:Name")]
     [InlineData("<VisualStateGroup x:Name=\"Common\"><VisualState x:Name=\"A\" /><VisualState x:Name=\"A\" /></VisualStateGroup>", "duplicated")]
     [InlineData("<VisualStateGroup x:Name=\"Common\"><VisualState x:Name=\"A\"><VisualState.Setters><Setter Value=\"1\" /></VisualState.Setters></VisualState></VisualStateGroup>", "Target")]

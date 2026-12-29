@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using Wcl.IR;
@@ -345,11 +346,35 @@ public static class WclXamlParser
                 throw new WclException($"Visual state group '{groupName}' is duplicated.", GetLocation(groupElement));
 
             var states = new List<WclVisualStateDefinition>();
+            TimeSpan? generatedDuration = null;
+            var transitionsSeen = false;
             foreach (var stateElement in groupElement.Elements())
             {
-                EnsurePresentationElement(stateElement, "VisualState");
+                EnsurePresentationElement(stateElement, "VisualState or VisualStateGroup.Transitions");
+                if (stateElement.Name.LocalName == "VisualStateGroup.Transitions")
+                {
+                    if (transitionsSeen)
+                        throw new WclException("VisualStateGroup.Transitions can be declared only once.", GetLocation(stateElement));
+                    transitionsSeen = true;
+                    EnsurePropertyElementHasNoAttributesOrText(stateElement, "VisualStateGroup.Transitions");
+                    var transitions = stateElement.Elements().ToArray();
+                    if (transitions.Length != 1 || transitions[0].Name.NamespaceName != PresentationNamespace || transitions[0].Name.LocalName != "VisualTransition")
+                        throw new WclException("VisualStateGroup.Transitions supports exactly one VisualTransition in this subset.", GetLocation(stateElement));
+                    var transition = transitions[0];
+                    var durationAttribute = transition.Attribute("GeneratedDuration");
+                    if (durationAttribute is null)
+                        throw new WclException("VisualTransition requires GeneratedDuration in this subset.", GetLocation(transition));
+                    if (transition.Attributes().Any(attribute => !attribute.IsNamespaceDeclaration &&
+                            (attribute.Name.NamespaceName.Length != 0 || attribute.Name.LocalName != "GeneratedDuration")) ||
+                        transition.Elements().Any() || transition.Nodes().OfType<XText>().Any(text => !string.IsNullOrWhiteSpace(text.Value)))
+                        throw new WclException("VisualTransition supports only the GeneratedDuration attribute.", GetLocation(transition));
+                    if (!TimeSpan.TryParse(durationAttribute.Value, CultureInfo.InvariantCulture, out var duration) || duration < TimeSpan.Zero || duration > TimeSpan.FromMinutes(1))
+                        throw new WclException("VisualTransition.GeneratedDuration must be a non-negative TimeSpan no greater than one minute.", GetLocation(durationAttribute));
+                    generatedDuration = duration;
+                    continue;
+                }
                 if (stateElement.Name.LocalName != "VisualState")
-                    throw new WclException("VisualStateGroup may contain only VisualState elements in this subset.", GetLocation(stateElement));
+                    throw new WclException("VisualStateGroup may contain only VisualState and VisualStateGroup.Transitions elements in this subset.", GetLocation(stateElement));
                 var stateName = ReadRequiredXamlName(stateElement, "VisualState");
                 if (!stateNames.Add(stateName))
                     throw new WclException($"Visual state '{stateName}' is duplicated in this template.", GetLocation(stateElement));
@@ -389,7 +414,7 @@ public static class WclXamlParser
                     throw new WclException("VisualState cannot contain text.", GetLocation(stateElement));
                 states.Add(new WclVisualStateDefinition(stateName, setters, GetLocation(stateElement)));
             }
-            groups.Add(new WclVisualStateGroupDefinition(groupName, states, GetLocation(groupElement)));
+            groups.Add(new WclVisualStateGroupDefinition(groupName, states, GetLocation(groupElement)) { GeneratedDuration = generatedDuration });
         }
 
         return new WclVisualStateGroupsDefinition(groups, source);

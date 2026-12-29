@@ -156,6 +156,18 @@ public sealed class WclVisualStateGroup
 
     public string Name { get; }
     public IReadOnlyList<WclVisualState> States => _readOnlyStates;
+    /// <summary>Optional duration for backend-supported property transitions in this group.</summary>
+    public TimeSpan? GeneratedDuration
+    {
+        get => _generatedDuration;
+        set
+        {
+            if (value is { } duration && (duration < TimeSpan.Zero || duration > TimeSpan.FromMinutes(1)))
+                throw new ArgumentOutOfRangeException(nameof(value), "Transition duration must be between zero and one minute.");
+            _generatedDuration = value;
+        }
+    }
+    private TimeSpan? _generatedDuration;
     public WclVisualState? CurrentState { get; private set; }
     public event EventHandler<WclVisualStateChangedEventArgs>? CurrentStateChanging;
     public event EventHandler<WclVisualStateChangedEventArgs>? CurrentStateChanged;

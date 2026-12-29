@@ -13,6 +13,9 @@
                     <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
+                                <VisualStateGroup.Transitions>
+                                    <VisualTransition GeneratedDuration="0:0:0.18" />
+                                </VisualStateGroup.Transitions>
                                 <VisualState x:Name="Normal">
                                     <VisualState.Setters>
                                         <Setter Target="Label.Text" Value="Normal — waiting for input" />
@@ -84,6 +87,6 @@
             </Button.Template>
         </Button>
 
-        <TextBlock Text="Current scope: Button input triggers and literal dependency-property setters. Storyboards and animated transitions are not implemented." />
+        <TextBlock Text="Current scope: Button input triggers, literal setters, and GeneratedDuration opacity transitions. Storyboards and keyframes are not implemented." />
     </StackPanel>
 </Window>
