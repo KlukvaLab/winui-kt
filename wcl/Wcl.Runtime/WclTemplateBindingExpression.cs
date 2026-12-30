@@ -76,7 +76,19 @@ public sealed class WclTemplateBindingExpression : IDisposable
         _target.UnregisterBinding(this);
     }
 
-    private void OnSourceChanged(object? sender, EventArgs args) => UpdateTarget();
+    private void OnSourceChanged(object? sender, EventArgs args)
+    {
+        try
+        {
+            UpdateTarget();
+        }
+        catch (Exception)
+        {
+            // Template targets may execute application-defined callbacks. A failed
+            // live apply must not escape through the source control's property setter;
+            // keep the expression subscribed so a later valid value can recover it.
+        }
+    }
 
     private void UpdateTarget()
     {
