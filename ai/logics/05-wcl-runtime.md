@@ -106,3 +106,8 @@ Kotlin/Native ABI follow-up: `wcl/docs/abi/wcl-application-abi-v0.h` now records
 ### IsHitTestVisible initial support (2026-12-30)
 
 Added the backend-neutral `FrameworkElement.IsHitTestVisible` dependency property (default `true`) and synchronized it to Avalonia controls. The compatibility registry accepts the property on the current FrameworkElement-derived XAML surface. Literal values, OneWay/OneTime binding application, and TemplateBinding are wired through the Runtime builder. The full 466-test Wcl.Tests suite passes. Style and DynamicResource support, untrusted-binding allowlist review, and explicit pointer hit-test behavior tests remain follow-up work; this is an initial feature slice, not a claim of full WinUI parity.
+
+
+### ClipToBounds initial support (2026-12-30)
+
+Added `FrameworkElement.ClipToBounds` as a Runtime dependency property (default `false`) and synchronized it to native Avalonia controls. XAML literals, OneWay/OneTime bindings, TemplateBinding, DynamicResource and Style setters are supported across the current FrameworkElement surface. The root `WclAvaloniaPresenter` remains an always-clipping window viewport; this is intentionally independent from the root Runtime element's own clipping flag. Added a regression test; all 467 Wcl.Tests pass. Pixel-level clipping behavior still needs desktop/Skia verification.
