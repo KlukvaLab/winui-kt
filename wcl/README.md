@@ -130,7 +130,8 @@ sandbox: document-local resources and supported controls still render. Binding p
 created from the document can access only public properties explicitly marked with
 `[WclBindingAccessible]`; every segment of a dotted path must be marked, and the rule
 also applies to OneTime and TwoWay bindings (including write-back). Denied getters
-are not invoked. Trusted `BuildRuntimeWindow` bindings retain the normal public-property
+are not invoked, and WCL checks access before attaching property-change subscriptions.
+Trusted `BuildRuntimeWindow` bindings retain the normal public-property
 behavior. If data must be shown, use a dedicated data-only projection with side-effect-free
 getters and mark only the intended properties; never pass service containers,
 filesystem/network clients, or other capability-bearing objects as DataContext.

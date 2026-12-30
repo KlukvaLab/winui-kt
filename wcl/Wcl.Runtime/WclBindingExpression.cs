@@ -302,6 +302,12 @@ public sealed class WclBindingExpression : IDisposable
             for (var index = changedSegment; index < _segments.Length; index++)
             {
                 if (current is null) { ApplyFallback(); return; }
+                var property = FindAllowedReadableProperty(current.GetType(), _segments[index]);
+                if (property is null) { ApplyFallback(); return; }
+
+                // Check the requested member before attaching to the current object.
+                // Custom event accessors are executable application code too; a denied
+                // path must not be able to trigger them as a side effect.
                 EnsureSubscriptionSlot(index);
                 if (current is INotifyPropertyChanged notifying)
                 {
@@ -319,9 +325,6 @@ public sealed class WclBindingExpression : IDisposable
                     _subscriptions[index] = SourceSubscription.ForFramework(frameworkElement, handler, dataContextHandler);
                     frameworkElement.DataContextChanged += dataContextHandler;
                 }
-
-                var property = FindAllowedReadableProperty(current.GetType(), _segments[index]);
-                if (property is null) { ApplyFallback(); return; }
                 if (_twoWay && index == _segments.Length - 1 && property.SetMethod is not { IsPublic: true })
                     throw new InvalidOperationException($"TwoWay binding path '{Path}' must end in a public writable property.");
                 current = property.GetValue(current);

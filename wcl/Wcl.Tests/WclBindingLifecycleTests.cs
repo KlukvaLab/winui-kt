@@ -394,6 +394,19 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void RestrictedBindingPolicyDoesNotSubscribeBeforeDenyingProperty()
+    {
+        var source = new RestrictedBindingModel();
+        var target = new WclTextBlock { DataContext = source };
+
+        _ = WclBindingExpression.Bind(target, "Secret", _ => { },
+            propertyAccessPolicy: property => Attribute.IsDefined(property, typeof(WclBindingAccessibleAttribute), inherit: true));
+
+        Assert.Equal(0, source.PropertyChangedAddCalls);
+        Assert.Equal(0, source.SecretReads);
+    }
+
+    [Fact]
     public void RestrictedBindingPolicyAlsoBlocksTwoWayWrites()
     {
         var source = new RestrictedBindingModel();
@@ -405,8 +418,15 @@ public sealed class WclBindingLifecycleTests
         Assert.Equal("unchanged", source.Secret);
     }
 
-    private sealed class RestrictedBindingModel
+    private sealed class RestrictedBindingModel : System.ComponentModel.INotifyPropertyChanged
     {
+        private System.ComponentModel.PropertyChangedEventHandler? _propertyChanged;
+        public int PropertyChangedAddCalls { get; private set; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged
+        {
+            add { PropertyChangedAddCalls++; _propertyChanged += value; }
+            remove { _propertyChanged -= value; }
+        }
         public int AllowedReads { get; private set; }
         public int SecretReads { get; private set; }
         [WclBindingAccessible]
