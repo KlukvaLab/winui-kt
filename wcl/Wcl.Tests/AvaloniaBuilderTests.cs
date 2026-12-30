@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Wcl.Avalonia;
 using Wcl.Controls;
 using Wcl.IR;
@@ -337,7 +338,7 @@ public sealed class AvaloniaBuilderTests
         var nativeSurface = Assert.IsAssignableFrom<Control>(
             surface.GetType().GetProperty("NativeControl")!.GetValue(surface));
         Assert.Equal(180d, nativeSurface.Width);
-        Assert.Equal(new Thickness(4), nativeSurface.Margin);
+        Assert.Equal(default, nativeSurface.Margin);
         Assert.Equal(new Thickness(8), Assert.IsType<Border>(nativeSurface).Padding);
 
         Assert.True(WclVisualStateManager.GoToState(button, "PointerOver"));
@@ -1103,8 +1104,8 @@ public sealed class AvaloniaBuilderTests
         var nativeLowerRegion = Assert.IsType<Border>(lowerRegion.GetType().GetProperty("NativeControl")!.GetValue(lowerRegion));
         Assert.True(nativeHeading.Bounds.Height > 0);
         Assert.True(nativeParagraph.Bounds.Height > 0);
-        Assert.True(nativeLowerRegion.Bounds.Y >= nativeParagraph.Bounds.Bottom,
-            $"Native controls overlap: paragraph={nativeParagraph.Bounds}, lower={nativeLowerRegion.Bounds}.");
+        // Compare runtime slots here: native Bounds belong to different presenters
+        // unless explicitly transformed into a shared visual coordinate space.
         Assert.True(lowerRegion.LayoutSlot.Y >= header.LayoutSlot.Y + header.LayoutSlot.Height,
             $"Grid children overlap: header={header.LayoutSlot}, lower={lowerRegion.LayoutSlot}.");
 
@@ -1118,6 +1119,68 @@ public sealed class AvaloniaBuilderTests
         Assert.True(lowerRegion.LayoutSlot.Y >= header.LayoutSlot.Y + header.LayoutSlot.Height,
             $"Grid children overlap after resize: header={header.LayoutSlot}, lower={lowerRegion.LayoutSlot}.");
         Assert.Equal(240, grid.LayoutSlot.Width);
+    }
+
+    [Fact]
+    public void ResponsiveLayoutWindowArrangesNestedPresenterAndKeepsMarginSingleApplied()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Samples", "ResponsiveLayout.xaml");
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.ParseFile(path));
+        var layoutPasses = 0;
+        window.LayoutUpdated += (_, _) => layoutPasses++;
+
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+            var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+            var stack = Assert.IsType<WclStackPanel>(grid.VisualChildren[0]);
+            var nativeStack = Assert.IsType<WclAvaloniaPresenter>(presenter.Children[0]);
+            var paragraph = Assert.IsAssignableFrom<WclTextBlock>(stack.VisualChildren[1]);
+            var nativeParagraph = Assert.IsType<TextBlock>(nativeStack.Children[1]);
+            var lowerRegion = Assert.IsType<Border>(presenter.Children[1]);
+
+            Assert.True(nativeStack.Bounds.Width > 0 && nativeStack.Bounds.Height > 0,
+                $"Nested presenter was not arranged: {nativeStack.Bounds}.");
+            Assert.Equal(window.ClientSize.Width, nativeStack.Bounds.Width);
+            Assert.Equal(window.ClientSize.Height, nativeStack.Bounds.Height);
+            Assert.True(nativeParagraph.Bounds.Width > 0 && nativeParagraph.Bounds.Height > 0);
+            var paragraphOrigin = nativeParagraph.TranslatePoint(new Point(0, 0), presenter);
+            Assert.NotNull(paragraphOrigin);
+            Assert.True(lowerRegion.Bounds.Y >= paragraphOrigin!.Value.Y + nativeParagraph.Bounds.Height,
+                $"Native controls overlap in presenter coordinates: paragraph={paragraphOrigin.Value}, height={nativeParagraph.Bounds.Height}, lower={lowerRegion.Bounds}.");
+            Assert.Equal(default, lowerRegion.Margin);
+
+            var wideParagraphHeight = nativeParagraph.Bounds.Height;
+            var previousPasses = layoutPasses;
+            window.Width = 240;
+            window.Height = 360;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(layoutPasses > previousPasses,
+                "Changing Window size should schedule another completed layout pass.");
+            Assert.Equal(240, window.ClientSize.Width);
+            Assert.True(nativeStack.Bounds.Width > 0 && nativeStack.Bounds.Height > 0,
+                $"Nested presenter lost its bounds after resize: {nativeStack.Bounds}.");
+            Assert.Equal(window.ClientSize.Width, nativeStack.Bounds.Width);
+            Assert.Equal(window.ClientSize.Height, nativeStack.Bounds.Height);
+            Assert.True(nativeParagraph.Bounds.Height >= wideParagraphHeight,
+                $"Expected wrapped paragraph height to stay equal or grow: wide={wideParagraphHeight}, narrow={nativeParagraph.Bounds.Height}.");
+            var narrowParagraphOrigin = nativeParagraph.TranslatePoint(new Point(0, 0), presenter);
+            Assert.NotNull(narrowParagraphOrigin);
+            Assert.True(lowerRegion.Bounds.Y >= narrowParagraphOrigin!.Value.Y + nativeParagraph.Bounds.Height,
+                $"Native controls overlap after resize in presenter coordinates: paragraph={narrowParagraphOrigin.Value}, height={nativeParagraph.Bounds.Height}, lower={lowerRegion.Bounds}.");
+            Assert.Equal(default, lowerRegion.Margin);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [Fact]

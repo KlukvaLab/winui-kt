@@ -37,6 +37,12 @@ TextBlock retains WinUI's `NoWrap` default; wrapping must be requested explicitl
 The runtime layout tests also cover a narrow 80px viewport where a Grid column's
 `MinWidth="120"` intentionally overflows its viewport: the track keeps its
 minimum width and the root presenter clips the rendered content to the window.
+The Avalonia headless integration suite also opens this exact sample in a real
+`Window`, resizes it through the window API, and checks nested presenter bounds,
+layout updates, shared-coordinate non-overlap, and single application of Margin.
+WCL owns Margin and passes already-inset geometry to Avalonia, so native hosted
+controls must not apply the same Margin a second time. Headless layout checks do
+not replace desktop checks for platform windowing, DPI, or rendered pixels.
 
 
 ## Styles sample

@@ -48,7 +48,19 @@ public sealed class WclAvaloniaPresenter : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        _runtimeRoot.Arrange(new WclRect(0, 0, finalSize.Width, finalSize.Height));
+        // A nested presenter is a native host for a WCL panel that its parent has
+        // already arranged. Keep nested presenters in the same viewport coordinate
+        // space as the WCL tree; arranging the runtime root again here would reset
+        // its child coordinates and apply the panel's margin a second time.
+        if (Parent is not WclAvaloniaPresenter)
+            _runtimeRoot.Arrange(new WclRect(0, 0, finalSize.Width, finalSize.Height));
+
+        foreach (var child in _runtimeRoot.VisualChildren.OfType<FrameworkElement>())
+        {
+            if (WclAvaloniaControlSync.TryGetRegisteredNativeControl(child) is WclAvaloniaPresenter nestedPresenter)
+                nestedPresenter.Arrange(new Rect(0, 0, finalSize.Width, finalSize.Height));
+        }
+
         return finalSize;
     }
 }
@@ -691,7 +703,9 @@ internal static class WclAvaloniaControlSync
         target.IsVisible = source.Visibility == WclVisibility.Visible;
         target.Width = source.Width;
         target.Height = source.Height;
-        target.Margin = new Thickness(source.Margin.Left, source.Margin.Top, source.Margin.Right, source.Margin.Bottom);
+        // WCL Runtime owns Margin and has already incorporated it into ArrangedRect.
+        // Copying it to the native control would make Avalonia apply the same inset again.
+        target.Margin = default;
         target.HorizontalAlignment = source.HorizontalAlignment switch
         {
             WclHorizontalAlignment.Left => HorizontalAlignment.Left,

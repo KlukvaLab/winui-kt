@@ -1879,6 +1879,11 @@ public sealed class WclAvaloniaBuilder
     {
         foreach (var property in element.Properties)
         {
+            if (control is WclAvaloniaPresenter && property.Name is
+                "Width" or "Height" or "Margin" or "HorizontalAlignment" or "VerticalAlignment" or
+                "IsEnabled" or "Opacity" or "Visibility")
+                continue; // The WCL runtime root owns layout and common framework properties.
+
             if (property.Name == "Style")
             {
                 if (control is WclAvaloniaPresenter) continue;
