@@ -210,6 +210,39 @@ public class WclListView : WclControl
         WclRoutedEvent.Register<WclListView>("SelectionChanged", WclRoutingStrategy.Bubble);
 
     private IReadOnlyList<WclListViewItemData> _items = Array.AsReadOnly(Array.Empty<WclListViewItemData>());
+    private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
+    private System.Collections.IEnumerable? _itemsSource;
+    private WclDataTemplate? _itemTemplate;
+    private string _displayMemberPath = string.Empty;
+    private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
+
+    public WclDataTemplate? ItemTemplate
+    {
+        get => _itemTemplate;
+        set { if (ReferenceEquals(_itemTemplate, value)) return; _itemTemplate = value; NotifyStateChanged(); }
+    }
+
+    public string DisplayMemberPath
+    {
+        get => _displayMemberPath;
+        set { value ??= string.Empty; if (_displayMemberPath == value) return; _displayMemberPath = value; RefreshItemsSource(); }
+    }
+
+    public IReadOnlyList<object?> SourceItems => _sourceItems;
+
+    public System.Collections.IEnumerable? ItemsSource
+    {
+        get => _itemsSource;
+        set
+        {
+            if (ReferenceEquals(_itemsSource, value)) return;
+            if (_observedSource is not null) _observedSource.CollectionChanged -= OnSourceCollectionChanged;
+            _itemsSource = value;
+            _observedSource = value as System.Collections.Specialized.INotifyCollectionChanged;
+            if (_observedSource is not null) _observedSource.CollectionChanged += OnSourceCollectionChanged;
+            RefreshItemsSource();
+        }
+    }
 
     /// <summary>Gets the immutable snapshot of the ListView's static items.</summary>
     public IReadOnlyList<WclListViewItemData> Items => _items;
@@ -233,6 +266,7 @@ public class WclListView : WclControl
     public void SetItems(IEnumerable<WclListViewItemData> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        ItemsSource = null;
         var oldIndex = SelectedIndex;
         var oldItem = SelectedItem;
         var replacement = items.ToArray();
@@ -242,11 +276,42 @@ public class WclListView : WclControl
         if (oldIndex >= replacement.Length)
             SelectedIndex = -1;
 
+        _sourceItems = replacement.Cast<object?>().ToArray();
         _items = Array.AsReadOnly(replacement);
         if (oldIndex >= 0 && oldIndex < replacement.Length && !Equals(oldItem, SelectedItem))
             RaiseSelectionChanged(oldIndex, oldIndex, oldItem, SelectedItem);
 
         NotifyStateChanged();
+    }
+
+    private void OnSourceCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) => RefreshItemsSource();
+
+    private void RefreshItemsSource()
+    {
+        if (_itemsSource is null)
+        {
+            _sourceItems = Array.Empty<object?>();
+            _items = Array.AsReadOnly(Array.Empty<WclListViewItemData>());
+            if (SelectedIndex >= 0) SelectedIndex = -1;
+            NotifyStateChanged();
+            return;
+        }
+        var sourceItems = _itemsSource.Cast<object?>().ToArray();
+        var replacement = sourceItems.Select(item => new WclListViewItemData(ResolveDisplayValue(item), item is not null)).ToArray();
+        if (SelectedIndex >= replacement.Length) SelectedIndex = -1;
+        _sourceItems = sourceItems;
+        _items = Array.AsReadOnly(replacement);
+        NotifyStateChanged();
+    }
+
+    private string ResolveDisplayValue(object? item)
+    {
+        if (item is null) return string.Empty;
+        if (string.IsNullOrWhiteSpace(DisplayMemberPath)) return item.ToString() ?? string.Empty;
+        object? value = item;
+        foreach (var segment in DisplayMemberPath.Split('.'))
+            value = value?.GetType().GetProperty(segment)?.GetValue(value);
+        return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)

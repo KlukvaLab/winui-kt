@@ -448,6 +448,8 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
 internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAvaloniaRuntimeControl
 {
     private IReadOnlyList<WclListViewItemData>? _nativeItemsSnapshot;
+    private WclDataTemplate? _nativeTemplateSnapshot;
+    private string? _nativeDisplayMemberPathSnapshot;
     private bool _syncing;
 
     public WclAvaloniaListViewProxy(global::Wcl.Controls.WclListView nativeControl)
@@ -486,17 +488,31 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
             if (!ReferenceEquals(_nativeItemsSnapshot, Items))
             {
                 NativeControl.Items.Clear();
-                foreach (var item in Items)
+                if ((ItemTemplate is not null || !string.IsNullOrWhiteSpace(DisplayMemberPath)) && ItemsSource is not null)
                 {
-                    NativeControl.Items.Add(new global::Wcl.Controls.WclListViewItem
-                    {
-                        Content = item.Content,
-                        IsEnabled = item.IsEnabled
-                    });
+                    foreach (var item in SourceItems) NativeControl.Items.Add(item);
+                }
+                else
+                {
+                    foreach (var item in Items)
+                        NativeControl.Items.Add(new global::Wcl.Controls.WclListViewItem { Content = item.Content, IsEnabled = item.IsEnabled });
                 }
                 _nativeItemsSnapshot = Items;
             }
 
+            if (!ReferenceEquals(_nativeTemplateSnapshot, ItemTemplate) || _nativeDisplayMemberPathSnapshot != DisplayMemberPath)
+            {
+                NativeControl.ItemTemplate = ItemTemplate is not null
+                    ? new FuncDataTemplate<object?>((item, _) =>
+                    {
+                        var built = ItemTemplate.Build(item);
+                        return built is FrameworkElement runtimeElement ? WclAvaloniaControlSync.GetNativeContent(runtimeElement) : null;
+                    }, supportsRecycling: false)
+                    : string.IsNullOrWhiteSpace(DisplayMemberPath) ? null
+                    : new FuncDataTemplate<object?>((_, _) => new TextBlock { [!TextBlock.TextProperty] = new Binding(DisplayMemberPath) }, supportsRecycling: false);
+                _nativeTemplateSnapshot = ItemTemplate;
+                _nativeDisplayMemberPathSnapshot = DisplayMemberPath;
+            }
             NativeControl.SelectedIndex = SelectedIndex;
             WclAvaloniaControlSync.Sync(this, NativeControl);
         }

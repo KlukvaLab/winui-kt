@@ -78,7 +78,7 @@ public static class WclCompatibilityRegistry
                 new[] { "Style", "Width", "Height", "Margin", "Foreground", "ItemsSource", "DisplayMemberPath", "HorizontalAlignment",
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["ListView"] = Create("ListView", "WCL.ListView", WclControlKind.ListView,
-                new[] { "Style", "Width", "Height", "Margin", "SelectedIndex", "HorizontalAlignment",
+                new[] { "Style", "Width", "Height", "Margin", "SelectedIndex", "ItemsSource", "DisplayMemberPath", "HorizontalAlignment",
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
                 new[] { "SelectionChanged" }),
             ["ListViewItem"] = Create("ListViewItem", "WCL.ListViewItem", WclControlKind.ListViewItem,
@@ -143,7 +143,7 @@ public static class WclCompatibilityRegistry
                 propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "ContentTemplate" &&
                 propertyElement.DataTemplate is not null;
-            var isItemTemplate = descriptor.Kind == WclControlKind.ItemsControl &&
+            var isItemTemplate = descriptor.Kind is WclControlKind.ItemsControl or WclControlKind.ListView &&
                 propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "ItemTemplate" &&
                 propertyElement.DataTemplate is not null;

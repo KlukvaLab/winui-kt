@@ -176,3 +176,5 @@ dotnet run --project Wcl.PreviewHost
 - [x] Support literal `KeyboardAcceleratorTextOverride` as display metadata, separately from executable shortcuts.
 
 - [x] Parse `MenuFlyoutItem.KeyboardAccelerators` property elements with literal `KeyboardAccelerator Key` / `Modifiers`, register them on the owning Window, dispatch to enabled menu items (including nested entries), and reject duplicate gestures in one Window.
+
+- [x] Extend `ListView` with live OneWay `ItemsSource`, observable collection updates, `DisplayMemberPath` and inline `ItemTemplate` data bindings. Avalonia preserves original source objects in its item collection; the backend-neutral selected-item snapshot remains text-backed. Multi-selection, grouping, virtualization and cross-thread dispatch remain deferred.
