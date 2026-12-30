@@ -81,13 +81,13 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 
 ## MenuFlyout sample
 
-`Samples/MenuFlyout.xaml` demonstrates a `Button.Flyout` property element containing
-static `MenuFlyoutItem` entries. The Avalonia backend maps the flyout to a native
-`Flyout` and menu entries to native `MenuItem` controls, preserving popup placement,
-keyboard interaction and enabled state. `Text` must be a literal string; `IsEnabled`
-is optional. `Click` handlers can be resolved through the explicit event resolver.
-Nested submenus, icons, separators, toggle items, dynamic item collections and
-standalone flyouts are not implemented. This feature is currently materialized by
-`BuildRuntimeWindow`; the legacy direct `BuildWindow` path does not create flyouts.
-
-The `MenuFlyout.xaml` sample also demonstrates `MenuFlyoutSeparator` between menu commands and literal glyph icons on menu items.
+`Samples/MenuFlyout.xaml` demonstrates a `Button.Flyout` property element with
+static `MenuFlyoutItem`, `ToggleMenuFlyoutItem` and `MenuFlyoutSeparator`
+entries. The Avalonia backend maps entries to native `MenuItem` controls.
+`Text` must be a literal string; `Icon` is an optional literal text glyph;
+`IsEnabled` is optional. Toggle items additionally accept literal Boolean
+`IsChecked` and use Avalonia's native checkbox toggle mode. `Click` handlers can
+be resolved through the explicit event resolver. Nested submenus, dynamic item
+collections and standalone flyouts are not implemented. Flyouts are currently
+materialized by `BuildRuntimeWindow`; the legacy direct `BuildWindow` path does
+not create them.

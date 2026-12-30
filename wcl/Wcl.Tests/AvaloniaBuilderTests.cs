@@ -58,6 +58,8 @@ public sealed class AvaloniaBuilderTests
                             <MenuFlyoutItem Text="Open" />
                             <MenuFlyoutItem Text="Unavailable" IsEnabled="False" />
                             <MenuFlyoutItem Text="Settings" Icon="⚙" />
+                            <ToggleMenuFlyoutItem Text="Show grid" IsChecked="True" />
+                            <ToggleMenuFlyoutItem Text="Snap to grid" IsEnabled="False" />
                             <MenuFlyoutSeparator />
                         </Button.Flyout>
                     </Button>
@@ -74,7 +76,7 @@ public sealed class AvaloniaBuilderTests
         var menu = Assert.IsType<StackPanel>(flyout.Content);
         var items = menu.Children.ToArray();
 
-        Assert.Equal(4, items.Length);
+        Assert.Equal(6, items.Length);
         Assert.Equal("Open", Assert.IsAssignableFrom<MenuItem>(items[0]).Header);
         Assert.True(Assert.IsAssignableFrom<MenuItem>(items[0]).IsEnabled);
         Assert.Equal("Unavailable", Assert.IsAssignableFrom<MenuItem>(items[1]).Header);
@@ -84,7 +86,13 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(2, iconHeader.Children.Count);
         Assert.Equal("⚙", Assert.IsType<TextBlock>(iconHeader.Children[0]).Text);
         Assert.Equal("Settings", Assert.IsType<TextBlock>(iconHeader.Children[1]).Text);
-        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[3]);
+        var checkedItem = Assert.IsType<Wcl.Controls.WclToggleMenuFlyoutItem>(items[3]);
+        Assert.Equal(MenuItemToggleType.CheckBox, checkedItem.ToggleType);
+        Assert.True(checkedItem.IsChecked);
+        var uncheckedItem = Assert.IsType<Wcl.Controls.WclToggleMenuFlyoutItem>(items[4]);
+        Assert.False(uncheckedItem.IsChecked);
+        Assert.False(uncheckedItem.IsEnabled);
+        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[5]);
     }
 
     [Fact]

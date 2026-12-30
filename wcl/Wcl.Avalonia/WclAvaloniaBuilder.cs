@@ -460,16 +460,19 @@ public sealed class WclAvaloniaBuilder
                 menu.Children.Add(new Wcl.Controls.WclMenuFlyoutSeparator());
                 continue;
             }
-            if (descriptor.Kind != WclControlKind.MenuFlyoutItem)
-                throw new WclException("Button.Flyout can contain only MenuFlyoutItem and MenuFlyoutSeparator elements.", item.Source);
+            var isToggleItem = descriptor.Kind == WclControlKind.ToggleMenuFlyoutItem;
+            if (descriptor.Kind != WclControlKind.MenuFlyoutItem && !isToggleItem)
+                throw new WclException("Button.Flyout can contain only MenuFlyoutItem, ToggleMenuFlyoutItem and MenuFlyoutSeparator elements.", item.Source);
             var text = item.FindProperty("Text")
-                ?? throw new WclException("MenuFlyoutItem requires a Text attribute.", item.Source);
+                ?? throw new WclException($"{item.TypeName} requires a Text attribute.", item.Source);
             if (text.BindingReference is not null || text.StaticResourceReference is not null || text.DynamicResourceReference is not null)
-                throw new WclException("MenuFlyoutItem Text must be a literal string in this WCL subset.", text.Source);
-            var nativeItem = new Wcl.Controls.WclMenuFlyoutItem();
+                throw new WclException($"{item.TypeName} Text must be a literal string in this WCL subset.", text.Source);
+            MenuItem nativeItem = isToggleItem
+                ? new Wcl.Controls.WclToggleMenuFlyoutItem()
+                : new Wcl.Controls.WclMenuFlyoutItem();
             var icon = item.FindProperty("Icon");
             if (icon is not null && (icon.BindingReference is not null || icon.StaticResourceReference is not null || icon.DynamicResourceReference is not null))
-                throw new WclException("MenuFlyoutItem Icon must be a literal text glyph in this WCL subset.", icon.Source);
+                throw new WclException($"{item.TypeName} Icon must be a literal text glyph in this WCL subset.", icon.Source);
             if (icon is null)
             {
                 nativeItem.Header = text.Value;
@@ -500,13 +503,19 @@ public sealed class WclAvaloniaBuilder
             if (item.FindProperty("IsEnabled") is { } enabled)
             {
                 if (!bool.TryParse(enabled.Value, out var isEnabled))
-                    throw new WclException("MenuFlyoutItem IsEnabled must be a Boolean.", enabled.Source);
+                    throw new WclException($"{item.TypeName} IsEnabled must be a Boolean.", enabled.Source);
                 nativeItem.IsEnabled = isEnabled;
+            }
+            if (isToggleItem && item.FindProperty("IsChecked") is { } checkedProperty)
+            {
+                if (!bool.TryParse(checkedProperty.Value, out var isChecked))
+                    throw new WclException("ToggleMenuFlyoutItem IsChecked must be a Boolean.", checkedProperty.Source);
+                nativeItem.IsChecked = isChecked;
             }
             foreach (var xamlEvent in item.Events)
             {
                 if (xamlEvent.Name != "Click")
-                    throw new WclException($"Event '{xamlEvent.Name}' is not supported on MenuFlyoutItem.", xamlEvent.Source);
+                    throw new WclException($"Event '{xamlEvent.Name}' is not supported on {item.TypeName}.", xamlEvent.Source);
                 if (eventHandlerResolver is null)
                     throw new WclException($"Click handler '{xamlEvent.HandlerName}' requires an event resolver.", xamlEvent.Source);
                 var handler = eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, item);
