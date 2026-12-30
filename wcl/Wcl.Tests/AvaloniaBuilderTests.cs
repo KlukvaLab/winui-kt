@@ -57,6 +57,7 @@ public sealed class AvaloniaBuilderTests
                         <Button.Flyout>
                             <MenuFlyoutItem Text="Open" />
                             <MenuFlyoutItem Text="Unavailable" IsEnabled="False" />
+                            <MenuFlyoutSeparator />
                         </Button.Flyout>
                     </Button>
                 </Grid>
@@ -70,13 +71,14 @@ public sealed class AvaloniaBuilderTests
             runtimeButton.GetType().GetProperty("NativeControl")!.GetValue(runtimeButton));
         var flyout = Assert.IsType<Flyout>(nativeButton.Flyout);
         var menu = Assert.IsType<StackPanel>(flyout.Content);
-        var items = menu.Children.Cast<MenuItem>().ToArray();
+        var items = menu.Children.ToArray();
 
-        Assert.Equal(2, items.Length);
-        Assert.Equal("Open", items[0].Header);
-        Assert.True(items[0].IsEnabled);
-        Assert.Equal("Unavailable", items[1].Header);
-        Assert.False(items[1].IsEnabled);
+        Assert.Equal(3, items.Length);
+        Assert.Equal("Open", Assert.IsAssignableFrom<MenuItem>(items[0]).Header);
+        Assert.True(Assert.IsAssignableFrom<MenuItem>(items[0]).IsEnabled);
+        Assert.Equal("Unavailable", Assert.IsAssignableFrom<MenuItem>(items[1]).Header);
+        Assert.False(Assert.IsAssignableFrom<MenuItem>(items[1]).IsEnabled);
+        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[2]);
     }
 
     [Fact]

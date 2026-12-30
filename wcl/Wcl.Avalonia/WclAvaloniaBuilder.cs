@@ -451,8 +451,17 @@ public sealed class WclAvaloniaBuilder
         foreach (var item in declaration.Items)
         {
             var descriptor = WclCompatibilityRegistry.Resolve(item);
-            if (descriptor.Kind != WclControlKind.MenuFlyoutItem || item.Children.Count != 0 || item.PropertyElements.Count != 0)
-                throw new WclException("Button.Flyout can contain only leaf MenuFlyoutItem elements.", item.Source);
+            if (item.Children.Count != 0 || item.PropertyElements.Count != 0 || item.Events.Count > 1)
+                throw new WclException("Button.Flyout items must be leaf menu declarations.", item.Source);
+            if (descriptor.Kind == WclControlKind.MenuFlyoutSeparator)
+            {
+                if (item.Properties.Count != 0 || item.Events.Count != 0)
+                    throw new WclException("MenuFlyoutSeparator does not accept properties or events.", item.Source);
+                menu.Children.Add(new Wcl.Controls.WclMenuFlyoutSeparator());
+                continue;
+            }
+            if (descriptor.Kind != WclControlKind.MenuFlyoutItem)
+                throw new WclException("Button.Flyout can contain only MenuFlyoutItem and MenuFlyoutSeparator elements.", item.Source);
             var text = item.FindProperty("Text")
                 ?? throw new WclException("MenuFlyoutItem requires a Text attribute.", item.Source);
             if (text.BindingReference is not null || text.StaticResourceReference is not null || text.DynamicResourceReference is not null)

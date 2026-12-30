@@ -19,7 +19,8 @@ public enum WclControlKind
     ListViewItem,
     ScrollViewer,
     TextBox,
-    MenuFlyoutItem
+    MenuFlyoutItem,
+    MenuFlyoutSeparator
 }
 
 public sealed record WclTypeDescriptor(
@@ -85,6 +86,8 @@ public static class WclCompatibilityRegistry
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["MenuFlyoutItem"] = Create("MenuFlyoutItem", "WCL.MenuFlyoutItem", WclControlKind.MenuFlyoutItem,
                 new[] { "Text", "IsEnabled" }, new[] { "Click" }),
+            ["MenuFlyoutSeparator"] = Create("MenuFlyoutSeparator", "WCL.MenuFlyoutSeparator", WclControlKind.MenuFlyoutSeparator,
+                Array.Empty<string>()),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
                 new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text", "TextWrapping", "AcceptsReturn",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" })

@@ -89,3 +89,5 @@ is optional. `Click` handlers can be resolved through the explicit event resolve
 Nested submenus, icons, separators, toggle items, dynamic item collections and
 standalone flyouts are not implemented. This feature is currently materialized by
 `BuildRuntimeWindow`; the legacy direct `BuildWindow` path does not create flyouts.
+
+The `MenuFlyout.xaml` sample also demonstrates `MenuFlyoutSeparator` between menu commands.

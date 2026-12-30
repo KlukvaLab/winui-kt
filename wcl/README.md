@@ -171,7 +171,7 @@ Binding lifecycle is explicitly disposable: `DisposeBindings()` walks a Framewor
 ### Menu flyouts
 
 The runtime builder supports a bounded `Button.Flyout` subset with static
-`MenuFlyoutItem` entries. Each entry requires literal `Text`, optionally accepts
+`MenuFlyoutItem and MenuFlyoutSeparator` entries. Each entry requires literal `Text`, optionally accepts
 `IsEnabled`, and may declare a `Click` handler resolved by the host. Avalonia's
 native `Flyout` and `MenuItem` provide popup and menu interaction. Nested menus,
 separators, icons, toggle items and dynamic collections are not supported. The

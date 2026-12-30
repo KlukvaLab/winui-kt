@@ -6,7 +6,8 @@
             <Button.Flyout>
                 <MenuFlyoutItem Text="New document" />
                 <MenuFlyoutItem Text="Open document" />
-                <MenuFlyoutItem Text="Save" IsEnabled="False" />
+                <MenuFlyoutSeparator />
+            <MenuFlyoutItem Text="Save" IsEnabled="False" />
             </Button.Flyout>
         </Button>
         <TextBlock Text="The disabled entry demonstrates IsEnabled." />
