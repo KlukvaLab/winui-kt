@@ -40,7 +40,7 @@ dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
 dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/VisualStates.xaml
 ```
 
-WCL does not load WinUI assemblies, execute arbitrary XAML code, or claim source/API or binary compatibility with WinUI. The Kotlin Designer's `xaml-core` remains the authoritative editable document model; The WCL Kotlin-facing API and the Designer ↔ WCL preview protocol are specified in the WCL repository; the runtime bridge is not implemented yet.
+WCL does not load WinUI assemblies, execute arbitrary XAML code, or claim source/API or binary compatibility with WinUI. The Kotlin Designer's `xaml-core` remains the authoritative editable document model. The Kotlin-facing API and Designer ↔ WCL preview protocol are specified in the WCL repository; the runtime bridge is not implemented yet.
 
 ## Build
 
