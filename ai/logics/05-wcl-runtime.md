@@ -116,3 +116,8 @@ Added `FrameworkElement.ClipToBounds` as a Runtime dependency property (default 
 ### RenderTransform initial support (2026-12-30)
 
 WCL Runtime now exposes a backend-neutral `FrameworkElement.RenderTransform` dependency property and immutable transform values. The first supported XAML property-element forms are `TranslateTransform` (`X`, `Y`), `ScaleTransform` (`ScaleX`, `ScaleY`), and `RotateTransform` (`Angle`); values are finite numeric literals and one transform object is allowed. The Avalonia adapter maps these values to native media transforms. `TransformGroup`, `RenderTransformOrigin`, resources, and transform-property bindings are not implemented. The new regression test verifies the three native transform types and their values; all 468 Wcl.Tests pass. This does not yet establish pixel-level rendering or hit-test parity. See `wcl/docs/architecture/runtime-render-transforms.md`.
+
+
+### Transform composition and origin (2026-12-30)
+
+Extended the initial render-transform subset with nested `TransformGroup` support (maximum nesting depth 32) and `RenderTransformOrigin`, represented in Runtime as a normalized `WclPoint` with default `(0.5, 0.5)`. Transform child order is preserved when constructing Avalonia's native `TransformGroup`; the origin is mapped to a relative Avalonia origin. The parser/Builder accepts finite literal `x,y` values. Transform bindings, resources, style setters, animation, and pixel-level/hit-test verification remain open. The expanded suite passes 469/469 tests. See `wcl/docs/architecture/runtime-render-transforms.md`.
