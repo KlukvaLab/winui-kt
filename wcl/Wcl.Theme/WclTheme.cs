@@ -298,6 +298,16 @@ public static class WclTheme
             }
         });
 
+        application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box").Class(":pointerover")
+            .Template().Descendant().OfType<Border>().Name("PART_BorderElement"))
+        {
+            Setters =
+            {
+                new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.HoverSurface))),
+                new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.AccentHover)))
+            }
+        });
+
         application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box").Class(":focus")
             .Template().Descendant().OfType<Border>().Name("PART_BorderElement"))
         {

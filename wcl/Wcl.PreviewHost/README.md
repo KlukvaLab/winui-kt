@@ -76,7 +76,7 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 
 ## TextBox visual layer
 
-`Samples/TextBox.xaml` demonstrates the WCL TextBox palette, caret/selection colors, disabled state and a multiline editor. `TextWrapping="Wrap"` is applied to both the editable TextBox and the explanatory TextBlock. The TextBox also sets `AcceptsReturn="True"`, because wrapping an editable control requires multiline input to be enabled; `TextWrapping` alone does not turn a single-line editor into a multiline editor. The visual layer targets only `WclTextBox` instances and styles the native Fluent template's `PART_BorderElement`; it does not replace Avalonia's `PART_TextPresenter` or scrolling/editing behavior.
+`Samples/TextBox.xaml` demonstrates the WCL TextBox palette, pointer-over and focus surface states, caret/selection colors, disabled state and a multiline editor. `TextWrapping="Wrap"` is applied to both the editable TextBox and the explanatory TextBlock. The TextBox also sets `AcceptsReturn="True"`, because wrapping an editable control requires multiline input to be enabled; `TextWrapping` alone does not turn a single-line editor into a multiline editor. The visual layer targets only `WclTextBox` instances and styles the native Fluent template's `PART_BorderElement`; it does not replace Avalonia's `PART_TextPresenter` or scrolling/editing behavior.
 
 
 ## MenuFlyout sample

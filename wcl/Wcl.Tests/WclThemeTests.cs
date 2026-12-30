@@ -242,6 +242,7 @@ public sealed class WclThemeTests
         Assert.NotNull(textBox.SelectionBrush);
         Assert.NotNull(textBox.SelectionForegroundBrush);
 
+
         var plainTextBox = new TextBox();
         var plainWindow = new Window { Width = 200, Height = 80, Content = plainTextBox };
         plainWindow.Show();
