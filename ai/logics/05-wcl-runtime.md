@@ -201,3 +201,14 @@ Completed the current Binding/property reflection audit: public instance getter 
 Added PreviewHost tests for fallback log-directory selection, stderr fallback when no writable directory exists, and startup/fatal error-window contents. These are unit/headless tests, not a full end-to-end App startup or dispatcher fatal-transition test; that larger integration coverage remains open.
 
 Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 518/518; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `acfa672` (`fix(runtime): close remaining lifecycle and conformance gaps`).
+
+
+### Effective IsEnabled inheritance (2026-12-31)
+
+Added the backend-neutral `FrameworkElement.IsEffectivelyEnabled` query. `IsEnabled` remains the local dependency-property value; the effective result is computed by walking the current visual-parent chain and requiring every FrameworkElement ancestor to be locally enabled. A disabled ancestor therefore disables descendants without overwriting their local values, and re-enabling the ancestor restores descendants whose own local value is still true.
+
+Changing a local `IsEnabled` value sends `StateChanged` notifications through the affected Runtime subtree so native backend proxies can refresh. The traversal is iterative. Visual-tree Add/Remove/Replace operations also notify every FrameworkElement in the moved subtree, including when its root is a plain `UIElement` rather than a FrameworkElement; this ensures effective state is refreshed after reparenting and replacement. The Avalonia integration regression checks Runtime `IsEffectivelyEnabled` and native `IsEffectivelyEnabled` through nested WCL presenters, including ancestor changes and local overrides.
+
+Added Runtime tests for nested ancestors, local disabled values, add/remove/reparent, replacement of old/new branches, and a non-FrameworkElement wrapper. Updated `Wcl.Runtime/README.md` and the outstanding Phase 3 focus/enabled/padding/clipping/transform note in `PLAN.md`. This is a focused enabled-state inheritance contract, not implementation of general inherited dependency-property value sources. Runtime-owned focus navigation, full focus/input parity, FrameworkElement-wide Padding semantics, transform bindings/resources/styles and animation remain open.
+
+Verification on 2026-12-31: `dotnet restore Wcl.sln`; `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 522/522; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `9345043` (`feat(runtime): model effective enabled state inheritance`).
