@@ -2673,6 +2673,25 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal("OnRun", resolver.HandlerName);
     }
 
+    [Fact]
+    public void BuildUntrustedRuntimeWindowDisablesEventsEvenWhenBuilderHasResolver()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Run" Click="PotentiallyPrivilegedAction" />
+            </Window>
+            """;
+        var resolver = new RecordingClickResolver();
+        var builder = new WclAvaloniaBuilder(resolver);
+
+        var window = builder.BuildUntrustedRuntimeWindow(WclXamlParser.Parse(xaml));
+        var button = Assert.IsAssignableFrom<Button>(window.Content);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.False(resolver.WasInvoked);
+        Assert.Null(resolver.HandlerName);
+    }
+
     private sealed class RecordingClickResolver : IWclEventHandlerResolver
     {
         public bool WasInvoked { get; private set; }

@@ -102,6 +102,20 @@ public sealed class WclAvaloniaBuilder
     /// <param name="document">Parsed WCL document.</param>
     /// <param name="dataContext">Optional initial data context for the root visual element.</param>
     /// <param name="applicationTheme">Initial effective theme inherited by elements that do not override it.</param>
+    /// <summary>
+    /// Builds a document in the restricted mode intended for XAML received from an
+    /// untrusted source. Document event handlers are disabled, no application resource
+    /// dictionary is exposed, and no application DataContext is attached.
+    /// </summary>
+    public Window BuildUntrustedRuntimeWindow(
+        WclDocument document,
+        WclTheme applicationTheme = WclTheme.Light)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return new WclAvaloniaBuilder(allowDocumentEvents: false)
+            .BuildRuntimeWindow(document, dataContext: null, applicationTheme);
+    }
+
     public Window BuildRuntimeWindow(
         WclDocument document,
         object? dataContext = null,
