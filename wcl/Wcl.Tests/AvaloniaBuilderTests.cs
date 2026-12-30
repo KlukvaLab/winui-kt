@@ -1050,6 +1050,15 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(85, grid.RowDefinitions[1].ActualHeight);
         Assert.Equal(new WclRect(110, 35, 120, 85), main.LayoutSlot);
         Assert.True(presenter.ClipToBounds);
+
+        // MinWidth is a track constraint, not permission to shrink below 120px.
+        // The layout may overflow the viewport, while the root presenter clips pixels.
+        presenter.Measure(new Size(80, 80));
+        presenter.Arrange(new Rect(0, 0, 80, 80));
+        Assert.Equal(120, grid.ColumnDefinitions[1].ActualWidth);
+        Assert.Equal(new WclRect(110, 35, 120, 45), main.LayoutSlot);
+        Assert.True(main.LayoutSlot.X + main.LayoutSlot.Width > 80);
+        Assert.True(presenter.ClipToBounds);
     }
 
     [Fact]
