@@ -111,3 +111,8 @@ Added the backend-neutral `FrameworkElement.IsHitTestVisible` dependency propert
 ### ClipToBounds initial support (2026-12-30)
 
 Added `FrameworkElement.ClipToBounds` as a Runtime dependency property (default `false`) and synchronized it to native Avalonia controls. XAML literals, OneWay/OneTime bindings, TemplateBinding, DynamicResource and Style setters are supported across the current FrameworkElement surface. The root `WclAvaloniaPresenter` remains an always-clipping window viewport; this is intentionally independent from the root Runtime element's own clipping flag. Added a regression test; all 467 Wcl.Tests pass. Pixel-level clipping behavior still needs desktop/Skia verification.
+
+
+### RenderTransform initial support (2026-12-30)
+
+WCL Runtime now exposes a backend-neutral `FrameworkElement.RenderTransform` dependency property and immutable transform values. The first supported XAML property-element forms are `TranslateTransform` (`X`, `Y`), `ScaleTransform` (`ScaleX`, `ScaleY`), and `RotateTransform` (`Angle`); values are finite numeric literals and one transform object is allowed. The Avalonia adapter maps these values to native media transforms. `TransformGroup`, `RenderTransformOrigin`, resources, and transform-property bindings are not implemented. The new regression test verifies the three native transform types and their values; all 468 Wcl.Tests pass. This does not yet establish pixel-level rendering or hit-test parity. See `wcl/docs/architecture/runtime-render-transforms.md`.
