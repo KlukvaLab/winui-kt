@@ -703,9 +703,11 @@ public static class WclXamlParser
         if (!expression.EndsWith("}", StringComparison.Ordinal))
             throw new WclException("TemplateBinding markup extension must end with '}'.", source);
         var path = expression[1..^1].Trim()["TemplateBinding".Length..].Trim();
-        if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('.') || path.Contains('{') || path.Contains('}') ||
-            !(char.IsLetter(path[0]) || path[0] == '_') || path.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
-            throw new WclException("TemplateBinding supports exactly one simple property name (for example {TemplateBinding Content}).", source);
+        if (path.Length == 0 || path.Any(char.IsWhiteSpace) || path.Contains('{') || path.Contains('}') ||
+            path.Split('.').Any(segment => segment.Length == 0 ||
+                !(char.IsLetter(segment[0]) || segment[0] == '_') ||
+                segment.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_'))))
+            throw new WclException("TemplateBinding supports a simple property path (for example {TemplateBinding Content} or {TemplateBinding AutomationProperties.Name}).", source);
         return new WclTemplateBindingReference(path);
     }
 

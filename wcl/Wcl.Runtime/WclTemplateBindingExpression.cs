@@ -43,6 +43,11 @@ public sealed class WclTemplateBindingExpression : IDisposable
             nameof(FrameworkElement.Visibility) => () => source.Visibility,
             nameof(FrameworkElement.IsEnabled) => () => source.IsEnabled,
             nameof(FrameworkElement.Opacity) => () => source.Opacity,
+            nameof(FrameworkElement.Focusable) => () => source.Focusable,
+            nameof(FrameworkElement.TabIndex) => () => source.TabIndex,
+            "AutomationProperties.Name" => () => source.AutomationName,
+            "AutomationProperties.HelpText" => () => source.AutomationHelpText,
+            "AutomationProperties.AutomationId" => () => source.AutomationId,
             _ => throw new ArgumentException(
                 $"TemplateBinding to '{path}' is not supported in this WCL subset.", nameof(path))
         };

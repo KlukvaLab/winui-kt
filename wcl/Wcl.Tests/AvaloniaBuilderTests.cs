@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Animation;
 using Avalonia;
 using Avalonia.Controls;
@@ -1819,6 +1820,64 @@ public sealed class AvaloniaBuilderTests
         Assert.Equal(new Thickness(9), nativeBorder.Padding);
         Assert.True(nativeBorder.IsEnabled);
         Assert.Equal(0.8, nativeBorder.Opacity);
+    }
+
+    [Fact]
+    public void RuntimeButtonTemplateBindsFocusAndAutomationProperties()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Action" Focusable="False" TabIndex="7"
+                            AutomationProperties.Name="Primary action" AutomationProperties.HelpText="Runs the primary action"
+                            AutomationProperties.AutomationId="primary-action">
+                        <Button.Template>
+                            <ControlTemplate>
+                                <Border Focusable="{TemplateBinding Focusable}"
+                                        TabIndex="{TemplateBinding TabIndex}"
+                                        AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
+                                        AutomationProperties.HelpText="{TemplateBinding AutomationProperties.HelpText}"
+                                        AutomationProperties.AutomationId="{TemplateBinding AutomationProperties.AutomationId}" />
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(presenter.RuntimeRoot.VisualChildren[0]);
+        var border = Assert.IsAssignableFrom<WclBorder>(runtimeButton.PresentedContent);
+        var nativeBorder = Assert.IsType<Border>(Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]).Content);
+
+        Assert.False(border.Focusable);
+        Assert.Equal(7, border.TabIndex);
+        Assert.Equal("Primary action", border.AutomationName);
+        Assert.Equal("Runs the primary action", border.AutomationHelpText);
+        Assert.Equal("primary-action", border.AutomationId);
+        Assert.False(nativeBorder.Focusable);
+        Assert.Equal(7, nativeBorder.TabIndex);
+        Assert.Equal("Primary action", AutomationProperties.GetName(nativeBorder));
+        Assert.Equal("Runs the primary action", AutomationProperties.GetHelpText(nativeBorder));
+        Assert.Equal("primary-action", AutomationProperties.GetAutomationId(nativeBorder));
+
+        runtimeButton.Focusable = true;
+        runtimeButton.TabIndex = 11;
+        runtimeButton.AutomationName = "Updated action";
+        runtimeButton.AutomationHelpText = "Updated help";
+        runtimeButton.AutomationId = "updated-action";
+
+        Assert.True(border.Focusable);
+        Assert.Equal(11, border.TabIndex);
+        Assert.Equal("Updated action", border.AutomationName);
+        Assert.Equal("Updated help", border.AutomationHelpText);
+        Assert.Equal("updated-action", border.AutomationId);
+        Assert.True(nativeBorder.Focusable);
+        Assert.Equal(11, nativeBorder.TabIndex);
+        Assert.Equal("Updated action", AutomationProperties.GetName(nativeBorder));
+        Assert.Equal("Updated help", AutomationProperties.GetHelpText(nativeBorder));
+        Assert.Equal("updated-action", AutomationProperties.GetAutomationId(nativeBorder));
     }
 
     [Fact]

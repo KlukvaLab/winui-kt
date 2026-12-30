@@ -1225,6 +1225,26 @@ public sealed class WclAvaloniaBuilder
                 _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
                     value => runtimeElement.Opacity = (double)value!);
                 return true;
+            case "Focusable":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.Focusable = (bool?)value);
+                return true;
+            case "TabIndex":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.TabIndex = (int?)value);
+                return true;
+            case "AutomationProperties.Name":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.AutomationName = (string?)value);
+                return true;
+            case "AutomationProperties.HelpText":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.AutomationHelpText = (string?)value);
+                return true;
+            case "AutomationProperties.AutomationId":
+                _ = WclTemplateBindingExpression.Bind(templatedParent, runtimeElement, templateBinding.Path,
+                    value => runtimeElement.AutomationId = (string?)value);
+                return true;
             default:
                 throw new WclException(
                     $"TemplateBinding '{templateBinding.Path}' is not supported for property '{property.Name}' on '{element.TypeName}'.",

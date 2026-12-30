@@ -354,15 +354,30 @@ public sealed class ParserTests
         Assert.Contains("ControlTemplate attributes", exception.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ParsesTemplateBindingWithAttachedPropertyPath()
+    {
+        var document = WclXamlParser.Parse("""
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button><Button.Template><ControlTemplate>
+                    <Border AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}" />
+                </ControlTemplate></Button.Template></Button>
+            </Window>
+            """);
+
+        var template = document.Root!.Children[0].PropertyElements.Single().ControlTemplate!;
+        Assert.Equal("AutomationProperties.Name", template.VisualRoot.FindProperty("AutomationProperties.Name")!.TemplateBindingReference!.Path);
+    }
+
     [Theory]
     [InlineData("{TemplateBinding}")]
-    [InlineData("{TemplateBinding Content.Title}")]
+    [InlineData("{TemplateBinding Content..Title}")]
     [InlineData("{TemplateBinding Content Name}")]
     public void RejectsUnsupportedTemplateBindingPaths(string expression)
     {
         var xaml = $"<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Button><Button.Template><ControlTemplate><ContentPresenter Content=\"{expression}\" /></ControlTemplate></Button.Template></Button></Window>";
         var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
-        Assert.Contains("TemplateBinding supports exactly one simple property name", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("TemplateBinding supports a simple property path", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

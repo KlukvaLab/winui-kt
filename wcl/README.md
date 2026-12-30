@@ -72,10 +72,12 @@ CheckBox templates also update `CommonStates`, `FocusStates`, and `CheckStates`
 checked-state changes.
 
 ControlTemplate supports a single visual root on Button and CheckBox, per-instance
-namescopes, template-part validation, TemplateBinding for the documented common
-properties, and a bounded VisualStateManager subset. A CheckBox template can bind
-Content and common surface properties; a visual child cannot be combined with an
-explicit ControlTemplate. XAML visual states support literal Setter targets from
+namescopes, template-part validation, and a bounded VisualStateManager subset.
+TemplateBinding supports common layout/surface properties, Focusable, TabIndex,
+and `AutomationProperties.Name`, `HelpText`, and `AutomationId`; attached-property
+paths are accepted as simple dotted identifiers. Values update live without
+rebuilding the template. A visual child cannot be combined with an explicit
+ControlTemplate. XAML visual states support literal Setter targets from
 an explicit property allow-list. Button interaction automatically updates
 CommonStates and FocusStates. A bounded `VisualTransition` supports one
 `VisualTransition` per group with `GeneratedDuration` from zero to one minute;
