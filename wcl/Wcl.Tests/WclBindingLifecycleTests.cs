@@ -38,6 +38,25 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void ThrowingSubscriptionRemovalDoesNotPreventLaterPathCleanup()
+    {
+        var nested = new ObservableValue("value");
+        var source = new ThrowingRemovePath(nested);
+        var target = new WclTextBlock { DataContext = source };
+        var binding = WclBindingExpression.Bind(target, "Nested.Value", value =>
+            target.Text = value?.ToString() ?? string.Empty);
+
+        Assert.Equal("value", target.Text);
+        Assert.Equal(1, nested.ActiveSubscriptions);
+
+        var exception = Record.Exception(binding.Dispose);
+
+        Assert.Null(exception);
+        Assert.Equal(0, nested.ActiveSubscriptions);
+        binding.Dispose();
+    }
+
+    [Fact]
     public void DisposeBindingsRecursivelyReleasesDescendantBindings()
     {
         var root = new TestPanel();
@@ -300,6 +319,17 @@ public sealed class WclBindingLifecycleTests
                 _propertyChanged -= value;
                 ActiveSubscriptions--;
             }
+        }
+    }
+
+    private sealed class ThrowingRemovePath(ObservableValue nested) : INotifyPropertyChanged
+    {
+        private PropertyChangedEventHandler? _propertyChanged;
+        public ObservableValue Nested { get; } = nested;
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add => _propertyChanged += value;
+            remove => throw new InvalidOperationException("custom event remove failed");
         }
     }
 

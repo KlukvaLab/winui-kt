@@ -392,7 +392,20 @@ public sealed class WclBindingExpression : IDisposable
     private void ClearSubscriptionsFrom(int index)
     {
         for (var i = index; i < _subscriptions.Count; i++)
-        { _subscriptions[i]?.Dispose(); _subscriptions[i] = null; }
+        {
+            var subscription = _subscriptions[i];
+            _subscriptions[i] = null;
+            try
+            {
+                subscription?.Dispose();
+            }
+            catch
+            {
+                // Event accessors belong to application objects and may throw. Continue
+                // releasing later path segments so one faulty source cannot prevent the
+                // rest of the binding lifecycle from being cleaned up.
+            }
+        }
     }
 
     private void ClearSubscriptions()
