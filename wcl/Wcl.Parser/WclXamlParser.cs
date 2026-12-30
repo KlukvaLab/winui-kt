@@ -232,12 +232,12 @@ public static class WclXamlParser
                     if (parsedTemplate.Properties.Count != 0 || parsedTemplate.PropertyElements.Count != 0 ||
                         parsedTemplate.Events.Count != 0 || parsedTemplate.Name is not null || parsedTemplate.ResourceKey is not null)
                         throw new WclException("DataTemplate attributes, resources, and events are not supported in this WCL subset.", parsedTemplate.Source);
-                    if (parsedTemplate.Children.Count != 1)
+                    if (parsedTemplate.Children.Count == 0)
                         throw new WclException(
-                            "DataTemplate must contain exactly one root visual element.",
+                            "DataTemplate must contain at least one root visual element.",
                             parsedTemplate.Source);
 
-                    dataTemplate = new WclDataTemplateDefinition(parsedTemplate.Children[0], parsedTemplate.Source);
+                    dataTemplate = new WclDataTemplateDefinition(parsedTemplate.Children, parsedTemplate.Source);
                     items = Array.Empty<WclElement>();
                 }
                 else if (propertyName == "Template")

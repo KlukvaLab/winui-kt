@@ -57,7 +57,13 @@ public sealed record WclEvent(
     WclSourceLocation Source);
 
 /// <summary>Property-element syntax and its contained collection items.</summary>
-public sealed record WclDataTemplateDefinition(WclElement VisualRoot, WclSourceLocation Source);
+public sealed record WclDataTemplateDefinition(IReadOnlyList<WclElement> VisualRoots, WclSourceLocation Source)
+{
+    /// <summary>Gets the sole root when the template contains exactly one visual element.</summary>
+    public WclElement VisualRoot => VisualRoots.Count == 1
+        ? VisualRoots[0]
+        : throw new InvalidOperationException("The data template has multiple visual roots.");
+}
 
 /// <summary>A restricted ControlTemplate definition with one visual root.</summary>
 public sealed record WclControlTemplateDefinition(WclElement VisualRoot, WclSourceLocation Source);

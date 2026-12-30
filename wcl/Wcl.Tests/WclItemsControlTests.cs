@@ -115,12 +115,39 @@ public sealed class WclItemsControlTests
         Assert.Equal("Katherine", thirdVisual.Text);
     }
 
+    [Fact]
+    public void ItemsControlDataTemplateSupportsMultipleRootElements()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ItemsControl ItemsSource="{Binding Entries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" />
+                            <TextBlock Text="{Binding Description}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Window>
+            """;
+        var model = new ItemTemplateModel();
+        model.Entries.Add(new ItemTemplatePerson("Ada", "Mathematician"));
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var native = Assert.IsType<Wcl.Controls.WclItemsControl>(window.Content);
+        var itemVisual = Assert.IsType<WclAvaloniaPresenter>(native.ItemTemplate!.Build(native.Items[0]));
+        var panel = Assert.IsType<WclStackPanel>(itemVisual.RuntimeRoot);
+        Assert.Equal(2, panel.Children.Count);
+        Assert.Equal("Ada", Assert.IsAssignableFrom<WclTextBlock>(panel.Children[0]).Text);
+        Assert.Equal("Mathematician", Assert.IsAssignableFrom<WclTextBlock>(panel.Children[1]).Text);
+    }
+
     private sealed class ItemTemplateModel
     {
         public ObservableCollection<ItemTemplatePerson> Entries { get; } = new();
     }
 
-    private sealed record ItemTemplatePerson(string Name);
+    private sealed record ItemTemplatePerson(string Name, string Description = "");
 
     private sealed class ItemsSourceModel : INotifyPropertyChanged
     {

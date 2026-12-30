@@ -826,7 +826,10 @@ public sealed class WclAvaloniaBuilder
         if (declaration.DataTemplate is null)
             throw new WclException($"{propertyName} requires exactly one supported DataTemplate.", declaration.Source);
 
-        var visualRoot = declaration.DataTemplate.VisualRoot;
+        var visualRoots = declaration.DataTemplate.VisualRoots;
+        var visualRoot = visualRoots.Count == 1 ? visualRoots[0] : new WclElement(
+            "StackPanel", visualRoots[0].NamespaceUri, null, Array.Empty<WclProperty>(),
+            Array.Empty<WclEvent>(), visualRoots, declaration.DataTemplate.Source);
         var inheritedScopes = resourceScopes.ToArray();
         return new WclDataTemplate(content =>
         {
