@@ -192,6 +192,61 @@ public static class WclTheme
             Setters = { new Setter(Visual.OpacityProperty, 0.5d) }
         });
 
+        // ListView keeps Avalonia's virtualization, keyboard navigation and selection model.
+        // WCL styles the list surface and its item-container states only.
+        application.Styles.Add(new Style(selector => selector.OfType<ListBox>().Class("wcl-list-view"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
+                new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Border))),
+                new Setter(TemplatedControl.BorderThicknessProperty, metrics.BorderThickness),
+                new Setter(TemplatedControl.CornerRadiusProperty, metrics.ControlCornerRadius)
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>().Class("wcl-list-view-item"))
+        {
+            Setters =
+            {
+                new Setter(Layoutable.MinHeightProperty, metrics.ComboBoxItemMinHeight),
+                new Setter(TemplatedControl.PaddingProperty, metrics.ComboBoxItemPadding),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
+                new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
+                new Setter(TemplatedControl.CornerRadiusProperty, metrics.ItemCornerRadius)
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>().Class("wcl-list-view-item").Class(":pointerover"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.HoverSurface))) }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>().Class("wcl-list-view-item").Class(":selected"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Selection))),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground)))
+            }
+        });
+
+        application.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>().Class("wcl-list-view-item").Class(":disabled"))
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0.5d) }
+        });
+
+        // The native ScrollViewer template remains intact; these values only set its surface.
+        application.Styles.Add(new Style(selector => selector.OfType<ScrollViewer>().Class("wcl-scroll-viewer"))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
+                new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground)))
+            }
+        });
+
         application.Styles.Add(new Style(selector => selector.OfType<TextBox>().Class("wcl-text-box"))
         {
             Setters =

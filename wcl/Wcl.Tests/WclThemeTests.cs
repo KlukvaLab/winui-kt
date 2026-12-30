@@ -75,6 +75,49 @@ public sealed class WclThemeTests
     }
 
     [Fact]
+    public void ListViewAndScrollViewerReceiveWclVisualClassesAndPalette()
+    {
+        var application = Application.Current!;
+        WclTheme.Apply(application, WclThemeVariant.Dark);
+
+        var listView = new WclListView
+        {
+            Items =
+            {
+                new WclListViewItem { Content = "First" },
+                new WclListViewItem { Content = "Second" }
+            },
+            SelectedIndex = 1
+        };
+        var scrollViewer = new WclScrollViewer { Content = "Scrollable" };
+        var window = new Window
+        {
+            Width = 360,
+            Height = 240,
+            Content = new StackPanel { Children = { listView, scrollViewer } }
+        };
+
+        Assert.Contains("wcl-list-view", listView.Classes);
+        Assert.Contains("wcl-list-view-item", Assert.IsAssignableFrom<ListBoxItem>(listView.Items[0]).Classes);
+        Assert.Contains("wcl-scroll-viewer", scrollViewer.Classes);
+
+        window.Show();
+        listView.ApplyTemplate();
+        scrollViewer.ApplyTemplate();
+
+        Assert.Equal(new Thickness(1), listView.BorderThickness);
+        Assert.Equal(new CornerRadius(4), listView.CornerRadius);
+        Assert.Equal(
+            Assert.IsType<SolidColorBrush>(application.Resources["Wcl.Surface"]).Color,
+            Assert.IsType<SolidColorBrush>(listView.Background).Color);
+        Assert.Equal(
+            Assert.IsType<SolidColorBrush>(application.Resources["Wcl.Surface"]).Color,
+            Assert.IsType<SolidColorBrush>(scrollViewer.Background).Color);
+
+        window.Close();
+    }
+
+    [Fact]
     public void PaletteRejectsUnknownThemeVariant()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => WclPalette.For((WclThemeVariant)99));
