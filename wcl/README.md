@@ -209,3 +209,7 @@ through `BuildRuntimeWindow`, not the legacy direct builder.
 ### ListView GridView parsing
 
 The parser and backend-neutral IR recognize a restricted `ListView.View` / `GridView.Columns` declaration. Each `GridViewColumn` currently supports a literal `Header`, a simple `{Binding Path}` `DisplayMemberBinding`, and an optional positive numeric `Width`. Column declarations are retained as `WclGridViewDefinition` and `WclGridViewColumnDefinition` in the IR. This is parser/IR support only: the Avalonia backend does not yet render column headers or tabular item rows.
+
+### UI-thread synchronization for dynamic item controls
+
+`ListView`, `ComboBox`, and `ItemsControl` marshal native Avalonia synchronization to `Dispatcher.UIThread` when their runtime state changes off the UI thread. This protects Avalonia control mutation from collection/property notifications raised by worker threads. The backend-neutral `Wcl.Runtime` model itself does not impose a dispatcher or make arbitrary concurrent mutations thread-safe; applications should still serialize changes to a shared source collection and avoid concurrent writes while WCL is taking a snapshot.

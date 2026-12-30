@@ -194,3 +194,5 @@ dotnet run --project Wcl.PreviewHost
 - [x] Add parser regression tests for valid columns and missing bindings.
 - [ ] Connect GridView columns to Wcl.Runtime and render actual column headers/rows in Avalonia.
 - [ ] Verify sizing, clipping, horizontal scrolling, and dynamic ItemsSource updates in headless and desktop rendering.
+
+- [x] Marshal native `ListView`, `ComboBox`, and `ItemsControl` synchronization through Avalonia's UI dispatcher when item-source or item-property notifications arrive from a worker thread. Runtime collection mutation/snapshot creation is still not generally thread-safe; callers must serialize source writes. Automated tests cover existing collection and selection behavior, but a dedicated worker-thread dispatcher regression test remains desirable.

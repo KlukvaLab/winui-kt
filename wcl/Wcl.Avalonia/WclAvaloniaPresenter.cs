@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Wcl.Runtime;
 
 namespace Wcl.Avalonia;
@@ -352,6 +353,11 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
 
     private void SyncToNative()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(SyncToNative);
+            return;
+        }
         _syncing = true;
         try
         {
@@ -420,6 +426,11 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
 
     private void SyncToNative()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(SyncToNative);
+            return;
+        }
         if (!ReferenceEquals(_nativeItemsSnapshot, Items))
         {
             NativeControl.Items.Clear();
@@ -493,6 +504,11 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
 
     private void SyncToNative()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(SyncToNative);
+            return;
+        }
         _syncing = true;
         try
         {
