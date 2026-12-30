@@ -1,3 +1,4 @@
+using System.Text;
 using Wcl.IR;
 using Wcl.Parser;
 using Xunit;
@@ -603,6 +604,25 @@ public sealed class ParserTests
 
             var exception = Assert.Throws<WclException>(() => WclXamlParser.ParseFile(path));
             Assert.Contains("maximum supported size", exception.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ParseFilePreservesBomBasedUnicodeDecoding()
+    {
+        const string xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><TextBlock Text=\"Привет\" /></Window>";
+        var path = Path.Combine(Path.GetTempPath(), $"wcl-encoding-{Guid.NewGuid():N}.xaml");
+        try
+        {
+            File.WriteAllText(path, xaml, Encoding.Unicode);
+
+            var document = WclXamlParser.ParseFile(path);
+
+            Assert.Equal("Привет", document.Root.Children[0].FindProperty("Text")?.Value);
         }
         finally
         {

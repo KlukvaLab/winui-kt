@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Wcl.IR;
@@ -27,14 +28,42 @@ public static class WclXamlParser
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
-        var fileInfo = new FileInfo(fullPath);
-        if (!fileInfo.Exists)
+        if (!File.Exists(fullPath))
             throw new FileNotFoundException("XAML file was not found.", fullPath);
-        if (fileInfo.Length > MaximumFileBytes)
+        using var fileStream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (fileStream.Length > MaximumFileBytes)
             throw new WclException("XAML file exceeds the maximum supported size.", WclSourceLocation.Unknown);
 
-        var source = File.ReadAllText(fullPath);
+        var source = ReadBoundedFileText(fileStream);
         return Parse(source, fullPath);
+    }
+
+    private static string ReadBoundedFileText(Stream fileStream)
+    {
+        using var bytes = new MemoryStream();
+        var byteBuffer = new byte[81_920];
+        long totalBytes = 0;
+        int bytesRead;
+        while ((bytesRead = fileStream.Read(byteBuffer, 0, byteBuffer.Length)) > 0)
+        {
+            totalBytes += bytesRead;
+            if (totalBytes > MaximumFileBytes)
+                throw new WclException("XAML file exceeds the maximum supported size.", WclSourceLocation.Unknown);
+            bytes.Write(byteBuffer, 0, bytesRead);
+        }
+
+        bytes.Position = 0;
+        using var reader = new StreamReader(bytes, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var text = new StringBuilder();
+        var charBuffer = new char[8_192];
+        int charsRead;
+        while ((charsRead = reader.Read(charBuffer, 0, charBuffer.Length)) > 0)
+        {
+            if (text.Length + charsRead > MaximumDocumentCharacters)
+                throw new WclException("XAML input exceeds the maximum supported size.", WclSourceLocation.Unknown);
+            text.Append(charBuffer, 0, charsRead);
+        }
+        return text.ToString();
     }
 
     public static WclDocument Parse(string source, string sourcePath = "<memory>")
