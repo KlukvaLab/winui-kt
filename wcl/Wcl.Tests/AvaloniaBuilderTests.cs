@@ -1745,6 +1745,8 @@ public sealed class AvaloniaBuilderTests
                     <TextBlock TextWrapping="{Binding Wrapping}" />
                     <TextBox TextWrapping="{Binding Wrapping}" AcceptsReturn="{Binding AcceptsReturn}" />
                     <CheckBox IsThreeState="{Binding ThreeState}" />
+                    <Button Padding="{Binding ButtonPadding}" />
+                    <ScrollViewer VerticalScrollBarVisibility="{Binding ScrollBars}" />
                 </StackPanel>
             </Window>
             """;
@@ -1752,7 +1754,9 @@ public sealed class AvaloniaBuilderTests
         {
             Wrapping = WclTextWrapping.NoWrap,
             AcceptsReturn = false,
-            ThreeState = false
+            ThreeState = false,
+            ButtonPadding = new WclThickness(2),
+            ScrollBars = WclScrollBarVisibility.Auto
         };
 
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
@@ -1761,9 +1765,13 @@ public sealed class AvaloniaBuilderTests
         var textBlock = Assert.IsAssignableFrom<WclTextBlock>(root.VisualChildren[0]);
         var textBox = Assert.IsAssignableFrom<Wcl.Runtime.WclTextBox>(root.VisualChildren[1]);
         var checkBox = Assert.IsAssignableFrom<Wcl.Runtime.WclCheckBox>(root.VisualChildren[2]);
+        var button = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(root.VisualChildren[3]);
+        var scrollViewer = Assert.IsAssignableFrom<Wcl.Runtime.WclScrollViewer>(root.VisualChildren[4]);
         var nativeText = Assert.IsType<TextBlock>(textBlock.GetType().GetProperty("NativeControl")!.GetValue(textBlock));
         var nativeTextBox = Assert.IsType<Wcl.Controls.WclTextBox>(textBox.GetType().GetProperty("NativeControl")!.GetValue(textBox));
         var nativeCheckBox = Assert.IsType<Wcl.Controls.WclCheckBox>(checkBox.GetType().GetProperty("NativeControl")!.GetValue(checkBox));
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(button.GetType().GetProperty("NativeControl")!.GetValue(button));
+        var nativeScrollViewer = Assert.IsType<Wcl.Controls.WclScrollViewer>(scrollViewer.GetType().GetProperty("NativeControl")!.GetValue(scrollViewer));
 
         Assert.Equal(WclTextWrapping.NoWrap, textBlock.TextWrapping);
         Assert.Equal(global::Avalonia.Media.TextWrapping.NoWrap, nativeText.TextWrapping);
@@ -1771,10 +1779,16 @@ public sealed class AvaloniaBuilderTests
         Assert.False(nativeTextBox.AcceptsReturn);
         Assert.False(checkBox.IsThreeState);
         Assert.False(nativeCheckBox.IsThreeState);
+        Assert.Equal(new WclThickness(2), button.Padding);
+        Assert.Equal(new global::Avalonia.Thickness(2), nativeButton.Padding);
+        Assert.Equal(WclScrollBarVisibility.Auto, scrollViewer.VerticalScrollBarVisibility);
+        Assert.Equal(global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, nativeScrollViewer.VerticalScrollBarVisibility);
 
         model.Wrapping = WclTextWrapping.Wrap;
         model.AcceptsReturn = true;
         model.ThreeState = true;
+        model.ButtonPadding = new WclThickness(12, 6);
+        model.ScrollBars = WclScrollBarVisibility.Hidden;
 
         Assert.Equal(WclTextWrapping.Wrap, textBlock.TextWrapping);
         Assert.Equal(global::Avalonia.Media.TextWrapping.Wrap, nativeText.TextWrapping);
@@ -1784,6 +1798,10 @@ public sealed class AvaloniaBuilderTests
         Assert.True(nativeTextBox.AcceptsReturn);
         Assert.True(checkBox.IsThreeState);
         Assert.True(nativeCheckBox.IsThreeState);
+        Assert.Equal(new WclThickness(12, 6), button.Padding);
+        Assert.Equal(new global::Avalonia.Thickness(12, 6), nativeButton.Padding);
+        Assert.Equal(WclScrollBarVisibility.Hidden, scrollViewer.VerticalScrollBarVisibility);
+        Assert.Equal(global::Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, nativeScrollViewer.VerticalScrollBarVisibility);
     }
 
     private sealed class ControlBehaviorBindingModel : System.ComponentModel.INotifyPropertyChanged
@@ -1791,6 +1809,10 @@ public sealed class AvaloniaBuilderTests
         private WclTextWrapping _wrapping;
         private bool _acceptsReturn;
         private bool _threeState;
+        private WclThickness _buttonPadding;
+        private WclScrollBarVisibility _scrollBars;
+        public WclThickness ButtonPadding { get => _buttonPadding; set { if (_buttonPadding == value) return; _buttonPadding = value; Changed(); } }
+        public WclScrollBarVisibility ScrollBars { get => _scrollBars; set { if (_scrollBars == value) return; _scrollBars = value; Changed(); } }
         public WclTextWrapping Wrapping { get => _wrapping; set { if (_wrapping == value) return; _wrapping = value; Changed(); } }
         public bool AcceptsReturn { get => _acceptsReturn; set { if (_acceptsReturn == value) return; _acceptsReturn = value; Changed(); } }
         public bool ThreeState { get => _threeState; set { if (_threeState == value) return; _threeState = value; Changed(); } }
