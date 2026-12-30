@@ -2692,6 +2692,21 @@ public sealed class AvaloniaBuilderTests
         Assert.Null(resolver.HandlerName);
     }
 
+    [Fact]
+    public void BuildUntrustedRuntimeWindowIgnoresDisplayMemberPath()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ItemsControl DisplayMemberPath="Secret.Value" />
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildUntrustedRuntimeWindow(WclXamlParser.Parse(xaml));
+        var itemsControl = Assert.IsType<Wcl.Controls.WclItemsControl>(window.Content);
+
+        Assert.Null(itemsControl.ItemTemplate);
+    }
+
     private sealed class RecordingClickResolver : IWclEventHandlerResolver
     {
         public bool WasInvoked { get; private set; }

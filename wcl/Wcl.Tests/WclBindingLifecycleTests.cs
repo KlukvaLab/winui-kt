@@ -379,6 +379,21 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void ThrowingBindingAccessPolicyFailsClosedWithoutInvokingGetter()
+    {
+        var source = new RestrictedBindingModel();
+        var target = new WclTextBlock { DataContext = source };
+
+        _ = WclBindingExpression.Bind(target, "Allowed",
+            value => target.Text = value?.ToString() ?? string.Empty,
+            fallbackValue: "policy-denied", hasFallbackValue: true,
+            propertyAccessPolicy: _ => throw new InvalidOperationException("policy failed"));
+
+        Assert.Equal("policy-denied", target.Text);
+        Assert.Equal(0, source.AllowedReads);
+    }
+
+    [Fact]
     public void RestrictedBindingPolicyAlsoBlocksTwoWayWrites()
     {
         var source = new RestrictedBindingModel();

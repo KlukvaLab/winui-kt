@@ -159,8 +159,19 @@ public sealed class WclBindingExpression : IDisposable
             : null;
     }
 
-    private bool IsPropertyAllowed(PropertyInfo property) =>
-        _propertyAccessPolicy?.Invoke(property) ?? true;
+    private bool IsPropertyAllowed(PropertyInfo property)
+    {
+        if (_propertyAccessPolicy is null) return true;
+        try
+        {
+            return _propertyAccessPolicy(property);
+        }
+        catch (Exception)
+        {
+            // Access policies are supplied by callers. A failing policy must fail closed.
+            return false;
+        }
+    }
 
     private PropertyInfo? FindAllowedReadableProperty(Type type, string name)
     {

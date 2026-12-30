@@ -1525,6 +1525,12 @@ public sealed class WclAvaloniaBuilder
                 BindRuntimeValue(runtimeElement, property, binding, apply);
                 continue;
             }
+            // DisplayMemberPath is evaluated by the native Avalonia item template,
+            // outside WCL's restricted binding-property policy. Do not let untrusted
+            // documents install a reflective path that could run application getters.
+            if (restrictBindingProperties && property.Name == "DisplayMemberPath")
+                continue;
+
             try
             {
                 switch (property.Name)
