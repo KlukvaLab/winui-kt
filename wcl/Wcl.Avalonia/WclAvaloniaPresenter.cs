@@ -323,6 +323,7 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
     private WclDataTemplate? _nativeTemplateSnapshot;
     private string? _nativeDisplayMemberPathSnapshot;
     private bool _syncing;
+    private int _syncPending;
 
     public WclAvaloniaComboBoxProxy(global::Wcl.Controls.WclComboBox nativeControl)
     {
@@ -355,7 +356,16 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(SyncToNative);
+            // Coalesce bursts of worker-thread notifications. The callback reads the
+            // latest Runtime state on the UI thread rather than capturing stale values.
+            if (System.Threading.Interlocked.Exchange(ref _syncPending, 1) == 0)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    System.Threading.Interlocked.Exchange(ref _syncPending, 0);
+                    SyncToNative();
+                });
+            }
             return;
         }
         _syncing = true;
@@ -400,6 +410,7 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
     private IReadOnlyList<WclItemsControlItem>? _nativeItemsSnapshot;
     private WclDataTemplate? _nativeTemplateSnapshot;
     private string? _nativeDisplayMemberPathSnapshot;
+    private int _syncPending;
 
     public WclAvaloniaItemsControlProxy(global::Wcl.Controls.WclItemsControl nativeControl)
     {
@@ -428,7 +439,16 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(SyncToNative);
+            // Coalesce bursts of worker-thread notifications. The callback reads the
+            // latest Runtime state on the UI thread rather than capturing stale values.
+            if (System.Threading.Interlocked.Exchange(ref _syncPending, 1) == 0)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    System.Threading.Interlocked.Exchange(ref _syncPending, 0);
+                    SyncToNative();
+                });
+            }
             return;
         }
         if (!ReferenceEquals(_nativeItemsSnapshot, Items))
@@ -473,6 +493,7 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
     private WclDataTemplate? _nativeTemplateSnapshot;
     private string? _nativeDisplayMemberPathSnapshot;
     private bool _syncing;
+    private int _syncPending;
 
     public WclAvaloniaListViewProxy(global::Wcl.Controls.WclListView nativeControl)
     {
@@ -506,7 +527,16 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(SyncToNative);
+            // Coalesce bursts of worker-thread notifications. The callback reads the
+            // latest Runtime state on the UI thread rather than capturing stale values.
+            if (System.Threading.Interlocked.Exchange(ref _syncPending, 1) == 0)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    System.Threading.Interlocked.Exchange(ref _syncPending, 0);
+                    SyncToNative();
+                });
+            }
             return;
         }
         _syncing = true;
