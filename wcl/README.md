@@ -199,3 +199,5 @@ supports recursively nested static menu entries (up to eight submenu levels),
 including separators and toggle entries. Dynamic collections and standalone
 flyouts are not supported. The feature is available
 through `BuildRuntimeWindow`, not the legacy direct builder.
+
+`ItemsControl.ItemsSource` supports a live OneWay binding to `IEnumerable`; when the source implements `INotifyCollectionChanged`, additions, removals, resets and source replacement refresh the presented item snapshot. The current item presenter converts each item with `ToString()`; `ItemTemplate`, `DisplayMemberPath`, typed item-container generation and cross-thread collection dispatch are not implemented yet.

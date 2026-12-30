@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Wcl.Avalonia;
 using Wcl.IR;
 using Wcl.Parser;
@@ -52,6 +54,44 @@ public sealed class WclItemsControlTests
         Assert.Equal(2, native.Items.Count);
         Assert.Equal("One", native.Items[0]);
         Assert.Equal("Two", native.Items[1]);
+    }
+
+    [Fact]
+    public void RuntimeItemsControlTracksObservableItemsSourceBinding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ItemsControl ItemsSource="{Binding Entries}" />
+            </Window>
+            """;
+        var model = new ItemsSourceModel();
+        model.Entries.Add("Alpha");
+        model.Entries.Add("Beta");
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var native = Assert.IsType<Wcl.Controls.WclItemsControl>(window.Content);
+        Assert.Equal(new[] { "Alpha", "Beta" }, native.Items.Cast<string>());
+
+        model.Entries.Add("Gamma");
+        Assert.Equal(new[] { "Alpha", "Beta", "Gamma" }, native.Items.Cast<string>());
+        model.Entries.RemoveAt(0);
+        Assert.Equal(new[] { "Beta", "Gamma" }, native.Items.Cast<string>());
+
+        model.Entries = new ObservableCollection<string> { "Replacement" };
+        Assert.Equal(new[] { "Replacement" }, native.Items.Cast<string>());
+        model.Entries.Add("After replacement");
+        Assert.Equal(new[] { "Replacement", "After replacement" }, native.Items.Cast<string>());
+    }
+
+    private sealed class ItemsSourceModel : INotifyPropertyChanged
+    {
+        private ObservableCollection<string> _entries = new();
+        public ObservableCollection<string> Entries
+        {
+            get => _entries;
+            set { if (ReferenceEquals(_entries, value)) return; _entries = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Entries))); }
+        }
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     [Fact]

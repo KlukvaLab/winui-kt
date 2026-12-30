@@ -275,14 +275,43 @@ public sealed record WclItemsControlItem(string Text);
 public class WclItemsControl : WclControl
 {
     private IReadOnlyList<WclItemsControlItem> _items = Array.AsReadOnly(Array.Empty<WclItemsControlItem>());
+    private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
+    private System.Collections.IEnumerable? _itemsSource;
 
-    /// <summary>Gets the immutable snapshot of the ItemsControl items.</summary>
+    /// <summary>Gets the immutable snapshot of the currently presented text items.</summary>
     public IReadOnlyList<WclItemsControlItem> Items => _items;
 
-    /// <summary>Replaces all static text items.</summary>
+    /// <summary>Gets or sets the enumerable source. Observable collections are tracked for changes.</summary>
+    public System.Collections.IEnumerable? ItemsSource
+    {
+        get => _itemsSource;
+        set
+        {
+            if (ReferenceEquals(_itemsSource, value)) return;
+            if (_observedSource is not null) _observedSource.CollectionChanged -= OnSourceCollectionChanged;
+            _itemsSource = value;
+            _observedSource = value as System.Collections.Specialized.INotifyCollectionChanged;
+            if (_observedSource is not null) _observedSource.CollectionChanged += OnSourceCollectionChanged;
+            RefreshItemsSource();
+        }
+    }
+
+    /// <summary>Replaces all static text items and clears any bound source.</summary>
     public void SetItems(IEnumerable<WclItemsControlItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        ItemsSource = null;
+        SetSnapshot(items);
+    }
+
+    private void OnSourceCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) => RefreshItemsSource();
+
+    private void RefreshItemsSource() => SetSnapshot(_itemsSource is null
+        ? Array.Empty<WclItemsControlItem>()
+        : _itemsSource.Cast<object?>().Select(item => new WclItemsControlItem(item?.ToString() ?? string.Empty)));
+
+    private void SetSnapshot(IEnumerable<WclItemsControlItem> items)
+    {
         var replacement = items.ToArray();
         if (replacement.Any(item => item is null))
             throw new ArgumentException("ItemsControl items cannot contain null entries.", nameof(items));
