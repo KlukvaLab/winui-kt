@@ -103,6 +103,33 @@ public sealed class RuntimeVisualTreeTests
     }
 
     [Fact]
+    public void DataTemplateRejectsRecursiveFactoryInvocation()
+    {
+        WclDataTemplate? template = null;
+        template = new WclDataTemplate(_ =>
+        {
+            template!.Build("nested");
+            return new WclTextBlock();
+        });
+
+        var exception = Assert.Throws<InvalidOperationException>(() => template.Build("root"));
+        Assert.Contains("Recursive WCL template", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DifferentTemplatesCanNestWithinTheMaximumDepth()
+    {
+        var inner = new WclDataTemplate(_ => new WclTextBlock());
+        var outer = new WclDataTemplate(value =>
+        {
+            _ = inner.Build(value);
+            return new WclTextBlock();
+        });
+
+        Assert.IsType<WclTextBlock>(outer.Build("item"));
+    }
+
+    [Fact]
     public void ContentPresenterMeasuresAndArrangesItsVisualChild()
     {
         var presenter = new WclContentPresenter();

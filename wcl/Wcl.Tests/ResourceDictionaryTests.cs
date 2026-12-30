@@ -87,6 +87,23 @@ public sealed class ResourceDictionaryTests
     }
 
     [Fact]
+    public void DeepMergedDictionaryLookupAndCycleValidationDoNotRecurse()
+    {
+        var root = new WclResourceDictionary();
+        var current = root;
+        for (var index = 0; index < 2_000; index++)
+        {
+            var next = new WclResourceDictionary();
+            current.AddMergedDictionary(next);
+            current = next;
+        }
+        current.Add("Deep", "found");
+
+        Assert.Equal("found", root.Get("Deep"));
+        Assert.Throws<InvalidOperationException>(() => current.AddMergedDictionary(root));
+    }
+
+    [Fact]
     public void ElementLookupWalksVisualAncestorsAndHonorsNearestScope()
     {
         var root = new WclStackPanel();

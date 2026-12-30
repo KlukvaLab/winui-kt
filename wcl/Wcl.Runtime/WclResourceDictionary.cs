@@ -54,20 +54,30 @@ public sealed class WclResourceDictionary
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         if (!Enum.IsDefined(theme)) throw new ArgumentOutOfRangeException(nameof(theme));
-        if (_entries.TryGetValue(key, out var local)) { value = local; return true; }
 
-        if (theme != WclTheme.Default &&
-            _themeDictionaries.TryGetValue(theme, out var themed) &&
-            themed.TryGetValue(key, theme, out value))
-            return true;
+        var pending = new Stack<(WclResourceDictionary Dictionary, WclTheme Theme)>();
+        var visited = new HashSet<(WclResourceDictionary Dictionary, WclTheme Theme)>();
+        pending.Push((this, theme));
+        while (pending.TryPop(out var current))
+        {
+            var dictionary = current.Dictionary;
+            if (!visited.Add((dictionary, current.Theme))) continue;
+            if (dictionary._entries.TryGetValue(key, out value)) return true;
 
-        if (_themeDictionaries.TryGetValue(WclTheme.Default, out var fallback) &&
-            (theme == WclTheme.Default || !_themeDictionaries.TryGetValue(theme, out var selected) || !ReferenceEquals(fallback, selected)) &&
-            fallback.TryGetValue(key, WclTheme.Default, out value))
-            return true;
+            // Push in reverse lookup order so the stack preserves theme and merge precedence.
+            for (var index = 0; index < dictionary._merged.Count; index++)
+                pending.Push((dictionary._merged[index], current.Theme));
 
-        for (var index = _merged.Count - 1; index >= 0; index--)
-            if (_merged[index].TryGetValue(key, theme, out value)) return true;
+            if (dictionary._themeDictionaries.TryGetValue(WclTheme.Default, out var fallback) &&
+                (current.Theme == WclTheme.Default ||
+                 !dictionary._themeDictionaries.TryGetValue(current.Theme, out var selected) ||
+                 !ReferenceEquals(fallback, selected)))
+                pending.Push((fallback, WclTheme.Default));
+
+            if (current.Theme != WclTheme.Default &&
+                dictionary._themeDictionaries.TryGetValue(current.Theme, out var themed))
+                pending.Push((themed, current.Theme));
+        }
 
         value = null;
         return false;
@@ -140,10 +150,16 @@ public sealed class WclResourceDictionary
 
     private bool ContainsDictionary(WclResourceDictionary target, HashSet<WclResourceDictionary> visited)
     {
-        if (!visited.Add(this)) return false;
-        if (_merged.Any(candidate => ReferenceEquals(candidate, target)) ||
-            _themeDictionaries.Values.Any(candidate => ReferenceEquals(candidate, target))) return true;
-        return _merged.Concat(_themeDictionaries.Values).Any(candidate => candidate.ContainsDictionary(target, visited));
+        var pending = new Stack<WclResourceDictionary>();
+        pending.Push(this);
+        while (pending.TryPop(out var current))
+        {
+            if (!visited.Add(current)) continue;
+            if (ReferenceEquals(current, target)) return true;
+            foreach (var merged in current._merged) pending.Push(merged);
+            foreach (var themed in current._themeDictionaries.Values) pending.Push(themed);
+        }
+        return false;
     }
 
     private static void ValidateKeyAndValue(string key, object value)

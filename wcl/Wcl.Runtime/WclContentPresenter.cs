@@ -14,6 +14,7 @@ public sealed class WclControlTemplate
     public UIElement Build(WclControl templatedParent)
     {
         ArgumentNullException.ThrowIfNull(templatedParent);
+        using var guard = WclTemplateBuildGuard.Enter(this);
         var root = _factory(templatedParent);
         return root ?? throw new WclTemplateValidationException(new WclRuntimeDiagnostic(
             WclRuntimeDiagnosticCodes.MissingTemplateRoot,
@@ -35,8 +36,11 @@ public sealed class WclDataTemplate
     }
 
     /// <summary>Creates one visual instance for the supplied content item.</summary>
-    public UIElement Build(object? content) =>
-        _factory(content) ?? throw new InvalidOperationException("A WCL data template must return a visual element.");
+    public UIElement Build(object? content)
+    {
+        using var guard = WclTemplateBuildGuard.Enter(this);
+        return _factory(content) ?? throw new InvalidOperationException("A WCL data template must return a visual element.");
+    }
 }
 
 /// <summary>Presents arbitrary data or a visual element through an optional data template.</summary>
@@ -116,5 +120,36 @@ public class WclContentPresenter : FrameworkElement
         _presentedContent = next;
         InvalidateMeasure();
         NotifyStateChanged();
+    }
+}
+
+
+/// <summary>Detects recursive template factory invocation without relying on the call stack.</summary>
+internal static class WclTemplateBuildGuard
+{
+    private const int MaximumBuildDepth = 128;
+    private static readonly AsyncLocal<HashSet<object>?> ActiveTemplates = new();
+    private static readonly AsyncLocal<int> BuildDepth = new();
+
+    public static IDisposable Enter(object template)
+    {
+        var active = ActiveTemplates.Value ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+        if (BuildDepth.Value >= MaximumBuildDepth || !active.Add(template))
+            throw new InvalidOperationException("Recursive WCL template construction or maximum template depth exceeded.");
+        BuildDepth.Value++;
+        return new Scope(template, active);
+    }
+
+    private sealed class Scope(object template, HashSet<object> active) : IDisposable
+    {
+        private bool _disposed;
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            active.Remove(template);
+            BuildDepth.Value--;
+            if (BuildDepth.Value == 0) ActiveTemplates.Value = null;
+        }
     }
 }
