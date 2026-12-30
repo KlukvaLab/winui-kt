@@ -113,11 +113,15 @@ public class WclContentPresenter : FrameworkElement
     private void UpdatePresentedContent()
     {
         var next = CreatePresentedContent();
+        var previous = _presentedContent;
 
-        if (_presentedContent is FrameworkElement previousContent)
-            previousContent.DisposeBindingsRecursively();
-        ReplaceVisualChild(_presentedContent, next);
+        // Validate and commit visual ownership before disposing the previous subtree.
+        // ReplaceVisualChild rejects self-parenting, cycles, and already-parented visuals;
+        // those failures must leave the currently presented subtree fully functional.
+        ReplaceVisualChild(previous, next);
         _presentedContent = next;
+        if (previous is FrameworkElement previousContent)
+            previousContent.DisposeBindingsRecursively();
         InvalidateMeasure();
         NotifyStateChanged();
     }

@@ -138,6 +138,28 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void FailedVisualContentReplacementKeepsPreviousBindingsAlive()
+    {
+        var source = new ObservableValue("before");
+        var previousVisual = new WclTextBlock { DataContext = source };
+        _ = WclBindingExpression.Bind(previousVisual, "Value",
+            value => previousVisual.Text = value?.ToString() ?? string.Empty);
+        var presenter = new WclContentPresenter { Content = previousVisual };
+        var otherParent = new TestPanel();
+        var alreadyParentedVisual = new WclTextBlock();
+        otherParent.AddChild(alreadyParentedVisual);
+
+        Assert.Equal("before", previousVisual.Text);
+        Assert.Equal(1, source.ActiveSubscriptions);
+        Assert.Throws<InvalidOperationException>(() => presenter.Content = alreadyParentedVisual);
+
+        Assert.Same(previousVisual, presenter.PresentedContent);
+        Assert.Equal(1, source.ActiveSubscriptions);
+        source.Value = "after-failed-replacement";
+        Assert.Equal("after-failed-replacement", previousVisual.Text);
+    }
+
+    [Fact]
     public void ReplacingDataTemplateContentDisposesBindingsFromPreviousVisual()
     {
         var template = new WclDataTemplate(item =>
