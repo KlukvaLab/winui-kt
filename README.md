@@ -30,16 +30,17 @@ The first shell supports `Window`, `Grid`, `StackPanel`, `Border`, `TextBlock` a
 
 ### WCL Avalonia preview
 
-WCL is developed independently under [wcl/](wcl/README.md). It includes secure XAML parsing and an explicit compatibility registry, an Avalonia-independent runtime model (dependency properties, visual tree, layout, resources, templates, routed events and an initial VisualStateManager subset), an Avalonia backend, and a standalone Preview Host.
+WCL is developed in its own repository, [KlukvaLab/WCL](https://github.com/KlukvaLab/WCL), checked out here as the `wcl` submodule for local development. It includes secure XAML parsing and an explicit compatibility registry, an Avalonia-independent runtime model (dependency properties, visual tree, layout, resources, templates, routed events and an initial VisualStateManager subset), an Avalonia backend, and a standalone Preview Host.
 
-The current preview subset includes `Window`, `Grid`, `StackPanel`, `Border`, `ContentPresenter`, `TextBlock`, `Button`, `CheckBox`, `TextBox`, `ComboBox`, `ItemsControl`, `ListView`, `ScrollViewer`, and a bounded `Button.Flyout` menu subset. Binding supports documented OneWay, OneTime, and constrained TwoWay targets, nested paths, `ElementName`, and `RelativeSource FindAncestor`; templates, styles, resources, and visual states also have deliberately limited coverage. See [the WCL implementation guide](wcl/README.md) for the exact supported properties and limitations. Run its tests and the interactive visual-state sample with:
+The current preview subset includes `Window`, `Grid`, `StackPanel`, `Border`, `ContentPresenter`, `TextBlock`, `Button`, `CheckBox`, `TextBox`, `ComboBox`, `ItemsControl`, `ListView`, `ScrollViewer`, and a bounded `Button.Flyout` menu subset. Binding supports documented OneWay, OneTime, and constrained TwoWay targets, nested paths, `ElementName`, and `RelativeSource FindAncestor`; templates, styles, resources, and visual states also have deliberately limited coverage. See the [WCL implementation guide](https://github.com/KlukvaLab/WCL/blob/main/README.md) for the exact supported properties and limitations. Run its tests and the interactive visual-state sample with:
 
 ```bash
+git submodule update --init --recursive
 dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
 dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/VisualStates.xaml
 ```
 
-WCL does not load WinUI assemblies, execute arbitrary XAML code, or claim source/API or binary compatibility with WinUI. The Kotlin Designer's `xaml-core` remains the authoritative editable document model; Designer-to-WCL IPC is not implemented yet.
+WCL does not load WinUI assemblies, execute arbitrary XAML code, or claim source/API or binary compatibility with WinUI. The Kotlin Designer's `xaml-core` remains the authoritative editable document model; The WCL Kotlin-facing API and the Designer ↔ WCL preview protocol are specified in the WCL repository; the runtime bridge is not implemented yet.
 
 ## Build
 
