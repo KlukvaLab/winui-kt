@@ -5,7 +5,11 @@
         <Button Content="Open actions">
             <Button.Flyout>
                 <MenuFlyoutItem Text="New document" />
-                <MenuFlyoutItem Text="Open document" Icon="↗" KeyboardAcceleratorTextOverride="Ctrl+O" />
+                <MenuFlyoutItem Text="Open document" Icon="↗" KeyboardAcceleratorTextOverride="Ctrl+O">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="O" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
                 <ToggleMenuFlyoutItem Text="Show grid" IsChecked="True" />
                 <ToggleMenuFlyoutItem Text="Snap to grid" />
                 <RadioMenuFlyoutItem Text="List view" GroupName="view" IsChecked="True" />
@@ -20,7 +24,11 @@
                     <ToggleMenuFlyoutItem Text="Include metadata" IsChecked="True" />
                 </MenuFlyoutSubItem>
                 <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Save" Icon="↓" KeyboardAcceleratorTextOverride="Ctrl+S" IsEnabled="False" />
+                <MenuFlyoutItem Text="Save" Icon="↓" KeyboardAcceleratorTextOverride="Ctrl+S" IsEnabled="False">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="S" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
             </Button.Flyout>
         </Button>
         <TextBlock Text="The disabled entry demonstrates IsEnabled." />

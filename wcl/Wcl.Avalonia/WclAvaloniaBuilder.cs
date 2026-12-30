@@ -43,6 +43,7 @@ public sealed class WclAvaloniaBuilder
     private readonly Stack<WclNameScope> bindingNameScopes = new();
     private readonly List<Action> pendingDynamicResourceBindings = new();
     private readonly List<Action> pendingOneTimeBindings = new();
+    private readonly List<(KeyGesture Gesture, MenuItem Item, WclSourceLocation Source)> pendingKeyboardAccelerators = new();
 
     public WclAvaloniaBuilder(
         IWclEventHandlerResolver? eventHandlerResolver = null,
@@ -113,6 +114,7 @@ public sealed class WclAvaloniaBuilder
         RejectGridAttachedPropertiesOutsideGrid(root, "Window root");
         pendingDynamicResourceBindings.Clear();
         pendingOneTimeBindings.Clear();
+        pendingKeyboardAccelerators.Clear();
         var window = new Window();
         if (!string.IsNullOrWhiteSpace(root.Name)) window.Name = root.Name;
 
@@ -160,6 +162,7 @@ public sealed class WclAvaloniaBuilder
                     window.Closed += (_, _) => runtimeRoot.DisposeBindings();
                 }
             }
+            RegisterKeyboardAccelerators(window);
             try
             {
                 foreach (var bind in pendingDynamicResourceBindings.ToArray())
@@ -180,6 +183,7 @@ public sealed class WclAvaloniaBuilder
         {
             pendingDynamicResourceBindings.Clear();
             pendingOneTimeBindings.Clear();
+            pendingKeyboardAccelerators.Clear();
             resourceScopes.Pop();
             if (applicationResources is not null)
                 resourceScopes.Pop();
@@ -462,8 +466,11 @@ public sealed class WclAvaloniaBuilder
             throw new WclException($"MenuFlyoutSubItem nesting cannot exceed {maxSubmenuDepth} levels.", item.Source);
 
         var descriptor = WclCompatibilityRegistry.Resolve(item);
-        if (item.PropertyElements.Count != 0)
-            throw new WclException("Menu flyout entries do not support property elements.", item.Source);
+        var acceleratorDeclarations = item.PropertyElements.Where(property => property.Name == "KeyboardAccelerators").ToArray();
+        if (item.PropertyElements.Any(property => property.Name != "KeyboardAccelerators"))
+            throw new WclException("Menu flyout entries support only the KeyboardAccelerators property element.", item.Source);
+        if (acceleratorDeclarations.Length > 1)
+            throw new WclException($"{item.TypeName}.KeyboardAccelerators can be declared only once.", acceleratorDeclarations[1].Source);
 
         if (descriptor.Kind == WclControlKind.MenuFlyoutSeparator)
         {
@@ -533,6 +540,41 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException($"{item.TypeName} IsEnabled must be a Boolean.", enabled.Source);
             nativeItem.IsEnabled = isEnabled;
         }
+        KeyGesture? firstAcceleratorGesture = null;
+        foreach (var declaration in acceleratorDeclarations)
+        {
+            if (declaration.Items.Count == 0)
+                throw new WclException("KeyboardAccelerators must contain at least one KeyboardAccelerator.", declaration.Source);
+            foreach (var accelerator in declaration.Items)
+            {
+                if (accelerator.TypeName != "KeyboardAccelerator" || accelerator.NamespaceUri != "http://schemas.microsoft.com/winfx/2006/xaml/presentation")
+                    throw new WclException("KeyboardAccelerators may contain only KeyboardAccelerator elements.", accelerator.Source);
+                if (accelerator.Children.Count != 0 || accelerator.PropertyElements.Count != 0 || accelerator.Events.Count != 0)
+                    throw new WclException("KeyboardAccelerator must be an empty element without events or property elements.", accelerator.Source);
+                if (accelerator.Properties.Any(property => property.Name is not ("Key" or "Modifiers")))
+                    throw new WclException("KeyboardAccelerator supports only Key and Modifiers attributes.", accelerator.Source);
+                var key = accelerator.FindProperty("Key")
+                    ?? throw new WclException("KeyboardAccelerator requires a Key attribute.", accelerator.Source);
+                if (key.BindingReference is not null || key.StaticResourceReference is not null || key.DynamicResourceReference is not null)
+                    throw new WclException("KeyboardAccelerator Key must be a literal value.", key.Source);
+                var modifierText = accelerator.FindProperty("Modifiers");
+                if (modifierText is not null && (modifierText.BindingReference is not null || modifierText.StaticResourceReference is not null || modifierText.DynamicResourceReference is not null))
+                    throw new WclException("KeyboardAccelerator Modifiers must be a literal value.", modifierText.Source);
+                var gestureText = BuildKeyboardGestureText(key.Value, modifierText?.Value, accelerator.Source);
+                try
+                {
+                    var gesture = KeyGesture.Parse(gestureText);
+                    firstAcceleratorGesture ??= gesture;
+                    pendingKeyboardAccelerators.Add((gesture, nativeItem, accelerator.Source));
+                }
+                catch (FormatException exception)
+                {
+                    throw new WclException($"KeyboardAccelerator is invalid: {exception.Message}", accelerator.Source);
+                }
+            }
+        }
+        if (firstAcceleratorGesture is not null && item.FindProperty("KeyboardAcceleratorTextOverride") is null)
+            nativeItem.InputGesture = firstAcceleratorGesture;
         if (item.FindProperty("KeyboardAcceleratorTextOverride") is { } acceleratorText)
         {
             if (acceleratorText.BindingReference is not null || acceleratorText.StaticResourceReference is not null || acceleratorText.DynamicResourceReference is not null)
@@ -577,6 +619,58 @@ public sealed class WclAvaloniaBuilder
         return nativeItem;
     }
 
+
+    private static string BuildKeyboardGestureText(string key, string? modifiers, WclSourceLocation source)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            throw new WclException("KeyboardAccelerator Key must be non-empty.", source);
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(modifiers))
+        {
+            foreach (var modifier in modifiers.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                var normalized = modifier switch
+                {
+                    "Control" => "Ctrl",
+                    "Menu" => "Alt",
+                    "Windows" => "Meta",
+                    "Shift" => "Shift",
+                    _ => throw new WclException($"KeyboardAccelerator modifier '{modifier}' is not supported.", source)
+                };
+                if (parts.Contains(normalized, StringComparer.Ordinal))
+                    throw new WclException($"KeyboardAccelerator modifier '{modifier}' is duplicated.", source);
+                parts.Add(normalized);
+            }
+        }
+        parts.Add(key.Trim());
+        return string.Join("+", parts);
+    }
+
+    private void RegisterKeyboardAccelerators(Window window)
+    {
+        var duplicate = pendingKeyboardAccelerators
+            .GroupBy(entry => (entry.Gesture.Key, entry.Gesture.KeyModifiers))
+            .FirstOrDefault(group => group.Count() > 1);
+        if (duplicate is not null)
+        {
+            var second = duplicate.Skip(1).First();
+            throw new WclException($"Keyboard accelerator '{second.Gesture}' is assigned to more than one menu item in this Window.", second.Source);
+        }
+
+        if (pendingKeyboardAccelerators.Count == 0)
+            return;
+
+        var accelerators = pendingKeyboardAccelerators.ToArray();
+        window.KeyDown += (_, args) =>
+        {
+            var match = accelerators.FirstOrDefault(entry =>
+                entry.Gesture.Key == args.Key && entry.Gesture.KeyModifiers == args.KeyModifiers);
+            if (match.Item is null || !match.Item.IsEffectivelyEnabled)
+                return;
+            args.Handled = true;
+            match.Item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        };
+    }
 
     private static void ConfigureRadioMenuGroups(IEnumerable<MenuItem> items)
     {

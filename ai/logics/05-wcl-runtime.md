@@ -1,7 +1,7 @@
 # 05 — WCL Avalonia runtime prototype
 
 - **Status:** working Avalonia preview prototype; runtime, templates, theme-aware resources and a bounded visual-state subset are implemented
-- **Last reviewed:** 2026-12-29
+- **Last reviewed:** 2026-12-30
 
 ## Context
 
@@ -21,7 +21,7 @@ Project references in the current solution:
 
 - `Wcl.PreviewHost` -> `Wcl.Parser`, `Wcl.Avalonia`, `Wcl.Theme`.
 - `Wcl.Parser` -> `Wcl.IR`.
-- `Wcl.Avalonia` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`.
+- `Wcl.Avalonia` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`, `Wcl.Runtime`.
 - `Wcl.Compat` -> `Wcl.IR`.
 - `Wcl.Controls` -> Avalonia.
 - `Wcl.Theme` -> Avalonia, `Wcl.Controls`.
@@ -29,7 +29,8 @@ Project references in the current solution:
 - `Wcl.IR` owns the data-only document model and source coordinates.
 - `Wcl.Parser` parses the supported XML/XAML subset into IR and rejects DTD/external entity processing.
 - `Wcl.Compat` owns the explicit supported-type/property/event registry.
-- `Wcl.Controls` currently provides narrow Avalonia-specific extension points for Button and TextBox.
+- `Wcl.Runtime` provides backend-neutral dependency properties, visual-tree/layout contracts, resources, bindings, routed events, templates and visual states.
+- `Wcl.Controls` provides Avalonia-backed control types and extension points, including Button, TextBox and menu flyout item variants.
 - `Wcl.Avalonia` creates Avalonia controls using public APIs.
 - `Wcl.Theme` sets light/dark theme variants and WCL resource tokens.
 - `Wcl.PreviewHost` is a standalone executable; the Kotlin Designer is not yet connected.
@@ -67,7 +68,11 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 ## Verification
 
-The runtime template-part contract, stable diagnostic codes/severities, diagnostic snapshot notifications, invalid template-root handling, and visual-state model are covered by backend-neutral tests. Binding is one-way by default and accepts explicit `Mode=OneWay`. Explicit `Mode=TwoWay` is currently materialized only for `TextBox.Text`: platform edits write to the final public source property, and source `INotifyPropertyChanged` changes refresh the TextBox. Non-string scalar write-back uses invariant conversion; invalid intermediate scalar text is ignored, nullable scalar properties accept empty text as null, and the final source property must be publicly writable. Unsupported TwoWay targets are rejected. OneTime remains unsupported. Scalar `FallbackValue` and `TargetNullValue` (including `{x:Null}`) are supported: fallback is used for unavailable sources/paths, target-null for a successfully resolved null terminal property. It supports dot-separated public property paths with DataContext, namescope-backed `ElementName`, and visual-ancestor `RelativeSource FindAncestor` sources. ElementName references may point forward to a later name registration; ancestor bindings re-resolve when any ancestor relationship in the target subtree changes. The native Window root is not in the WCL runtime visual tree, so ElementName references to its name are rejected explicitly. FrameworkElement sources also observe DataContextChanged when a path traverses DataContext. Runtime FrameworkElement sources notify through `StateChanged`, while application data sources use `INotifyPropertyChanged`. The current Avalonia builder binds these sources to TextBlock.Text, TextBox.Text, and Content on Button, Border, and ContentPresenter, plus common FrameworkElement properties Width, Height, Margin, HorizontalAlignment, VerticalAlignment, IsEnabled, Opacity, and Visibility (OneWay only); content values flow through the existing WCL content-presentation path. Theme-aware lookup is backend-neutral: RequestedTheme inherits through the visual tree, a root defaults to Light, and dictionaries resolve local entries before matching theme, Default fallback, and reverse-ordered merged dictionaries. Typed DynamicResource expressions refresh on dictionary mutations, effective-theme changes, and visual reparenting; The Avalonia builder now accepts an application-level `WclResourceDictionary` as a fallback scope below Window and element resources; it participates in StaticResource resolution and live programmatic DynamicResource lookup. XAML DynamicResource parsing and runtime materialization are implemented for the documented property subset. `BuildRuntimeWindow` accepts an initial `applicationTheme` (Light by default) and applies it to the runtime root, so descendants inherit the selected theme. Changing the runtime root's `RequestedTheme` later refreshes live DynamicResource values from theme dictionaries. The Avalonia native theme itself is not switched by this option; it controls WCL theme-aware resource resolution. Avalonia builder tests cover XAML state materialization and supported setters; PreviewHost provides a manual desktop sample. Automatic pointer/focus transitions are implemented for the WCL Button proxy only. CI results must be checked against the exact head SHA before any PR is merged.
+The current test suite covers parser diagnostics, runtime property/value-source behavior, layout, resources, bindings and cleanup, templates, visual states, control projections, and Avalonia headless interaction. Binding is one-way by default and supports explicit `OneWay`, `OneTime`, and constrained `TwoWay` modes. TwoWay targets are `TextBox.Text`, `CheckBox.IsChecked`, `ComboBox.SelectedIndex`, and `ListView.SelectedIndex`; write-back requires a public source setter. OneTime snapshots after initial tree/namescope/DataContext assembly. Scalar `FallbackValue` and `TargetNullValue` (including `{x:Null}`) are supported. Binding sources include DataContext, namescope-backed `ElementName`, and visual-ancestor `RelativeSource FindAncestor`; current target coverage is documented in `wcl/README.md` and `wcl/Wcl.Runtime/README.md`.
+
+Theme-aware lookup, live DynamicResource expressions, application resource fallback, and runtime binding disposal are implemented. The Avalonia builder supports the documented WCL subset and a bounded Button `Flyout`; its menu items support nested entries and literal keyboard accelerators dispatched by the owning Window. The new accelerator path is covered by headless tests, including nested dispatch and duplicate rejection. `KeyboardAcceleratorTextOverride` remains display metadata and is not the command registration mechanism. Automatic pointer/focus visual-state transitions are implemented for the WCL Button proxy only.
+
+Verification on 2026-12-30: `dotnet build wcl/Wcl.sln --no-restore` completed with 0 warnings and 0 errors; `dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj --no-restore` passed 338/338 tests. These are local results for the current working tree, not CI results or a manual desktop verification. CI must still be checked against the exact head SHA before merging.
 
 ### Preserved historical verification baseline
 

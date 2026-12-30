@@ -172,10 +172,15 @@ Binding lifecycle is explicitly disposable: `DisposeBindings()` walks a Framewor
 
 The runtime builder supports a bounded `Button.Flyout` subset with static
 `MenuFlyoutItem`, `ToggleMenuFlyoutItem`, `RadioMenuFlyoutItem`,
-`MenuFlyoutSubItem` and `MenuFlyoutSeparator` entries. Menu entries also accept
-literal `KeyboardAcceleratorTextOverride`, parsed as an Avalonia key gesture and
-displayed by the native menu. This is display metadata only; it does not register
-a window-level keyboard command.
+`MenuFlyoutSubItem` and `MenuFlyoutSeparator` entries. Menu entries accept
+literal `KeyboardAcceleratorTextOverride` as display metadata. Executable
+shortcuts use the separate `KeyboardAccelerators` property element with one or
+more `KeyboardAccelerator` children, each declaring literal `Key` and optional
+`Modifiers` (`Control`, `Shift`, `Menu`, `Windows`). The owning Window dispatches
+matching key-down events to enabled menu entries, including nested submenu
+entries. Duplicate key/modifier combinations in one Window are rejected with a
+source-aware error. `KeyboardAcceleratorTextOverride` does not register a
+shortcut by itself.
 Items require literal `Text`, optionally accept a literal glyph through `Icon`
 and `IsEnabled`, and may declare a `Click` handler resolved by the host.
 `ToggleMenuFlyoutItem` additionally supports the literal Boolean `IsChecked`;

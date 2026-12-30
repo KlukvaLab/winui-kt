@@ -1,7 +1,7 @@
 # WCL implementation plan
 
 - **Status:** active roadmap; Phase 3 framework/runtime semantics in progress, with template and visual-state foundations implemented
-- **Last reviewed:** 2026-12-29
+- **Last reviewed:** 2026-12-30
 - **Scope:** WCL sidecar under `wcl/`; Kotlin Designer modules remain independent unless a later integration milestone explicitly changes that boundary.
 
 ## Product direction
@@ -93,7 +93,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial ComboBox subset with static ComboBoxItem strings, backend-neutral SelectedIndex, OneWay/TwoWay Binding and Style setters, and routed SelectionChanged; Avalonia supplies popup and keyboard interaction. Add WCL ComboBox and ComboBoxItem visual layers for palette, sizing, surface shape and pointer/focus/selected/disabled states without replacing the native popup template. Centralize light/dark semantic colors in WclPalette and publish them as application resources.
 - [x] Add an initial ItemsControl subset with immutable static string items declared by TextBlock children; Avalonia supplies the default vertical item presentation. ItemsSource, templates, binding, selection and virtualization remain deferred.
 - [x] Add an initial ListView subset with static ListViewItem strings, backend-neutral single SelectedIndex, OneWay Binding/Style setters, routed SelectionChanged, and native Avalonia ListBox interaction. ItemsSource, templates, multi-selection and WinUI-specific accessibility semantics remain deferred.
-- [x] Add a bounded Button.Flyout subset with static MenuFlyoutItem, ToggleMenuFlyoutItem, RadioMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator entries. Literal Text, optional glyph Icon and IsEnabled, literal Boolean IsChecked, radio GroupName exclusivity, displayed key gesture metadata, and explicit Click handler resolution are supported. Key gesture text is display-only; global accelerator dispatch remains deferred. Avalonia native Flyout/MenuItem provide popup and checkable menu interaction; recursive submenus are limited to eight levels and dynamic collections remain deferred. Runtime builder only.
+- [x] Add a bounded Button.Flyout subset with static MenuFlyoutItem, ToggleMenuFlyoutItem, RadioMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator entries. Literal Text, optional glyph Icon and IsEnabled, literal Boolean IsChecked, radio GroupName exclusivity, displayed key gesture metadata, actual `KeyboardAccelerator` dispatch, and explicit Click handler resolution are supported. Literal `KeyboardAccelerators` property elements accept `Key` and `Modifiers`; the Window routes matching key-down events to enabled menu items, and duplicate gestures within one Window are rejected. Avalonia native Flyout/MenuItem provide popup and checkable menu interaction; recursive submenus are limited to eight levels and dynamic collections remain deferred. Runtime builder only.
 - [ ] Expand controls incrementally: NavigationView based on demand.
 - [x] Add a keyboard/accessibility bridge: WCL dependency properties for Focusable, TabIndex and AutomationProperties Name/HelpText/AutomationId, supporting literals, OneWay/OneTime Binding and Style setters with local-over-style precedence. Native Avalonia controls retain keyboard/focus behavior; these properties are not TwoWay targets. Keep visible WCL focus indicators for Button and CheckBox.
 - [ ] Verify Tab / Shift+Tab traversal and assistive-technology exposure on supported desktop platforms; implement the remaining WinUI-specific focus/accessibility semantics.
@@ -164,4 +164,6 @@ dotnet run --project Wcl.PreviewHost
 
 - [x] Add `RadioMenuFlyoutItem` with literal `IsChecked` and `GroupName`, enforcing exclusive selection among same-scope sibling items (including nested submenus).
 
-- [x] Support literal `KeyboardAcceleratorTextOverride` on menu entries through Avalonia `MenuItem.InputGesture`; this displays the shortcut but intentionally does not register global keyboard dispatch.
+- [x] Support literal `KeyboardAcceleratorTextOverride` as display metadata, separately from executable shortcuts.
+
+- [x] Parse `MenuFlyoutItem.KeyboardAccelerators` property elements with literal `KeyboardAccelerator Key` / `Modifiers`, register them on the owning Window, dispatch to enabled menu items (including nested entries), and reject duplicate gestures in one Window.

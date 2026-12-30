@@ -82,17 +82,18 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## MenuFlyout sample
 
 `Samples/MenuFlyout.xaml` demonstrates a `Button.Flyout` property element with
-static `MenuFlyoutItem`, `ToggleMenuFlyoutItem`, `RadioMenuFlyoutItem` and
-`MenuFlyoutSeparator`
-entries. The Avalonia backend maps entries to native `MenuItem` controls.
+static `MenuFlyoutItem`, `ToggleMenuFlyoutItem`, `RadioMenuFlyoutItem`,
+`MenuFlyoutSubItem` and `MenuFlyoutSeparator` entries. The Avalonia backend maps entries to native `MenuItem` controls.
 `Text` must be a literal string; `Icon` is an optional literal text glyph;
 `IsEnabled` is optional. Toggle items additionally accept literal Boolean
 `IsChecked` and use Avalonia's native checkbox toggle mode. Menu entries also
-accept literal `KeyboardAcceleratorTextOverride`, parsed as an Avalonia key gesture
-and displayed by the native menu. This is display metadata only; it does not
-register a window-level keyboard command. `MenuFlyoutSubItem`
-can contain nested static menu entries, including further submenus, separators
-and toggle items; nesting is limited to eight levels. `Click` handlers can be
+accept literal `KeyboardAcceleratorTextOverride` as display metadata. Executable
+shortcuts are declared separately with `MenuFlyoutItem.KeyboardAccelerators` and
+`KeyboardAccelerator Key="O" Modifiers="Control"`. The owning Window dispatches
+matching key-down events to enabled menu entries, including entries inside nested
+submenus. Duplicate key/modifier combinations in one Window are rejected.
+`MenuFlyoutSubItem` can contain nested static menu entries, including further
+submenus, separators and toggle items; nesting is limited to eight levels. `Click` handlers can be
 resolved through the explicit event resolver. Dynamic item collections and
 standalone flyouts are not implemented. Flyouts are currently
 materialized by `BuildRuntimeWindow`; the legacy direct `BuildWindow` path does

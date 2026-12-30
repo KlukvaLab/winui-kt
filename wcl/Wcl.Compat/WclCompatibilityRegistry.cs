@@ -150,7 +150,13 @@ public static class WclCompatibilityRegistry
             var isVisualStateGroups = propertyElement.OwnerType == "VisualStateManager" &&
                 propertyElement.Name == "VisualStateGroups" &&
                 propertyElement.VisualStateGroups is not null;
-            if (!isGridDefinitions && !isResources && !isContentTemplate && !isControlTemplate && !isVisualStateGroups && !isButtonFlyout)
+            var isMenuKeyboardAccelerators =
+                (descriptor.Kind is WclControlKind.MenuFlyoutItem or WclControlKind.ToggleMenuFlyoutItem or
+                    WclControlKind.RadioMenuFlyoutItem or WclControlKind.MenuFlyoutSubItem) &&
+                propertyElement.OwnerType == element.TypeName &&
+                propertyElement.Name == "KeyboardAccelerators";
+            if (!isGridDefinitions && !isResources && !isContentTemplate && !isControlTemplate &&
+                !isVisualStateGroups && !isButtonFlyout && !isMenuKeyboardAccelerators)
             {
                 throw new WclException(
                     $"Property element '{propertyElement.OwnerType}.{propertyElement.Name}' is not supported on '{element.TypeName}'.",

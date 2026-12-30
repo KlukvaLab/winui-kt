@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Wcl.Avalonia;
 using Wcl.Controls;
 using Wcl.IR;
@@ -116,6 +117,112 @@ public sealed class AvaloniaBuilderTests
         var metadataItem = Assert.IsType<Wcl.Controls.WclToggleMenuFlyoutItem>(exportItem.Items[3]);
         Assert.True(metadataItem.IsChecked);
         Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[6]);
+    }
+
+    [Fact]
+    public void RuntimeWindowDispatchesKeyboardAcceleratorToMenuItem()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Actions">
+                        <Button.Flyout>
+                            <MenuFlyoutItem Text="Open">
+                                <MenuFlyoutItem.KeyboardAccelerators>
+                                    <KeyboardAccelerator Key="O" Modifiers="Control" />
+                                </MenuFlyoutItem.KeyboardAccelerators>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Disabled" IsEnabled="False">
+                                <MenuFlyoutItem.KeyboardAccelerators>
+                                    <KeyboardAccelerator Key="X" Modifiers="Control" />
+                                </MenuFlyoutItem.KeyboardAccelerators>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSubItem Text="More">
+                                <MenuFlyoutItem Text="Save">
+                                    <MenuFlyoutItem.KeyboardAccelerators>
+                                        <KeyboardAccelerator Key="S" Modifiers="Control, Shift" />
+                                    </MenuFlyoutItem.KeyboardAccelerators>
+                                </MenuFlyoutItem>
+                            </MenuFlyoutSubItem>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(
+            runtimeButton.GetType().GetProperty("NativeControl")!.GetValue(runtimeButton));
+        var menu = Assert.IsType<StackPanel>(Assert.IsType<Flyout>(nativeButton.Flyout).Content);
+        var open = Assert.IsAssignableFrom<MenuItem>(menu.Children[0]);
+        var disabled = Assert.IsAssignableFrom<MenuItem>(menu.Children[1]);
+        Assert.False(disabled.IsEnabled);
+        var submenu = Assert.IsType<Wcl.Controls.WclMenuFlyoutSubItem>(menu.Children[2]);
+        Assert.NotNull(open.InputGesture);
+        var save = Assert.IsAssignableFrom<MenuItem>(Assert.Single(submenu.Items));
+        var openClicks = 0;
+        var saveClicks = 0;
+        open.Click += (_, _) => openClicks++;
+        save.Click += (_, _) => saveClicks++;
+
+        var openArgs = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = Key.O,
+            KeyModifiers = KeyModifiers.Control
+        };
+        window.RaiseEvent(openArgs);
+        Assert.True(openArgs.Handled);
+        Assert.Equal(1, openClicks);
+        Assert.Equal(0, saveClicks);
+
+        var disabledArgs = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = Key.X,
+            KeyModifiers = KeyModifiers.Control
+        };
+        window.RaiseEvent(disabledArgs);
+        Assert.False(disabledArgs.Handled);
+
+        var saveArgs = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = Key.S,
+            KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift
+        };
+        window.RaiseEvent(saveArgs);
+        Assert.True(saveArgs.Handled);
+        Assert.Equal(1, saveClicks);
+    }
+
+    [Fact]
+    public void RuntimeWindowRejectsDuplicateKeyboardAccelerators()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Actions">
+                    <Button.Flyout>
+                        <MenuFlyoutItem Text="First">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="O" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Second">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="O" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                    </Button.Flyout>
+                </Button>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("assigned to more than one menu item", exception.Message);
     }
 
     [Fact]
