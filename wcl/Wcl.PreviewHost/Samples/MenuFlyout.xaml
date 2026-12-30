@@ -1,0 +1,14 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WCL MenuFlyout" Width="480" Height="280">
+    <StackPanel Margin="24" Spacing="12">
+        <TextBlock Text="Basic flyout menu" />
+        <Button Content="Open actions">
+            <Button.Flyout>
+                <MenuFlyoutItem Text="New document" />
+                <MenuFlyoutItem Text="Open document" />
+                <MenuFlyoutItem Text="Save" IsEnabled="False" />
+            </Button.Flyout>
+        </Button>
+        <TextBlock Text="The disabled entry demonstrates IsEnabled." />
+    </StackPanel>
+</Window>

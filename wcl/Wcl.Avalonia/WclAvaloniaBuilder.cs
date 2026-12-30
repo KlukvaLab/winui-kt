@@ -242,6 +242,7 @@ public sealed class WclAvaloniaBuilder
                 runtimeButton.Content = runtimeChild;
             }
             WireRuntimeEvents(runtimeButton, element);
+            ApplyRuntimeButtonFlyout(runtimeButton, element);
             return runtimeButton;
         }
         if (descriptor.Kind == WclControlKind.CheckBox)
@@ -433,6 +434,49 @@ public sealed class WclAvaloniaBuilder
         ApplyProperties(presenter, element);
         WireEvents(presenter, element, descriptor.Kind);
         return presenter;
+    }
+
+    private void ApplyRuntimeButtonFlyout(WclAvaloniaButtonProxy button, WclElement element)
+    {
+        var declarations = element.PropertyElements.Where(item => item.Name == "Flyout").ToArray();
+        if (declarations.Length > 1)
+            throw new WclException("Button can declare Flyout only once.", element.Source);
+        if (declarations.Length == 0) return;
+
+        var declaration = declarations[0];
+        if (declaration.Items.Count == 0)
+            throw new WclException("Button.Flyout must contain at least one MenuFlyoutItem.", declaration.Source);
+
+        var menu = new StackPanel { Spacing = 2 };
+        foreach (var item in declaration.Items)
+        {
+            var descriptor = WclCompatibilityRegistry.Resolve(item);
+            if (descriptor.Kind != WclControlKind.MenuFlyoutItem || item.Children.Count != 0 || item.PropertyElements.Count != 0)
+                throw new WclException("Button.Flyout can contain only leaf MenuFlyoutItem elements.", item.Source);
+            var text = item.FindProperty("Text")
+                ?? throw new WclException("MenuFlyoutItem requires a Text attribute.", item.Source);
+            if (text.BindingReference is not null || text.StaticResourceReference is not null || text.DynamicResourceReference is not null)
+                throw new WclException("MenuFlyoutItem Text must be a literal string in this WCL subset.", text.Source);
+            var nativeItem = new Wcl.Controls.WclMenuFlyoutItem { Header = text.Value };
+            if (item.FindProperty("IsEnabled") is { } enabled)
+            {
+                if (!bool.TryParse(enabled.Value, out var isEnabled))
+                    throw new WclException("MenuFlyoutItem IsEnabled must be a Boolean.", enabled.Source);
+                nativeItem.IsEnabled = isEnabled;
+            }
+            foreach (var xamlEvent in item.Events)
+            {
+                if (xamlEvent.Name != "Click")
+                    throw new WclException($"Event '{xamlEvent.Name}' is not supported on MenuFlyoutItem.", xamlEvent.Source);
+                if (eventHandlerResolver is null)
+                    throw new WclException($"Click handler '{xamlEvent.HandlerName}' requires an event resolver.", xamlEvent.Source);
+                var handler = eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, item);
+                nativeItem.Click += (_, args) => handler(nativeItem, args);
+            }
+            menu.Children.Add(nativeItem);
+        }
+
+        button.NativeControl.Flyout = new Flyout { Content = menu };
     }
 
     private static IReadOnlyList<WclListViewItemData> ParseRuntimeListViewItems(WclElement listView)

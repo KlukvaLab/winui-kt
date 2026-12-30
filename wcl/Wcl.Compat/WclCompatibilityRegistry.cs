@@ -18,7 +18,8 @@ public enum WclControlKind
     ListView,
     ListViewItem,
     ScrollViewer,
-    TextBox
+    TextBox,
+    MenuFlyoutItem
 }
 
 public sealed record WclTypeDescriptor(
@@ -57,7 +58,7 @@ public static class WclCompatibilityRegistry
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["Button"] = Create("Button", "WCL.Button", WclControlKind.Button,
                 new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Content",
-                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
+                    "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility", "Flyout" },
                 new[] { "Click" }),
             ["CheckBox"] = Create("CheckBox", "WCL.CheckBox", WclControlKind.CheckBox,
                 new[] { "Style", "Width", "Height", "Margin", "Content", "Foreground", "IsChecked",
@@ -82,6 +83,8 @@ public static class WclCompatibilityRegistry
                 new[] { "Style", "Width", "Height", "Margin", "Content", "HorizontalScrollBarVisibility",
                     "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "HorizontalAlignment",
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
+            ["MenuFlyoutItem"] = Create("MenuFlyoutItem", "WCL.MenuFlyoutItem", WclControlKind.MenuFlyoutItem,
+                new[] { "Text", "IsEnabled" }, new[] { "Click" }),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
                 new[] { "Style", "Width", "Height", "Margin", "Padding", "Background", "Foreground", "Text", "TextWrapping", "AcceptsReturn",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" })
@@ -121,6 +124,9 @@ public static class WclCompatibilityRegistry
                 propertyElement.Name is "RowDefinitions" or "ColumnDefinitions";
             var isResources = propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "Resources";
+            var isButtonFlyout = descriptor.Kind == WclControlKind.Button &&
+                propertyElement.OwnerType == "Button" && propertyElement.Name == "Flyout" &&
+                propertyElement.Items.Count > 0;
             var isContentTemplate = (descriptor.Kind is WclControlKind.Button or WclControlKind.ContentPresenter) &&
                 propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "ContentTemplate" &&
@@ -132,7 +138,7 @@ public static class WclCompatibilityRegistry
             var isVisualStateGroups = propertyElement.OwnerType == "VisualStateManager" &&
                 propertyElement.Name == "VisualStateGroups" &&
                 propertyElement.VisualStateGroups is not null;
-            if (!isGridDefinitions && !isResources && !isContentTemplate && !isControlTemplate && !isVisualStateGroups)
+            if (!isGridDefinitions && !isResources && !isContentTemplate && !isControlTemplate && !isVisualStateGroups && !isButtonFlyout)
             {
                 throw new WclException(
                     $"Property element '{propertyElement.OwnerType}.{propertyElement.Name}' is not supported on '{element.TypeName}'.",

@@ -167,3 +167,12 @@ Grid's weighted Star tracks account for `RowSpacing` and `ColumnSpacing` during 
 
 
 Binding lifecycle is explicitly disposable: `DisposeBindings()` walks a FrameworkElement subtree, generated DataTemplate visuals are cleaned up when replaced, and `BuildRuntimeWindow` disposes the runtime root when the native Window closes. A failed initial path read or target apply rolls back any subscriptions established while constructing the binding; TwoWay target-value subscriptions are added only after the initial source value succeeds; only explicit platform-origin changes write back to the source.
+
+### Menu flyouts
+
+The runtime builder supports a bounded `Button.Flyout` subset with static
+`MenuFlyoutItem` entries. Each entry requires literal `Text`, optionally accepts
+`IsEnabled`, and may declare a `Click` handler resolved by the host. Avalonia's
+native `Flyout` and `MenuItem` provide popup and menu interaction. Nested menus,
+separators, icons, toggle items and dynamic collections are not supported. The
+feature is available through `BuildRuntimeWindow`, not the legacy direct builder.

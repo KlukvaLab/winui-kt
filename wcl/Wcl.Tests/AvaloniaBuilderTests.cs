@@ -48,6 +48,38 @@ public sealed class AvaloniaBuilderTests
 
 
     [Fact]
+    public void RuntimeButtonMaterializesFlyoutMenuItems()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="Actions">
+                        <Button.Flyout>
+                            <MenuFlyoutItem Text="Open" />
+                            <MenuFlyoutItem Text="Unavailable" IsEnabled="False" />
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(
+            runtimeButton.GetType().GetProperty("NativeControl")!.GetValue(runtimeButton));
+        var flyout = Assert.IsType<Flyout>(nativeButton.Flyout);
+        var menu = Assert.IsType<StackPanel>(flyout.Content);
+        var items = menu.Children.Cast<MenuItem>().ToArray();
+
+        Assert.Equal(2, items.Length);
+        Assert.Equal("Open", items[0].Header);
+        Assert.True(items[0].IsEnabled);
+        Assert.Equal("Unavailable", items[1].Header);
+        Assert.False(items[1].IsEnabled);
+    }
+
+    [Fact]
     public void RuntimeBuilderMaterializesVisualStatesAndAppliesTypedSetters()
     {
         const string xaml = """

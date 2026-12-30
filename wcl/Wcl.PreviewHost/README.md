@@ -77,3 +77,15 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## TextBox visual layer
 
 `Samples/TextBox.xaml` demonstrates the WCL TextBox palette, caret/selection colors, disabled state and a multiline editor. `TextWrapping="Wrap"` is applied to both the editable TextBox and the explanatory TextBlock. The TextBox also sets `AcceptsReturn="True"`, because wrapping an editable control requires multiline input to be enabled; `TextWrapping` alone does not turn a single-line editor into a multiline editor. The visual layer targets only `WclTextBox` instances and styles the native Fluent template's `PART_BorderElement`; it does not replace Avalonia's `PART_TextPresenter` or scrolling/editing behavior.
+
+
+## MenuFlyout sample
+
+`Samples/MenuFlyout.xaml` demonstrates a `Button.Flyout` property element containing
+static `MenuFlyoutItem` entries. The Avalonia backend maps the flyout to a native
+`Flyout` and menu entries to native `MenuItem` controls, preserving popup placement,
+keyboard interaction and enabled state. `Text` must be a literal string; `IsEnabled`
+is optional. `Click` handlers can be resolved through the explicit event resolver.
+Nested submenus, icons, separators, toggle items, dynamic item collections and
+standalone flyouts are not implemented. This feature is currently materialized by
+`BuildRuntimeWindow`; the legacy direct `BuildWindow` path does not create flyouts.
