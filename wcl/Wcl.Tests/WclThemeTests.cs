@@ -42,6 +42,39 @@ public sealed class WclThemeTests
     }
 
     [Fact]
+    public void MetricsProvideSharedGeometryForBothThemeVariants()
+    {
+        var metrics = WclMetrics.Default;
+
+        Assert.Equal(32, metrics.ButtonMinHeight);
+        Assert.Equal(64, metrics.ButtonMinWidth);
+        Assert.Equal(new Thickness(12, 6), metrics.ButtonPadding);
+        Assert.Equal(28, metrics.CheckBoxMinHeight);
+        Assert.Equal(18, metrics.CheckBoxIndicatorSize);
+        Assert.Equal(32, metrics.InputMinHeight);
+        Assert.Equal(120, metrics.ComboBoxMinWidth);
+        Assert.Equal(new Thickness(10, 6), metrics.InputPadding);
+        Assert.Equal(32, metrics.ComboBoxItemMinHeight);
+        Assert.Equal(new CornerRadius(4), metrics.ControlCornerRadius);
+        Assert.Equal(new CornerRadius(3), metrics.ItemCornerRadius);
+        Assert.Equal(new Thickness(1), metrics.BorderThickness);
+        Assert.Equal(new Thickness(2), metrics.FocusBorderThickness);
+    }
+
+    [Fact]
+    public void ApplyPublishesTypedGeometryResources()
+    {
+        var application = Application.Current!;
+        WclTheme.Apply(application, WclThemeVariant.Light);
+
+        Assert.Equal(32d, Assert.IsType<double>(application.Resources["Wcl.ButtonMinHeight"]));
+        Assert.Equal(new Thickness(12, 6), Assert.IsType<Thickness>(application.Resources["Wcl.ButtonPadding"]));
+        Assert.Equal(new CornerRadius(4), Assert.IsType<CornerRadius>(application.Resources["Wcl.ControlCornerRadius"]));
+        Assert.Equal(new Thickness(1), Assert.IsType<Thickness>(application.Resources["Wcl.BorderThickness"]));
+        Assert.Equal(new Thickness(2), Assert.IsType<Thickness>(application.Resources["Wcl.FocusBorderThickness"]));
+    }
+
+    [Fact]
     public void PaletteRejectsUnknownThemeVariant()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => WclPalette.For((WclThemeVariant)99));

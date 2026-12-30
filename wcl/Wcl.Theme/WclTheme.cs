@@ -31,6 +31,7 @@ public static class WclTheme
             variant == WclThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
 
         var palette = WclPalette.For(variant);
+        var metrics = WclMetrics.Default;
 
         application.Resources["Wcl.WindowBackground"] = new SolidColorBrush(Color.Parse(palette.WindowBackground));
         application.Resources["Wcl.Surface"] = new SolidColorBrush(Color.Parse(palette.Surface));
@@ -42,19 +43,34 @@ public static class WclTheme
         application.Resources["Wcl.DisabledSurface"] = new SolidColorBrush(Color.Parse(palette.DisabledSurface));
         application.Resources["Wcl.DisabledForeground"] = new SolidColorBrush(Color.Parse(palette.DisabledForeground));
         application.Resources["Wcl.Selection"] = new SolidColorBrush(Color.Parse(palette.Selection));
+        application.Resources["Wcl.ButtonMinHeight"] = metrics.ButtonMinHeight;
+        application.Resources["Wcl.ButtonMinWidth"] = metrics.ButtonMinWidth;
+        application.Resources["Wcl.ButtonPadding"] = metrics.ButtonPadding;
+        application.Resources["Wcl.CheckBoxMinHeight"] = metrics.CheckBoxMinHeight;
+        application.Resources["Wcl.CheckBoxIndicatorSize"] = metrics.CheckBoxIndicatorSize;
+        application.Resources["Wcl.CheckBoxIndicatorCornerRadius"] = metrics.CheckBoxIndicatorCornerRadius;
+        application.Resources["Wcl.InputMinHeight"] = metrics.InputMinHeight;
+        application.Resources["Wcl.ComboBoxMinWidth"] = metrics.ComboBoxMinWidth;
+        application.Resources["Wcl.InputPadding"] = metrics.InputPadding;
+        application.Resources["Wcl.ComboBoxItemMinHeight"] = metrics.ComboBoxItemMinHeight;
+        application.Resources["Wcl.ComboBoxItemPadding"] = metrics.ComboBoxItemPadding;
+        application.Resources["Wcl.ControlCornerRadius"] = metrics.ControlCornerRadius;
+        application.Resources["Wcl.ItemCornerRadius"] = metrics.ItemCornerRadius;
+        application.Resources["Wcl.BorderThickness"] = metrics.BorderThickness;
+        application.Resources["Wcl.FocusBorderThickness"] = metrics.FocusBorderThickness;
 
         application.Styles.Add(new Style(selector => selector.OfType<WclButton>())
         {
             Setters =
             {
-                new Setter(Layoutable.MinHeightProperty, 32d),
-                new Setter(Layoutable.MinWidthProperty, 64d),
-                new Setter(TemplatedControl.PaddingProperty, new Thickness(12, 6)),
+                new Setter(Layoutable.MinHeightProperty, metrics.ButtonMinHeight),
+                new Setter(Layoutable.MinWidthProperty, metrics.ButtonMinWidth),
+                new Setter(TemplatedControl.PaddingProperty, metrics.ButtonPadding),
                 new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
                 new Setter(TemplatedControl.ForegroundProperty, Brushes.White),
                 new Setter(TemplatedControl.BorderBrushProperty, Brushes.Transparent),
-                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
-                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4)),
+                new Setter(TemplatedControl.BorderThicknessProperty, metrics.BorderThickness),
+                new Setter(TemplatedControl.CornerRadiusProperty, metrics.ControlCornerRadius),
                 new Setter(TemplatedControl.TemplateProperty, CreateButtonTemplate())
             }
         });
@@ -74,7 +90,7 @@ public static class WclTheme
             Setters =
             {
                 new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
-                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(2))
+                new Setter(TemplatedControl.BorderThicknessProperty, metrics.FocusBorderThickness)
             }
         });
 
@@ -92,9 +108,9 @@ public static class WclTheme
         {
             Setters =
             {
-                new Setter(Layoutable.MinHeightProperty, 28d),
+                new Setter(Layoutable.MinHeightProperty, metrics.CheckBoxMinHeight),
                 new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
-                new Setter(TemplatedControl.TemplateProperty, CreateCheckBoxTemplate(checkBoxAccent, new SolidColorBrush(Color.Parse(palette.Border))))
+                new Setter(TemplatedControl.TemplateProperty, CreateCheckBoxTemplate(checkBoxAccent, new SolidColorBrush(Color.Parse(palette.Border)), metrics))
             }
         });
 
@@ -109,14 +125,14 @@ public static class WclTheme
         {
             Setters =
             {
-                new Setter(Layoutable.MinHeightProperty, 32d),
-                new Setter(Layoutable.MinWidthProperty, 120d),
-                new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
+                new Setter(Layoutable.MinHeightProperty, metrics.InputMinHeight),
+                new Setter(Layoutable.MinWidthProperty, metrics.ComboBoxMinWidth),
+                new Setter(TemplatedControl.PaddingProperty, metrics.InputPadding),
                 new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
                 new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
                 new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Border))),
-                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
-                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4))
+                new Setter(TemplatedControl.BorderThicknessProperty, metrics.BorderThickness),
+                new Setter(TemplatedControl.CornerRadiusProperty, metrics.ControlCornerRadius)
             }
         });
 
@@ -135,7 +151,7 @@ public static class WclTheme
             Setters =
             {
                 new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
-                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(2))
+                new Setter(TemplatedControl.BorderThicknessProperty, metrics.FocusBorderThickness)
             }
         });
 
@@ -149,11 +165,11 @@ public static class WclTheme
         {
             Setters =
             {
-                new Setter(Layoutable.MinHeightProperty, 32d),
-                new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
+                new Setter(Layoutable.MinHeightProperty, metrics.ComboBoxItemMinHeight),
+                new Setter(TemplatedControl.PaddingProperty, metrics.ComboBoxItemPadding),
                 new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
                 new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
-                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(3))
+                new Setter(TemplatedControl.CornerRadiusProperty, metrics.ItemCornerRadius)
             }
         });
 
@@ -180,13 +196,13 @@ public static class WclTheme
         {
             Setters =
             {
-                new Setter(Layoutable.MinHeightProperty, 32d),
-                new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 6)),
+                new Setter(Layoutable.MinHeightProperty, metrics.InputMinHeight),
+                new Setter(TemplatedControl.PaddingProperty, metrics.InputPadding),
                 new Setter(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
                 new Setter(TemplatedControl.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground))),
                 new Setter(TemplatedControl.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Border))),
-                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
-                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(4)),
+                new Setter(TemplatedControl.BorderThicknessProperty, metrics.BorderThickness),
+                new Setter(TemplatedControl.CornerRadiusProperty, metrics.ControlCornerRadius),
                 new Setter(TextBox.CaretBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
                 new Setter(TextBox.SelectionBrushProperty, new SolidColorBrush(Color.Parse(palette.Selection))),
                 new Setter(TextBox.SelectionForegroundBrushProperty, Brushes.White)
@@ -202,8 +218,8 @@ public static class WclTheme
             {
                 new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.Parse(palette.Surface))),
                 new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Border))),
-                new Setter(Border.BorderThicknessProperty, new Thickness(1)),
-                new Setter(Border.CornerRadiusProperty, new CornerRadius(4))
+                new Setter(Border.BorderThicknessProperty, metrics.BorderThickness),
+                new Setter(Border.CornerRadiusProperty, metrics.ControlCornerRadius)
             }
         });
 
@@ -213,7 +229,7 @@ public static class WclTheme
             Setters =
             {
                 new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.Parse(palette.Accent))),
-                new Setter(Border.BorderThicknessProperty, new Thickness(2))
+                new Setter(Border.BorderThicknessProperty, metrics.FocusBorderThickness)
             }
         });
 
@@ -224,7 +240,7 @@ public static class WclTheme
         });
     }
 
-    private static FuncControlTemplate<WclCheckBox> CreateCheckBoxTemplate(IBrush accent, IBrush borderBrush) =>
+    private static FuncControlTemplate<WclCheckBox> CreateCheckBoxTemplate(IBrush accent, IBrush borderBrush, WclMetrics metrics) =>
         new((checkBox, nameScope) =>
         {
             var checkmark = new Avalonia.Controls.Shapes.Path
@@ -242,10 +258,10 @@ public static class WclTheme
             var indicator = new Border
             {
                 Name = "PART_Indicator",
-                Width = 18,
-                Height = 18,
-                CornerRadius = new CornerRadius(3),
-                BorderThickness = new Thickness(1),
+                Width = metrics.CheckBoxIndicatorSize,
+                Height = metrics.CheckBoxIndicatorSize,
+                CornerRadius = metrics.CheckBoxIndicatorCornerRadius,
+                BorderThickness = metrics.BorderThickness,
                 BorderBrush = uncheckedBorder,
                 Background = Brushes.Transparent,
                 Child = checkmark
@@ -267,11 +283,11 @@ public static class WclTheme
             checkBox.GotFocus += (_, _) =>
             {
                 indicator.BorderBrush = accent;
-                indicator.BorderThickness = new Thickness(2);
+                indicator.BorderThickness = metrics.FocusBorderThickness;
             };
             checkBox.LostFocus += (_, _) =>
             {
-                indicator.BorderThickness = new Thickness(1);
+                indicator.BorderThickness = metrics.BorderThickness;
                 UpdateCheckVisual();
             };
             UpdateCheckVisual();
