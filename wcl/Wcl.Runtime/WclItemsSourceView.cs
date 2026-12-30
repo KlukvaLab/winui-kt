@@ -1,0 +1,87 @@
+using System.Collections;
+using System.Collections.Specialized;
+using System.Globalization;
+using System.Reflection;
+
+namespace Wcl.Runtime;
+
+/// <summary>
+/// Backend-neutral snapshot and display projection for controls backed by ItemsSource.
+/// Selection and control-specific item wrappers remain the responsibility of each control.
+/// </summary>
+public sealed class WclItemsSourceView
+{
+    private IEnumerable? _itemsSource;
+    private INotifyCollectionChanged? _observedSource;
+    private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
+    private IReadOnlyList<string> _displayValues = Array.Empty<string>();
+    private string _displayMemberPath = string.Empty;
+
+    public event EventHandler? Changed;
+
+    public IEnumerable? ItemsSource
+    {
+        get => _itemsSource;
+        set
+        {
+            if (ReferenceEquals(_itemsSource, value)) return;
+            if (_observedSource is not null) _observedSource.CollectionChanged -= OnCollectionChanged;
+            _itemsSource = value;
+            _observedSource = value as INotifyCollectionChanged;
+            if (_observedSource is not null) _observedSource.CollectionChanged += OnCollectionChanged;
+            Refresh();
+        }
+    }
+
+    public string DisplayMemberPath
+    {
+        get => _displayMemberPath;
+        set
+        {
+            value ??= string.Empty;
+            if (string.Equals(_displayMemberPath, value, StringComparison.Ordinal)) return;
+            _displayMemberPath = value;
+            Refresh();
+        }
+    }
+
+    public IReadOnlyList<object?> SourceItems => _sourceItems;
+    public IReadOnlyList<string> DisplayValues => _displayValues;
+
+    /// <summary>Replaces the current source with a static snapshot and detaches collection notifications.</summary>
+    public void SetStaticItems(IEnumerable<object?> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (_observedSource is not null) _observedSource.CollectionChanged -= OnCollectionChanged;
+        _observedSource = null;
+        _itemsSource = null;
+        SetSnapshot(items);
+    }
+
+    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs args) => Refresh();
+
+    private void Refresh() => SetSnapshot(_itemsSource is null ? Array.Empty<object?>() : _itemsSource.Cast<object?>());
+
+    private void SetSnapshot(IEnumerable<object?> items)
+    {
+        var source = items.ToArray();
+        _sourceItems = Array.AsReadOnly(source);
+        _displayValues = Array.AsReadOnly(source.Select(ResolveDisplayValue).ToArray());
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private string ResolveDisplayValue(object? item)
+    {
+        if (item is null) return string.Empty;
+        if (string.IsNullOrWhiteSpace(_displayMemberPath)) return item.ToString() ?? string.Empty;
+
+        object? value = item;
+        foreach (var segment in _displayMemberPath.Split('.', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (value is null) break;
+            var property = value.GetType().GetProperty(segment, BindingFlags.Instance | BindingFlags.Public);
+            value = property?.GetValue(value);
+        }
+        return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+}

@@ -180,3 +180,8 @@ dotnet run --project Wcl.PreviewHost
 - [x] Extend `ListView` with live OneWay `ItemsSource`, observable collection updates, `DisplayMemberPath` and inline `ItemTemplate` data bindings. Avalonia preserves original source objects in its item collection; the backend-neutral runtime exposes `SelectedSourceItem` for retrieving the original object by selected index while retaining `SelectedItem` as a display snapshot. SelectedIndex synchronizes from native selection. Multi-selection, grouping, virtualization and cross-thread dispatch remain deferred.
 
 - [x] Extend `ComboBox` with live OneWay `ItemsSource`, observable collection refresh, `DisplayMemberPath`, inline `ItemTemplate`/`DataTemplate`, original source-item access through `SelectedSourceItem`, and bidirectional native `SelectedIndex` synchronization. Multi-selection and cross-thread collection dispatch remain deferred.
+
+
+### Shared list-source model (implemented)
+
+`Wcl.Runtime.WclItemsSourceView` now centralizes `ItemsSource` snapshots, `INotifyCollectionChanged` subscription lifecycle, source replacement, static-item snapshots, and dotted `DisplayMemberPath` projection. `ItemsControl`, `ListView`, and `ComboBox` consume this model while keeping control-specific item records, templates, and selection behavior. Follow-up candidates: item-level `INotifyPropertyChanged` refresh, preserving selection by source-object identity when collection entries move, and UI-thread dispatch for collection notifications.

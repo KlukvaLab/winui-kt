@@ -209,12 +209,13 @@ public class WclListView : WclControl
     public static readonly WclRoutedEvent SelectionChangedEvent =
         WclRoutedEvent.Register<WclListView>("SelectionChanged", WclRoutingStrategy.Bubble);
 
+    public WclListView() => _itemsView.Changed += OnItemsViewChanged;
+
+    private void OnItemsViewChanged(object? sender, EventArgs args) => RefreshItemsSource();
+
     private IReadOnlyList<WclListViewItemData> _items = Array.AsReadOnly(Array.Empty<WclListViewItemData>());
-    private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
-    private System.Collections.IEnumerable? _itemsSource;
+    private readonly WclItemsSourceView _itemsView = new();
     private WclDataTemplate? _itemTemplate;
-    private string _displayMemberPath = string.Empty;
-    private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
 
     public WclDataTemplate? ItemTemplate
     {
@@ -222,27 +223,11 @@ public class WclListView : WclControl
         set { if (ReferenceEquals(_itemTemplate, value)) return; _itemTemplate = value; NotifyStateChanged(); }
     }
 
-    public string DisplayMemberPath
-    {
-        get => _displayMemberPath;
-        set { value ??= string.Empty; if (_displayMemberPath == value) return; _displayMemberPath = value; RefreshItemsSource(); }
-    }
+    public string DisplayMemberPath { get => _itemsView.DisplayMemberPath; set => _itemsView.DisplayMemberPath = value; }
 
-    public IReadOnlyList<object?> SourceItems => _sourceItems;
+    public IReadOnlyList<object?> SourceItems => _itemsView.SourceItems;
 
-    public System.Collections.IEnumerable? ItemsSource
-    {
-        get => _itemsSource;
-        set
-        {
-            if (ReferenceEquals(_itemsSource, value)) return;
-            if (_observedSource is not null) _observedSource.CollectionChanged -= OnSourceCollectionChanged;
-            _itemsSource = value;
-            _observedSource = value as System.Collections.Specialized.INotifyCollectionChanged;
-            if (_observedSource is not null) _observedSource.CollectionChanged += OnSourceCollectionChanged;
-            RefreshItemsSource();
-        }
-    }
+    public System.Collections.IEnumerable? ItemsSource { get => _itemsView.ItemsSource; set => _itemsView.ItemsSource = value; }
 
     /// <summary>Gets the immutable snapshot of the ListView's static items.</summary>
     public IReadOnlyList<WclListViewItemData> Items => _items;
@@ -264,7 +249,7 @@ public class WclListView : WclControl
 
     /// <summary>Gets the original ItemsSource object at the selected index, or the static item when no source is active.</summary>
     public object? SelectedSourceItem =>
-        SelectedIndex >= 0 && SelectedIndex < _sourceItems.Count ? _sourceItems[SelectedIndex] : null;
+        SelectedIndex >= 0 && SelectedIndex < _itemsView.SourceItems.Count ? _itemsView.SourceItems[SelectedIndex] : null;
 
     /// <summary>Replaces all static items while retaining a valid selected index.</summary>
     public void SetItems(IEnumerable<WclListViewItemData> items)
@@ -280,7 +265,7 @@ public class WclListView : WclControl
         if (oldIndex >= replacement.Length)
             SelectedIndex = -1;
 
-        _sourceItems = replacement.Cast<object?>().ToArray();
+        _itemsView.SetStaticItems(replacement);
         _items = Array.AsReadOnly(replacement);
         if (oldIndex >= 0 && oldIndex < replacement.Length && !Equals(oldItem, SelectedItem))
             RaiseSelectionChanged(oldIndex, oldIndex, oldItem, SelectedItem);
@@ -288,34 +273,13 @@ public class WclListView : WclControl
         NotifyStateChanged();
     }
 
-    private void OnSourceCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) => RefreshItemsSource();
-
     private void RefreshItemsSource()
     {
-        if (_itemsSource is null)
-        {
-            _sourceItems = Array.Empty<object?>();
-            _items = Array.AsReadOnly(Array.Empty<WclListViewItemData>());
-            if (SelectedIndex >= 0) SelectedIndex = -1;
-            NotifyStateChanged();
-            return;
-        }
-        var sourceItems = _itemsSource.Cast<object?>().ToArray();
-        var replacement = sourceItems.Select(item => new WclListViewItemData(ResolveDisplayValue(item), item is not null)).ToArray();
+        var replacement = _itemsView.DisplayValues
+            .Select((value, index) => new WclListViewItemData(value, _itemsView.SourceItems[index] is not null)).ToArray();
         if (SelectedIndex >= replacement.Length) SelectedIndex = -1;
-        _sourceItems = sourceItems;
         _items = Array.AsReadOnly(replacement);
         NotifyStateChanged();
-    }
-
-    private string ResolveDisplayValue(object? item)
-    {
-        if (item is null) return string.Empty;
-        if (string.IsNullOrWhiteSpace(DisplayMemberPath)) return item.ToString() ?? string.Empty;
-        object? value = item;
-        foreach (var segment in DisplayMemberPath.Split('.'))
-            value = value?.GetType().GetProperty(segment)?.GetValue(value);
-        return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)
@@ -344,10 +308,10 @@ public sealed record WclItemsControlItem(string Text);
 public class WclItemsControl : WclControl
 {
     private IReadOnlyList<WclItemsControlItem> _items = Array.AsReadOnly(Array.Empty<WclItemsControlItem>());
-    private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
-    private System.Collections.IEnumerable? _itemsSource;
+    private readonly WclItemsSourceView _itemsView = new();
     private WclDataTemplate? _itemTemplate;
-    private string _displayMemberPath = string.Empty;
+
+    public WclItemsControl() => _itemsView.Changed += OnItemsViewChanged;
 
     /// <summary>Gets or sets the template used to materialize each source item.</summary>
     public WclDataTemplate? ItemTemplate
@@ -359,44 +323,33 @@ public class WclItemsControl : WclControl
     /// <summary>Gets or sets the property path used to display source items when no ItemTemplate is set.</summary>
     public string DisplayMemberPath
     {
-        get => _displayMemberPath;
-        set { value ??= string.Empty; if (_displayMemberPath == value) return; _displayMemberPath = value; NotifyStateChanged(); }
+        get => _itemsView.DisplayMemberPath;
+        set => _itemsView.DisplayMemberPath = value;
     }
 
     /// <summary>Gets the current source objects without converting them to display text.</summary>
-    public IReadOnlyList<object?> SourceItems => _itemsSource?.Cast<object?>().ToArray() ?? Array.Empty<object?>();
+    public IReadOnlyList<object?> SourceItems => _itemsView.SourceItems;
 
     /// <summary>Gets the immutable snapshot of the currently presented text items.</summary>
     public IReadOnlyList<WclItemsControlItem> Items => _items;
 
     /// <summary>Gets or sets the enumerable source. Observable collections are tracked for changes.</summary>
-    public System.Collections.IEnumerable? ItemsSource
-    {
-        get => _itemsSource;
-        set
-        {
-            if (ReferenceEquals(_itemsSource, value)) return;
-            if (_observedSource is not null) _observedSource.CollectionChanged -= OnSourceCollectionChanged;
-            _itemsSource = value;
-            _observedSource = value as System.Collections.Specialized.INotifyCollectionChanged;
-            if (_observedSource is not null) _observedSource.CollectionChanged += OnSourceCollectionChanged;
-            RefreshItemsSource();
-        }
-    }
+    public System.Collections.IEnumerable? ItemsSource { get => _itemsView.ItemsSource; set => _itemsView.ItemsSource = value; }
 
     /// <summary>Replaces all static text items and clears any bound source.</summary>
     public void SetItems(IEnumerable<WclItemsControlItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         ItemsSource = null;
-        SetSnapshot(items);
+        var replacement = items.ToArray();
+        _itemsView.SetStaticItems(replacement.Cast<object?>());
+        SetSnapshot(replacement);
     }
 
-    private void OnSourceCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) => RefreshItemsSource();
-
-    private void RefreshItemsSource() => SetSnapshot(_itemsSource is null
-        ? Array.Empty<WclItemsControlItem>()
-        : _itemsSource.Cast<object?>().Select(item => new WclItemsControlItem(item?.ToString() ?? string.Empty)));
+    private void OnItemsViewChanged(object? sender, EventArgs args)
+    {
+        SetSnapshot(_itemsView.SourceItems.Select(item => new WclItemsControlItem(item?.ToString() ?? string.Empty)));
+    }
 
     private void SetSnapshot(IEnumerable<WclItemsControlItem> items)
     {
@@ -443,12 +396,11 @@ public class WclComboBox : WclControl
     public static readonly WclRoutedEvent SelectionChangedEvent =
         WclRoutedEvent.Register<WclComboBox>("SelectionChanged", WclRoutingStrategy.Bubble);
 
+    public WclComboBox() => _itemsView.Changed += OnItemsViewChanged;
+
     private IReadOnlyList<WclComboBoxItemData> _items = Array.AsReadOnly(Array.Empty<WclComboBoxItemData>());
-    private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
-    private System.Collections.IEnumerable? _itemsSource;
+    private readonly WclItemsSourceView _itemsView = new();
     private WclDataTemplate? _itemTemplate;
-    private string _displayMemberPath = string.Empty;
-    private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
 
     public WclDataTemplate? ItemTemplate
     {
@@ -456,27 +408,11 @@ public class WclComboBox : WclControl
         set { if (ReferenceEquals(_itemTemplate, value)) return; _itemTemplate = value; NotifyStateChanged(); }
     }
 
-    public string DisplayMemberPath
-    {
-        get => _displayMemberPath;
-        set { value ??= string.Empty; if (_displayMemberPath == value) return; _displayMemberPath = value; RefreshItemsSource(); }
-    }
+    public string DisplayMemberPath { get => _itemsView.DisplayMemberPath; set => _itemsView.DisplayMemberPath = value; }
 
-    public IReadOnlyList<object?> SourceItems => _sourceItems;
+    public IReadOnlyList<object?> SourceItems => _itemsView.SourceItems;
 
-    public System.Collections.IEnumerable? ItemsSource
-    {
-        get => _itemsSource;
-        set
-        {
-            if (ReferenceEquals(_itemsSource, value)) return;
-            if (_observedSource is not null) _observedSource.CollectionChanged -= OnSourceCollectionChanged;
-            _itemsSource = value;
-            _observedSource = value as System.Collections.Specialized.INotifyCollectionChanged;
-            if (_observedSource is not null) _observedSource.CollectionChanged += OnSourceCollectionChanged;
-            RefreshItemsSource();
-        }
-    }
+    public System.Collections.IEnumerable? ItemsSource { get => _itemsView.ItemsSource; set => _itemsView.ItemsSource = value; }
 
     /// <summary>Gets the immutable display snapshot of ComboBox items.</summary>
     public IReadOnlyList<WclComboBoxItemData> Items => _items;
@@ -498,7 +434,7 @@ public class WclComboBox : WclControl
 
     /// <summary>Gets the original ItemsSource object at the selected index.</summary>
     public object? SelectedSourceItem =>
-        SelectedIndex >= 0 && SelectedIndex < _sourceItems.Count ? _sourceItems[SelectedIndex] : null;
+        SelectedIndex >= 0 && SelectedIndex < _itemsView.SourceItems.Count ? _itemsView.SourceItems[SelectedIndex] : null;
 
     /// <summary>Replaces all static items while preserving a still-valid selected index.</summary>
     public void SetItems(IEnumerable<WclComboBoxItemData> items)
@@ -511,41 +447,20 @@ public class WclComboBox : WclControl
         if (replacement.Any(item => item is null))
             throw new ArgumentException("ComboBox items cannot contain null entries.", nameof(items));
         if (oldIndex >= replacement.Length) SelectedIndex = -1;
-        _sourceItems = replacement.Cast<object?>().ToArray();
+        _itemsView.SetStaticItems(replacement);
         _items = Array.AsReadOnly(replacement);
         if (oldIndex >= 0 && oldIndex < replacement.Length && !Equals(oldItem, SelectedItem))
             RaiseSelectionChanged(oldIndex, oldIndex, oldItem, SelectedItem);
         NotifyStateChanged();
     }
 
-    private void OnSourceCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) => RefreshItemsSource();
-
-    private void RefreshItemsSource()
+    private void OnItemsViewChanged(object? sender, EventArgs args)
     {
-        if (_itemsSource is null)
-        {
-            _sourceItems = Array.Empty<object?>();
-            _items = Array.AsReadOnly(Array.Empty<WclComboBoxItemData>());
-            if (SelectedIndex >= 0) SelectedIndex = -1;
-            NotifyStateChanged();
-            return;
-        }
-        var sourceItems = _itemsSource.Cast<object?>().ToArray();
-        var replacement = sourceItems.Select(item => new WclComboBoxItemData(ResolveDisplayValue(item), item is not null)).ToArray();
+        var replacement = _itemsView.DisplayValues
+            .Select((value, index) => new WclComboBoxItemData(value, _itemsView.SourceItems[index] is not null)).ToArray();
         if (SelectedIndex >= replacement.Length) SelectedIndex = -1;
-        _sourceItems = sourceItems;
         _items = Array.AsReadOnly(replacement);
         NotifyStateChanged();
-    }
-
-    private string ResolveDisplayValue(object? item)
-    {
-        if (item is null) return string.Empty;
-        if (string.IsNullOrWhiteSpace(DisplayMemberPath)) return item.ToString() ?? string.Empty;
-        object? value = item;
-        foreach (var segment in DisplayMemberPath.Split('.'))
-            value = value?.GetType().GetProperty(segment)?.GetValue(value);
-        return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)
