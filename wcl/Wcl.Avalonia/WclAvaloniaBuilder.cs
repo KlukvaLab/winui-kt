@@ -533,6 +533,19 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException($"{item.TypeName} IsEnabled must be a Boolean.", enabled.Source);
             nativeItem.IsEnabled = isEnabled;
         }
+        if (item.FindProperty("KeyboardAcceleratorTextOverride") is { } acceleratorText)
+        {
+            if (acceleratorText.BindingReference is not null || acceleratorText.StaticResourceReference is not null || acceleratorText.DynamicResourceReference is not null)
+                throw new WclException($"{item.TypeName} KeyboardAcceleratorTextOverride must be a literal string in this WCL subset.", acceleratorText.Source);
+            try
+            {
+                nativeItem.InputGesture = KeyGesture.Parse(acceleratorText.Value);
+            }
+            catch (FormatException exception)
+            {
+                throw new WclException($"{item.TypeName} KeyboardAcceleratorTextOverride is not a valid key gesture: {exception.Message}", acceleratorText.Source);
+            }
+        }
         if ((isToggleItem || isRadioItem) && item.FindProperty("IsChecked") is { } checkedProperty)
         {
             if (!bool.TryParse(checkedProperty.Value, out var isChecked))

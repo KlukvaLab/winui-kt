@@ -55,7 +55,7 @@ public sealed class AvaloniaBuilderTests
                 <Grid>
                     <Button Content="Actions">
                         <Button.Flyout>
-                            <MenuFlyoutItem Text="Open" />
+                            <MenuFlyoutItem Text="Open" KeyboardAcceleratorTextOverride="Ctrl+O" />
                             <MenuFlyoutItem Text="Unavailable" IsEnabled="False" />
                             <MenuFlyoutItem Text="Settings" Icon="⚙" />
                             <ToggleMenuFlyoutItem Text="Show grid" IsChecked="True" />
@@ -87,6 +87,7 @@ public sealed class AvaloniaBuilderTests
 
         Assert.Equal(7, items.Length);
         Assert.Equal("Open", Assert.IsAssignableFrom<MenuItem>(items[0]).Header);
+        Assert.NotNull(Assert.IsAssignableFrom<MenuItem>(items[0]).InputGesture);
         Assert.True(Assert.IsAssignableFrom<MenuItem>(items[0]).IsEnabled);
         Assert.Equal("Unavailable", Assert.IsAssignableFrom<MenuItem>(items[1]).Header);
         Assert.False(Assert.IsAssignableFrom<MenuItem>(items[1]).IsEnabled);
