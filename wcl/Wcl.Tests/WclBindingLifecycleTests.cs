@@ -92,6 +92,33 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void ElementNameAndRelativeSourceBindingsApplyRestrictedPropertyPolicy()
+    {
+        var scope = new WclNameScope();
+        var source = new WclTextBlock { DataContext = new BindingData("secret") };
+        scope.Register("Source", source);
+        var elementTarget = new WclTextBlock();
+        _ = WclBindingExpression.BindElementName(elementTarget, scope, "Source", "DataContext.Title",
+            value => elementTarget.Text = value?.ToString() ?? string.Empty,
+            fallbackValue: "blocked", hasFallbackValue: true,
+            propertyAccessPolicy: property => property.Name == "DataContext");
+
+        Assert.Equal("blocked", elementTarget.Text);
+
+        var grid = new WclGrid { Opacity = 0.4 };
+        var panel = new TestPanel();
+        var relativeTarget = new WclTextBlock();
+        panel.AddChild(relativeTarget);
+        grid.AddChild(panel);
+        _ = WclBindingExpression.BindRelativeSource(relativeTarget, "Grid", 1, "Opacity",
+            value => relativeTarget.Text = value?.ToString() ?? string.Empty,
+            fallbackValue: "blocked", hasFallbackValue: true,
+            propertyAccessPolicy: _ => false);
+
+        Assert.Equal("blocked", relativeTarget.Text);
+    }
+
+    [Fact]
     public void ReplacingDataTemplateContentDisposesBindingsFromPreviousVisual()
     {
         var template = new WclDataTemplate(item =>
