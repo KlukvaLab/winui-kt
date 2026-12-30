@@ -65,6 +65,61 @@
             </Button.Template>
         </Button>
 
+        <TextBlock Text="CheckBox states also update automatically, including the indeterminate state. Click the box repeatedly to cycle through its three values." />
+        <CheckBox IsThreeState="True" Width="360" Height="88">
+            <CheckBox.Template>
+                <ControlTemplate>
+                    <Border x:Name="CheckSurface" Padding="12">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Unchecked">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckStatus.Text" Value="Unchecked" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckStatus.Text" Value="Checked" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Indeterminate">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckStatus.Text" Value="Indeterminate" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckSurface.Opacity" Value="0.8" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckSurface.Opacity" Value="0.6" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckSurface.Opacity" Value="0.35" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Unfocused" />
+                                <VisualState x:Name="Focused" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Three-state CheckBox" />
+                            <TextBlock x:Name="CheckStatus" Text="Waiting for state" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </CheckBox.Template>
+        </CheckBox>
+
         <TextBlock Text="The interactive transition changes opacity only, keeping the label anchored while its text changes. The next button is intentionally disabled so the Disabled state can be inspected without affecting the interactive example above." />
         <Button Width="360" Height="64" IsEnabled="False">
             <Button.Template>

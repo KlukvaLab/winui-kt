@@ -1696,6 +1696,63 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeCheckBoxAutomaticallyUpdatesCheckStatesForAllThreeValues()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Grid>
+                    <CheckBox IsThreeState="True">
+                        <CheckBox.Template>
+                            <ControlTemplate>
+                                <Border>
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CheckStates">
+                                            <VisualState x:Name="Unchecked" />
+                                            <VisualState x:Name="Checked" />
+                                            <VisualState x:Name="Indeterminate" />
+                                        </VisualStateGroup>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal" />
+                                            <VisualState x:Name="PointerOver" />
+                                            <VisualState x:Name="Pressed" />
+                                            <VisualState x:Name="Disabled" />
+                                        </VisualStateGroup>
+                                        <VisualStateGroup x:Name="FocusStates">
+                                            <VisualState x:Name="Unfocused" />
+                                            <VisualState x:Name="Focused" />
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                </Border>
+                            </ControlTemplate>
+                        </CheckBox.Template>
+                    </CheckBox>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var checkBox = Assert.IsAssignableFrom<Wcl.Runtime.WclCheckBox>(presenter.RuntimeRoot.VisualChildren[0]);
+        var groups = WclVisualStateManager.GetVisualStateGroups(Assert.IsAssignableFrom<Wcl.Runtime.UIElement>(checkBox.PresentedContent));
+        var checkStates = Assert.Single(groups.Groups, group => group.Name == "CheckStates");
+        var commonStates = Assert.Single(groups.Groups, group => group.Name == "CommonStates");
+
+        Assert.Equal("Normal", commonStates.CurrentState?.Name);
+        Assert.Equal("Unchecked", checkStates.CurrentState?.Name);
+        checkBox.IsChecked = true;
+        Assert.Equal("Checked", checkStates.CurrentState?.Name);
+        checkBox.IsChecked = null;
+        Assert.Equal("Indeterminate", checkStates.CurrentState?.Name);
+        checkBox.IsChecked = false;
+        Assert.Equal("Unchecked", checkStates.CurrentState?.Name);
+        checkBox.IsEnabled = false;
+        Assert.Equal("Disabled", commonStates.CurrentState?.Name);
+        checkBox.IsEnabled = true;
+        Assert.Equal("Normal", commonStates.CurrentState?.Name);
+    }
+
+    [Fact]
     public void RuntimeCheckBoxRejectsVisualChildAlongsideControlTemplate()
     {
         const string xaml = """

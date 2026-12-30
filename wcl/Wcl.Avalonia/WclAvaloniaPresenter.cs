@@ -173,23 +173,73 @@ internal sealed class WclAvaloniaButtonProxy : WclButton, IWclAvaloniaRuntimeCon
 
 internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntimeControl
 {
+    private bool _isPointerOver;
+    private bool _isPressed;
+    private bool _isFocused;
+
     public WclAvaloniaCheckBoxProxy(global::Wcl.Controls.WclCheckBox nativeControl)
     {
         NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
-        StateChanged += (_, _) => SyncToNative();
+        StateChanged += (_, _) =>
+        {
+            SyncToNative();
+            UpdatePlatformVisualStates();
+        };
         NativeControl.PropertyChanged += (_, args) =>
         {
             if (args.Property == global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)
                 UpdateIsCheckedFromPlatform(NativeControl.IsChecked);
+            else if (args.Property == InputElement.IsEffectivelyEnabledProperty)
+                UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerEntered += (_, _) =>
+        {
+            _isPointerOver = true;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerExited += (_, _) =>
+        {
+            _isPointerOver = false;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerPressed += (_, _) =>
+        {
+            if (NativeControl.IsEffectivelyEnabled) _isPressed = true;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerReleased += (_, _) =>
+        {
+            _isPressed = false;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.PointerCaptureLost += (_, _) =>
+        {
+            _isPressed = false;
+            UpdatePlatformVisualStates();
         };
         NativeControl.Click += (_, _) => RaiseClick();
-        NativeControl.GotFocus += (_, _) => UpdateFocusState(true);
-        NativeControl.LostFocus += (_, _) => UpdateFocusState(false);
+        NativeControl.GotFocus += (_, _) =>
+        {
+            _isFocused = true;
+            UpdatePlatformVisualStates();
+        };
+        NativeControl.LostFocus += (_, _) =>
+        {
+            _isFocused = false;
+            UpdatePlatformVisualStates();
+        };
         SyncToNative();
+        UpdatePlatformVisualStates();
     }
 
     public global::Wcl.Controls.WclCheckBox NativeControl { get; }
     Control IWclAvaloniaRuntimeControl.NativeControl => NativeControl;
+
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        UpdatePlatformVisualStates();
+    }
 
     protected override WclSize MeasureOverride(WclSize availableSize)
     {
@@ -204,8 +254,22 @@ internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntim
         NativeControl.Arrange(new Rect(ArrangedRect.X, ArrangedRect.Y, finalSize.Width, finalSize.Height));
     }
 
-    private void UpdateFocusState(bool isFocused) =>
-        WclVisualStateManager.GoToState(this, "FocusStates", isFocused ? "Focused" : "Unfocused");
+    private void UpdatePlatformVisualStates()
+    {
+        var commonState = !NativeControl.IsEffectivelyEnabled ? "Disabled"
+            : _isPressed ? "Pressed"
+            : _isPointerOver ? "PointerOver"
+            : "Normal";
+        var checkState = IsChecked switch
+        {
+            true => "Checked",
+            null => "Indeterminate",
+            _ => "Unchecked"
+        };
+        WclVisualStateManager.GoToState(this, "CommonStates", commonState);
+        WclVisualStateManager.GoToState(this, "FocusStates", _isFocused ? "Focused" : "Unfocused");
+        WclVisualStateManager.GoToState(this, "CheckStates", checkState);
+    }
 
     private void SyncToNative()
     {

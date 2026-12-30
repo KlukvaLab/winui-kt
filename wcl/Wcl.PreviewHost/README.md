@@ -14,7 +14,7 @@ dotnet run -- --xaml Samples/VisualStates.xaml
 
 ## Visual states sample
 
-`Samples/VisualStates.xaml` demonstrates the current automatic input-state integration for a templated Button:
+`Samples/VisualStates.xaml` demonstrates automatic input-state integration for a templated Button and CheckBox:
 
 - `CommonStates`: `Normal`, `PointerOver`, `Pressed`, and `Disabled`.
 - `FocusStates`: `Unfocused` and `Focused`.
