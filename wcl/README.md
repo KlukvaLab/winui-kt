@@ -213,3 +213,8 @@ The parser and backend-neutral IR recognize a restricted `ListView.View` / `Grid
 ### UI-thread synchronization for dynamic item controls
 
 `ListView`, `ComboBox`, and `ItemsControl` marshal native Avalonia synchronization to `Dispatcher.UIThread` when their runtime state changes off the UI thread. This protects Avalonia control mutation from collection/property notifications raised by worker threads. The backend-neutral `Wcl.Runtime` model itself does not impose a dispatcher or make arbitrary concurrent mutations thread-safe; applications should still serialize changes to a shared source collection and avoid concurrent writes while WCL is taking a snapshot.
+
+
+### IR materialization limits
+
+Before either Avalonia builder starts recursive control creation, it iteratively validates the complete reachable IR graph, including ordinary children, property-element items, and inline DataTemplate/ControlTemplate visual roots. Materialization is limited to 128 nested visual/template levels and 100,000 element occurrences. Cyclic IR graphs are rejected before materialization. This protects the backend from manually constructed or otherwise non-parser-produced IR that bypasses the parser's XML limits. Repeated references are counted for each materialization occurrence; normal parsed XAML is a tree and does not share nodes.

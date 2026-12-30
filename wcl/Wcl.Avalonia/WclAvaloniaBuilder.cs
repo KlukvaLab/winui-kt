@@ -56,6 +56,7 @@ public sealed class WclAvaloniaBuilder
     public Window BuildWindow(WclDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        WclBuildTreeValidator.Validate(document.Root);
 
         var root = document.Root;
         var descriptor = WclCompatibilityRegistry.Resolve(root);
@@ -104,6 +105,7 @@ public sealed class WclAvaloniaBuilder
         WclTheme applicationTheme = WclTheme.Light)
     {
         ArgumentNullException.ThrowIfNull(document);
+        WclBuildTreeValidator.Validate(document.Root);
         if (!Enum.IsDefined(applicationTheme))
             throw new ArgumentOutOfRangeException(nameof(applicationTheme));
         var root = document.Root;

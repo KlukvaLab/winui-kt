@@ -2859,6 +2859,71 @@ public sealed class AvaloniaBuilderTests
         Assert.True(runtimeRoot.TryFindResource("Accent", out var resolved));
         Assert.Equal(new WclSolidColorBrush("#ABCDEF"), resolved);
     }
+
+    [Fact]
+    public void RuntimeBuilderRejectsDeepIrBeforeRecursiveMaterialization()
+    {
+        var child = CreateElement("TextBlock");
+        for (var depth = 0; depth < 130; depth++)
+            child = CreateElement("StackPanel", new[] { child });
+        var document = new WclDocument(CreateElement("Window", new[] { child }), "manual", string.Empty);
+
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildRuntimeWindow(document));
+
+        Assert.Contains("nesting cannot exceed 128", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DirectBuilderRejectsOversizedIrBeforeCreatingNativeControls()
+    {
+        var children = Enumerable.Range(0, 100_001).Select(_ => CreateElement("TextBlock")).ToArray();
+        var document = new WclDocument(CreateElement("Window", new[] { CreateElement("StackPanel", children) }), "manual", string.Empty);
+
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildWindow(document));
+
+        Assert.Contains("more than 100000 element occurrences", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderRejectsCyclicIrGraph()
+    {
+        var children = new List<WclElement>();
+        var cyclic = CreateElement("StackPanel", children);
+        children.Add(cyclic);
+        var document = new WclDocument(CreateElement("Window", new[] { cyclic }), "manual", string.Empty);
+
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildRuntimeWindow(document));
+
+        Assert.Contains("contains a cycle", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeBuilderCountsTemplateVisualRootsInItsTreeBudget()
+    {
+        var templateRoot = CreateElement("TextBlock");
+        for (var depth = 0; depth < 130; depth++)
+            templateRoot = CreateElement("StackPanel", new[] { templateRoot });
+        var button = CreateElement("Button") with
+        {
+            PropertyElements = new[]
+            {
+                new WclPropertyElement("Button", "ContentTemplate", Array.Empty<WclElement>(), WclSourceLocation.Unknown)
+                {
+                    DataTemplate = new WclDataTemplateDefinition(new[] { templateRoot }, WclSourceLocation.Unknown)
+                }
+            }
+        };
+        var document = new WclDocument(CreateElement("Window", new[] { button }), "manual", string.Empty);
+
+        var exception = Assert.Throws<WclException>(() => new WclAvaloniaBuilder().BuildRuntimeWindow(document));
+
+        Assert.Contains("nesting cannot exceed 128", exception.Message, StringComparison.Ordinal);
+    }
+
+    private static WclElement CreateElement(string typeName, IReadOnlyList<WclElement>? children = null) =>
+        new(typeName, "http://schemas.microsoft.com/winfx/2006/xaml/presentation", null,
+            Array.Empty<WclProperty>(), Array.Empty<WclEvent>(), children ?? Array.Empty<WclElement>(), WclSourceLocation.Unknown);
+
     [Fact]
     public void RuntimeWindowCloseDisposesBindingsAndDetachesApplicationResources()
     {
