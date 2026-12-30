@@ -131,3 +131,8 @@ Added `wcl/docs/architecture/runtime-invariants.md` to define explicit subsystem
 ### Visual-tree ownership invariant enforcement (2026-12-30)
 
 Strengthened visual-tree mutation boundaries. `ReplaceVisualChild` now verifies that a non-null old child is actually owned by the current parent before changing either side; this prevents a stale/foreign child reference from clearing another parent's ownership link. `RemoveVisualChild` now distinguishes an unrelated child (normal `false`) from inconsistent parent/collection state (explicit `InvalidOperationException`) and verifies the parent link before detaching. Added regression coverage for foreign-old-child replacement and documented the invariant. Verification: Wcl.Tests 473/473; Wcl.SkiaTests 1/1. WCL commit: `9c5c7c9` (`fix(runtime): enforce visual tree ownership invariants`).
+
+
+### Dependency-property callback transaction safety (2026-12-30)
+
+Added a per-object/property callback guard to WCL Runtime DependencyObject. Validation and PropertyChanged callbacks may read the property and may update other properties, but same-property mutation is rejected before changing local/style/visual-state storage. This prevents recursive same-property notifications and prevents an outer callback rollback from overwriting an inner mutation. Added regressions for rejected reentrancy and allowed cross-property callback updates. WCL Runtime README and `docs/architecture/runtime-invariants.md` describe the deliberate WCL policy; it is not claimed to match WinUI reentrancy semantics. Verification: focused DependencyProperty tests 12/12; full Wcl.Tests 475/475; Wcl.SkiaTests 1/1. Both test projects passed on 2026-12-30. `dotnet build Wcl.sln --no-restore -m:1` completed with 0 warnings and 0 errors.
