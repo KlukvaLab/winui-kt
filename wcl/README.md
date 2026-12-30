@@ -118,6 +118,19 @@ code-behind compilation, navigation or arbitrary CLR
 type activation. It does not execute markup extensions or instantiate types named by
 untrusted XAML.
 
+For documents received from users or remote peers, construct the builder with
+`allowDocumentEvents: false`. This prevents XAML-supplied event names from being
+passed to the application's `IWclEventHandlerResolver`. The default remains enabled
+for trusted application XAML to preserve code-behind compatibility. This switch is
+not a complete sandbox: bindings can still invoke public getters on the supplied
+DataContext, so untrusted documents must not receive privileged application objects.
+Use a dedicated data-only projection with side-effect-free public getters and no
+sensitive properties; do not pass service containers, filesystem/network clients,
+or other capability-bearing objects as DataContext. Observable source collections
+and model notifications must be mutated on the UI thread; WCL Runtime does not
+provide cross-thread collection serialization. XML escaping is not a security
+boundary and does not replace these capability restrictions.
+
 `BuildRuntimeWindow` accepts an optional `applicationTheme` argument (Light by default) to select the initial WCL theme inherited by the runtime visual tree. The runtime root's `RequestedTheme` can be changed later; theme-aware DynamicResource expressions refresh from the matching theme dictionaries. This selects WCL resource variants and does not change Avalonia's native application theme. The parser preserves keyed entries inside element-level `Resources` property elements as IR data and represents the narrow `StaticResource` and `DynamicResource` reference syntaxes as typed IR values. The runtime builder resolves StaticResource values at build time and materializes DynamicResource as live typed expressions for Background, Foreground, Padding, Margin, Width, Height and Opacity; expressions are attached after the complete visual/resource scope is assembled and are disposed when the Window closes. The runtime Avalonia builder currently materializes only `SolidColorBrush`, `Thickness` and `x:Double` resources and resolves references for `Background`, `Foreground`, `Padding`, `Margin`, `Width`, `Height` and `Opacity` within element and parent scopes. `WclAvaloniaBuilder` can also receive an application-level `WclResourceDictionary`; it is a fallback scope below Window resources and remains observable by programmatic DynamicResource expressions. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
 xaml-core model; a future bridge can exchange document text/diagnostics and explicit
 IR edits over a versioned IPC protocol.

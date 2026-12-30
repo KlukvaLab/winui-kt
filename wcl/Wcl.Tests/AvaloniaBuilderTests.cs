@@ -2686,6 +2686,25 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void UntrustedDocumentModeDoesNotResolveOrWireDocumentEvents()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Button Content="Run" Click="PotentiallyPrivilegedAction" />
+            </Window>
+            """;
+        var resolver = new RecordingClickResolver();
+        var window = new WclAvaloniaBuilder(resolver, allowDocumentEvents: false)
+            .BuildWindow(WclXamlParser.Parse(xaml));
+        var button = Assert.IsAssignableFrom<Button>(window.Content);
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.False(resolver.WasInvoked);
+        Assert.Null(resolver.HandlerName);
+    }
+
+    [Fact]
     public void RequiresResolverForCodeBehindClickHandlers()
     {
         const string xaml = """

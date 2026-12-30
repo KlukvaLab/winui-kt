@@ -175,13 +175,41 @@ public sealed class WclBindingLifecycleTests
         var source = new ThrowingGetterModel();
         var target = new WclTextBox { DataContext = source };
 
-        Assert.Throws<System.Reflection.TargetInvocationException>(() =>
-            WclBindingExpression.Bind(target, "Value", value => target.Text = value?.ToString() ?? string.Empty, twoWay: true));
+        var binding = WclBindingExpression.Bind(target, "Value", value => target.Text = value?.ToString() ?? string.Empty, twoWay: true);
 
+        Assert.Equal(string.Empty, target.Text);
         Assert.Equal(0, source.ActiveSubscriptions);
         var exception = Record.Exception(() => target.UpdateTextFromPlatform("must-not-write"));
         Assert.Null(exception);
         Assert.Equal("initial", source.StoredValue);
+        binding.Dispose();
+    }
+
+    [Fact]
+    public void ThrowingTwoWaySetterDoesNotEscapeTargetInputEvent()
+    {
+        var source = new ThrowingSetterModel();
+        var target = new WclTextBox { DataContext = source };
+        using var binding = WclBindingExpression.Bind(target, "Value",
+            value => target.Text = value?.ToString() ?? string.Empty, twoWay: true);
+
+        var exception = Record.Exception(() => target.UpdateTextFromPlatform("new value"));
+
+        Assert.Null(exception);
+        Assert.Equal("initial", source.StoredValue);
+    }
+
+    [Fact]
+    public void ThrowingGetterDuringNotificationFallsBackWithoutEscapingEvent()
+    {
+        var source = new ToggleThrowingGetterModel();
+        var target = new WclTextBlock { DataContext = source };
+        using var binding = WclBindingExpression.Bind(target, "Value", value => target.Text = value?.ToString() ?? "fallback");
+        Assert.Equal("ok", target.Text);
+        source.Throw = true;
+        var exception = Record.Exception(() => source.NotifyValueChanged());
+        Assert.Null(exception);
+        Assert.Equal("fallback", target.Text);
     }
 
     [Fact]
@@ -195,6 +223,24 @@ public sealed class WclBindingLifecycleTests
 
         Assert.Equal(0, source.ActiveSubscriptions);
         source.Value = "after-failure";
+    }
+
+    private sealed class ThrowingSetterModel
+    {
+        public string StoredValue { get; private set; } = "initial";
+        public string Value
+        {
+            get => StoredValue;
+            set => throw new InvalidOperationException("setter failed");
+        }
+    }
+
+    private sealed class ToggleThrowingGetterModel : INotifyPropertyChanged
+    {
+        public bool Throw { get; set; }
+        public string Value => Throw ? throw new InvalidOperationException("getter failed") : "ok";
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public void NotifyValueChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
     }
 
     private sealed class ObservableValue(string value) : INotifyPropertyChanged

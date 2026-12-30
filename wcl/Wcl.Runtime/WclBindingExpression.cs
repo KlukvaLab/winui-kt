@@ -145,6 +145,14 @@ public sealed class WclBindingExpression : IDisposable
             segment.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_'));
     }
 
+    private static PropertyInfo? FindReadableProperty(Type type, string name)
+    {
+        var property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+        return property?.GetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0
+            ? property
+            : null;
+    }
+
     private static object? FindAncestor(FrameworkElement target, string ancestorType, int level)
     {
         for (UIElement? current = target.Parent; current is not null; current = current.Parent)
@@ -178,22 +186,29 @@ public sealed class WclBindingExpression : IDisposable
         if (_disposed || !string.Equals(args.PropertyName, _twoWayTargetPropertyName, StringComparison.Ordinal))
             return;
 
-        object? current = _sourceResolver();
-        if (current is null) return;
-        for (var index = 0; index < _segments.Length - 1; index++)
+        try
         {
-            var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
-            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0) return;
-            current = property.GetValue(current);
+            object? current = _sourceResolver();
             if (current is null) return;
-        }
+            for (var index = 0; index < _segments.Length - 1; index++)
+            {
+                var property = FindReadableProperty(current.GetType(), _segments[index]);
+                if (property is null) return;
+                current = property.GetValue(current);
+                if (current is null) return;
+            }
 
-        var finalProperty = current.GetType().GetProperty(_segments[^1], BindingFlags.Instance | BindingFlags.Public);
-        if (finalProperty?.SetMethod is not { IsPublic: true } || finalProperty.GetIndexParameters().Length != 0) return;
-        if (!TryConvertSourceValue(args.Value, finalProperty.PropertyType, out var value)) return;
-        var existingValue = finalProperty.GetValue(current);
-        if (Equals(existingValue, value)) return;
-        finalProperty.SetValue(current, value);
+            var finalProperty = current.GetType().GetProperty(_segments[^1], BindingFlags.Instance | BindingFlags.Public);
+            if (finalProperty?.SetMethod is not { IsPublic: true } || finalProperty.GetIndexParameters().Length != 0) return;
+            if (!TryConvertSourceValue(args.Value, finalProperty.PropertyType, out var value)) return;
+            var existingValue = finalProperty.GetValue(current);
+            if (!Equals(existingValue, value)) finalProperty.SetValue(current, value);
+        }
+        catch (Exception)
+        {
+            // Application model getters/setters are executable code. A failing model
+            // must not escape through a UI input event or destabilize the dispatcher.
+        }
     }
 
     private static bool TryConvertSourceValue(object? value, Type targetType, out object? result)
@@ -253,72 +268,79 @@ public sealed class WclBindingExpression : IDisposable
     {
         if (_disposed) return;
         ClearSubscriptionsFrom(changedSegment);
-        object? current = changedSegment == 0 ? _sourceResolver() : GetValueAt(changedSegment - 1);
-        if (current is null) { ApplyFallback(); return; }
-        for (var index = changedSegment; index < _segments.Length; index++)
+        object? value;
+        try
         {
+            object? current = changedSegment == 0 ? _sourceResolver() : GetValueAt(changedSegment - 1);
             if (current is null) { ApplyFallback(); return; }
-            EnsureSubscriptionSlot(index);
-            if (current is INotifyPropertyChanged notifying)
+            for (var index = changedSegment; index < _segments.Length; index++)
             {
-                var segmentIndex = index;
-                PropertyChangedEventHandler handler = (_, args) => OnSourcePropertyChanged(segmentIndex, args);
-                _subscriptions[index] = SourceSubscription.ForNotify(notifying, handler);
-                notifying.PropertyChanged += handler;
-            }
-            else if (current is FrameworkElement frameworkElement)
-            {
-                var segmentIndex = index;
-                EventHandler handler = (_, _) => RefreshPath(segmentIndex);
-                frameworkElement.StateChanged += handler;
-                EventHandler<WclDataContextChangedEventArgs> dataContextHandler = (_, _) => RefreshPath(segmentIndex);
-                _subscriptions[index] = SourceSubscription.ForFramework(frameworkElement, handler, dataContextHandler);
-                frameworkElement.DataContextChanged += dataContextHandler;
-            }
+                if (current is null) { ApplyFallback(); return; }
+                EnsureSubscriptionSlot(index);
+                if (current is INotifyPropertyChanged notifying)
+                {
+                    var segmentIndex = index;
+                    PropertyChangedEventHandler handler = (_, args) => OnSourcePropertyChanged(segmentIndex, args);
+                    _subscriptions[index] = SourceSubscription.ForNotify(notifying, handler);
+                    notifying.PropertyChanged += handler;
+                }
+                else if (current is FrameworkElement frameworkElement)
+                {
+                    var segmentIndex = index;
+                    EventHandler handler = (_, _) => RefreshPath(segmentIndex);
+                    frameworkElement.StateChanged += handler;
+                    EventHandler<WclDataContextChangedEventArgs> dataContextHandler = (_, _) => RefreshPath(segmentIndex);
+                    _subscriptions[index] = SourceSubscription.ForFramework(frameworkElement, handler, dataContextHandler);
+                    frameworkElement.DataContextChanged += dataContextHandler;
+                }
 
-            var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
-            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
-            { ApplyFallback(); return; }
-            if (_twoWay && index == _segments.Length - 1 && property.SetMethod is not { IsPublic: true })
-                throw new InvalidOperationException($"TwoWay binding path '{Path}' must end in a public writable property.");
-            current = property.GetValue(current);
+                var property = FindReadableProperty(current.GetType(), _segments[index]);
+                if (property is null) { ApplyFallback(); return; }
+                if (_twoWay && index == _segments.Length - 1 && property.SetMethod is not { IsPublic: true })
+                    throw new InvalidOperationException($"TwoWay binding path '{Path}' must end in a public writable property.");
+                current = property.GetValue(current);
+            }
+            value = current is null && _hasTargetNullValue ? _targetNullValue : current;
         }
-        if (current is null && _hasTargetNullValue) _apply(_targetNullValue);
-        else _apply(current);
+        catch (InvalidOperationException exception) when (exception.Message.StartsWith("TwoWay binding path", StringComparison.Ordinal))
+        {
+            ClearSubscriptionsFrom(changedSegment);
+            throw;
+        }
+        catch (Exception)
+        {
+            ClearSubscriptionsFrom(changedSegment);
+            ApplyFallback();
+            return;
+        }
+        // Applying to the target is application-controlled and deliberately remains
+        // observable to the caller; only source reflection failures are contained.
+        _apply(value);
     }
 
     private void ApplyOneTimeSnapshot()
     {
-        object? current = _sourceResolver();
-        if (current is null)
+        object? value;
+        try
+        {
+            object? current = _sourceResolver();
+            if (current is null) { ApplyFallback(); return; }
+            for (var index = 0; index < _segments.Length; index++)
+            {
+                if (current is null) { ApplyFallback(); return; }
+                var property = FindReadableProperty(current.GetType(), _segments[index]);
+                if (property is null) { ApplyFallback(); return; }
+                current = property.GetValue(current);
+                if (current is null && index < _segments.Length - 1) { ApplyFallback(); return; }
+            }
+            value = current is null && _hasTargetNullValue ? _targetNullValue : current;
+        }
+        catch (Exception)
         {
             ApplyFallback();
             return;
         }
-
-        for (var index = 0; index < _segments.Length; index++)
-        {
-            if (current is null)
-            {
-                ApplyFallback();
-                return;
-            }
-            var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
-            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
-            {
-                ApplyFallback();
-                return;
-            }
-            current = property.GetValue(current);
-            if (current is null && index < _segments.Length - 1)
-            {
-                ApplyFallback();
-                return;
-            }
-        }
-
-        if (current is null && _hasTargetNullValue) _apply(_targetNullValue);
-        else _apply(current);
+        _apply(value);
     }
 
     private void ApplyFallback() => _apply(_hasFallbackValue ? _fallbackValue : null);
@@ -328,8 +350,8 @@ public sealed class WclBindingExpression : IDisposable
         object? current = _sourceResolver();
         for (var index = 0; index <= segmentIndex && current is not null; index++)
         {
-            var property = current.GetType().GetProperty(_segments[index], BindingFlags.Instance | BindingFlags.Public);
-            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0) return null;
+            var property = FindReadableProperty(current.GetType(), _segments[index]);
+            if (property is null) return null;
             current = property.GetValue(current);
         }
         return current;

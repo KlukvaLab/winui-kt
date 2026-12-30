@@ -37,6 +37,7 @@ public interface IWclEventHandlerResolver
 public sealed class WclAvaloniaBuilder
 {
     private readonly IWclEventHandlerResolver? eventHandlerResolver;
+    private readonly bool allowDocumentEvents;
     private readonly WclResourceDictionary? applicationResources;
     private readonly Stack<WclResourceDictionary> resourceScopes = new();
     private readonly Stack<WclControl> templateParents = new();
@@ -47,10 +48,12 @@ public sealed class WclAvaloniaBuilder
 
     public WclAvaloniaBuilder(
         IWclEventHandlerResolver? eventHandlerResolver = null,
-        WclResourceDictionary? applicationResources = null)
+        WclResourceDictionary? applicationResources = null,
+        bool allowDocumentEvents = true)
     {
         this.eventHandlerResolver = eventHandlerResolver;
         this.applicationResources = applicationResources;
+        this.allowDocumentEvents = allowDocumentEvents;
     }
 
     public Window BuildWindow(WclDocument document)
@@ -614,6 +617,7 @@ public sealed class WclAvaloniaBuilder
         }
         foreach (var xamlEvent in item.Events)
         {
+            if (!allowDocumentEvents) continue;
             if (xamlEvent.Name != "Click")
                 throw new WclException($"Event '{xamlEvent.Name}' is not supported on {item.TypeName}.", xamlEvent.Source);
             if (eventHandlerResolver is null)
@@ -1598,6 +1602,7 @@ public sealed class WclAvaloniaBuilder
     {
         foreach (var xamlEvent in element.Events)
         {
+            if (!allowDocumentEvents) continue;
             if (eventHandlerResolver is null)
                 throw new WclException($"{xamlEvent.Name} handler '{xamlEvent.HandlerName}' is retained in the IR, but no code-behind event resolver was supplied.", xamlEvent.Source);
 
@@ -1628,6 +1633,7 @@ public sealed class WclAvaloniaBuilder
     {
         foreach (var xamlEvent in element.Events)
         {
+            if (!allowDocumentEvents) continue;
             if (xamlEvent.Name != "SelectionChanged")
                 throw new WclException($"The WCL Runtime ListView does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
             if (eventHandlerResolver is null)
@@ -1642,6 +1648,7 @@ public sealed class WclAvaloniaBuilder
     {
         foreach (var xamlEvent in element.Events)
         {
+            if (!allowDocumentEvents) continue;
             if (xamlEvent.Name != "SelectionChanged")
                 throw new WclException($"The WCL Runtime ComboBox does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
             if (eventHandlerResolver is null)
@@ -1656,6 +1663,7 @@ public sealed class WclAvaloniaBuilder
     {
         foreach (var xamlEvent in element.Events)
         {
+            if (!allowDocumentEvents) continue;
             if (xamlEvent.Name != "Click")
                 throw new WclException($"The WCL Runtime control does not implement event '{xamlEvent.Name}'.", xamlEvent.Source);
             if (eventHandlerResolver is null)
@@ -2141,6 +2149,7 @@ public sealed class WclAvaloniaBuilder
     {
         foreach (var xamlEvent in element.Events)
         {
+            if (!allowDocumentEvents) continue;
             if (xamlEvent.Name == "Click" && kind == WclControlKind.Button)
             {
                 if (eventHandlerResolver is null)

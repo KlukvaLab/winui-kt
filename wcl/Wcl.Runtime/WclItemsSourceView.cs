@@ -25,6 +25,7 @@ public sealed class WclItemsSourceView
     private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
     private IReadOnlyList<string> _displayValues = Array.Empty<string>();
     private string _displayMemberPath = string.Empty;
+    private const int MaximumSnapshotItems = 100_000;
 
     public event EventHandler<WclItemsSourceViewChangedEventArgs>? Changed;
 
@@ -73,11 +74,28 @@ public sealed class WclItemsSourceView
 
     private void SetSnapshot(IEnumerable<object?> items)
     {
+        object?[] source;
+        try
+        {
+            var snapshot = new List<object?>();
+            foreach (var item in items)
+            {
+                if (snapshot.Count >= MaximumSnapshotItems)
+                    return;
+                snapshot.Add(item);
+            }
+            source = snapshot.ToArray();
+        }
+        catch (Exception)
+        {
+            // Enumerators belong to application code and may throw or mutate while
+            // being read. Keep the last known-good snapshot instead of propagating.
+            return;
+        }
+
         foreach (var item in _observedItems)
             item.PropertyChanged -= OnItemPropertyChanged;
         _observedItems.Clear();
-
-        var source = items.ToArray();
         foreach (var item in source.OfType<INotifyPropertyChanged>())
         {
             if (_observedItems.Add(item))
@@ -95,7 +113,11 @@ public sealed class WclItemsSourceView
     private string ResolveDisplayValue(object? item)
     {
         if (item is null) return string.Empty;
-        if (string.IsNullOrWhiteSpace(_displayMemberPath)) return item.ToString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(_displayMemberPath))
+        {
+            try { return item.ToString() ?? string.Empty; }
+            catch (Exception) { return string.Empty; }
+        }
 
         var segments = _displayMemberPath.Split('.');
         if (_displayMemberPath.Length > 2_048 || segments.Length > 32 ||
@@ -118,6 +140,7 @@ public sealed class WclItemsSourceView
                 return string.Empty;
             }
         }
-        return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+        try { return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty; }
+        catch (Exception) { return string.Empty; }
     }
 }

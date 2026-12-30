@@ -95,6 +95,28 @@ public sealed class WclItemsSourceViewTests
         Assert.Equal(new[] { "" }, view.DisplayValues);
     }
 
+    [Fact]
+    public void ViewContainsThrowingToStringAndRejectsOversizedOrThrowingEnumerables()
+    {
+        var view = new WclItemsSourceView { ItemsSource = new object?[] { new ThrowingToStringModel() } };
+        Assert.Equal(new[] { string.Empty }, view.DisplayValues);
+        var previous = view.SourceItems;
+        view.ItemsSource = new ThrowingEnumerable();
+        Assert.Same(previous, view.SourceItems);
+        view.ItemsSource = Enumerable.Range(0, 100_001);
+        Assert.Same(previous, view.SourceItems);
+    }
+
+    private sealed class ThrowingToStringModel
+    {
+        public override string ToString() => throw new InvalidOperationException("ToString failed");
+    }
+
+    private sealed class ThrowingEnumerable : System.Collections.IEnumerable
+    {
+        public System.Collections.IEnumerator GetEnumerator() => throw new InvalidOperationException("enumeration failed");
+    }
+
     private sealed class IndexedModel
     {
         public string this[int index] => index.ToString();
