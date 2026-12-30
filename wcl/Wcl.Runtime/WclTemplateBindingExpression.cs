@@ -20,7 +20,18 @@ public sealed class WclTemplateBindingExpression : IDisposable
         _read = read;
         _apply = apply;
         _source.StateChanged += OnSourceChanged;
-        UpdateTarget();
+        try
+        {
+            UpdateTarget();
+        }
+        catch
+        {
+            // A failed initial target application must not leave the source holding
+            // an expression that was never registered with the target element.
+            _disposed = true;
+            _source.StateChanged -= OnSourceChanged;
+            throw;
+        }
     }
 
     public static WclTemplateBindingExpression Bind(
