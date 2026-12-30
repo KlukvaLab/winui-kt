@@ -14,21 +14,19 @@ public sealed class WclAvaloniaItemSyncLifecycleTests
 {
     public WclAvaloniaItemSyncLifecycleTests(AvaloniaHeadlessFixture fixture) => _ = fixture;
 
-    [Fact]
-    public void DetachedItemsControlSkipsQueuedSyncAndResynchronizesWhenReattached()
+    [Theory]
+    [InlineData("ItemsControl")]
+    [InlineData("ComboBox")]
+    [InlineData("ListView")]
+    public void DetachedItemControlsSkipQueuedSyncAndResynchronizeWhenReattached(string controlType)
     {
-        const string xaml = """
-            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-                <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Items}" />
-                </StackPanel>
-            </Window>
-            """;
+        var xaml = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><StackPanel><"
+            + controlType + " ItemsSource=\"{Binding Items}\" /></StackPanel></Window>";
         var model = new ItemsModel();
         model.Items.Add("initial");
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
         var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
-        var nativeItems = Assert.Single(presenter.Children.OfType<WclItemsControl>());
+        var nativeItems = Assert.Single(presenter.Children.OfType<ItemsControl>());
         var wasAttached = false;
         var wasDetached = false;
         var reattached = false;
@@ -43,7 +41,7 @@ public sealed class WclAvaloniaItemSyncLifecycleTests
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            Assert.True(wasAttached, "The native ItemsControl should attach after showing its Window.");
+            Assert.True(wasAttached, $"The native {controlType} should attach after showing its Window.");
             Assert.Single(nativeItems.Items);
 
             // The Runtime model currently has a documented single-thread ownership
@@ -53,15 +51,19 @@ public sealed class WclAvaloniaItemSyncLifecycleTests
             worker.Start();
             Assert.True(worker.Join(TimeSpan.FromSeconds(5)), "The collection notification worker did not finish.");
             presenter.Children.Remove(nativeItems);
-            Assert.True(wasDetached, "Removing the native ItemsControl should raise DetachedFromVisualTree.");
+            Assert.True(wasDetached, $"Removing the native {controlType} should raise DetachedFromVisualTree.");
             Dispatcher.UIThread.RunJobs();
 
             Assert.Single(nativeItems.Items);
 
+            Assert.True(Dispatcher.UIThread.CheckAccess(), "The test continuation should run on the Avalonia UI thread.");
+            model.Items.Add("detached-ui");
+            Assert.Single(nativeItems.Items);
+
             presenter.Children.Add(nativeItems);
             Dispatcher.UIThread.RunJobs();
-            Assert.True(reattached, "Reinserting the native ItemsControl should raise AttachedToVisualTree again.");
-            Assert.Equal(2, nativeItems.Items.Count);
+            Assert.True(reattached, $"Reinserting the native {controlType} should raise AttachedToVisualTree again.");
+            Assert.Equal(3, nativeItems.Items.Count);
         }
         finally
         {

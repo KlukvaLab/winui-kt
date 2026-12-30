@@ -361,6 +361,8 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
 
     private void SyncToNative()
     {
+        if (_isDetached) return;
+
         if (!Dispatcher.UIThread.CheckAccess())
         {
             // Coalesce bursts of worker-thread notifications. The callback reads the
@@ -451,6 +453,8 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
 
     private void SyncToNative()
     {
+        if (_isDetached) return;
+
         if (!Dispatcher.UIThread.CheckAccess())
         {
             // Coalesce bursts of worker-thread notifications. The callback reads the
@@ -546,6 +550,8 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
 
     private void SyncToNative()
     {
+        if (_isDetached) return;
+
         if (!Dispatcher.UIThread.CheckAccess())
         {
             // Coalesce bursts of worker-thread notifications. The callback reads the
