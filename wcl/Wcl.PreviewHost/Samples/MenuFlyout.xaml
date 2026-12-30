@@ -8,6 +8,15 @@
                 <MenuFlyoutItem Text="Open document" Icon="↗" />
                 <ToggleMenuFlyoutItem Text="Show grid" IsChecked="True" />
                 <ToggleMenuFlyoutItem Text="Snap to grid" />
+                <MenuFlyoutSubItem Text="Export" Icon="⇧">
+                    <MenuFlyoutItem Text="As PDF" />
+                    <MenuFlyoutSubItem Text="Images">
+                        <MenuFlyoutItem Text="PNG" />
+                        <MenuFlyoutItem Text="SVG" />
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutSeparator />
+                    <ToggleMenuFlyoutItem Text="Include metadata" IsChecked="True" />
+                </MenuFlyoutSubItem>
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem Text="Save" Icon="↓" IsEnabled="False" />
             </Button.Flyout>

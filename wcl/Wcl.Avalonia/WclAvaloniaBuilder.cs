@@ -445,86 +445,112 @@ public sealed class WclAvaloniaBuilder
 
         var declaration = declarations[0];
         if (declaration.Items.Count == 0)
-            throw new WclException("Button.Flyout must contain at least one MenuFlyoutItem.", declaration.Source);
+            throw new WclException("Button.Flyout must contain at least one menu entry.", declaration.Source);
 
         var menu = new StackPanel { Spacing = 2 };
         foreach (var item in declaration.Items)
-        {
-            var descriptor = WclCompatibilityRegistry.Resolve(item);
-            if (item.Children.Count != 0 || item.PropertyElements.Count != 0 || item.Events.Count > 1)
-                throw new WclException("Button.Flyout items must be leaf menu declarations.", item.Source);
-            if (descriptor.Kind == WclControlKind.MenuFlyoutSeparator)
-            {
-                if (item.Properties.Count != 0 || item.Events.Count != 0)
-                    throw new WclException("MenuFlyoutSeparator does not accept properties or events.", item.Source);
-                menu.Children.Add(new Wcl.Controls.WclMenuFlyoutSeparator());
-                continue;
-            }
-            var isToggleItem = descriptor.Kind == WclControlKind.ToggleMenuFlyoutItem;
-            if (descriptor.Kind != WclControlKind.MenuFlyoutItem && !isToggleItem)
-                throw new WclException("Button.Flyout can contain only MenuFlyoutItem, ToggleMenuFlyoutItem and MenuFlyoutSeparator elements.", item.Source);
-            var text = item.FindProperty("Text")
-                ?? throw new WclException($"{item.TypeName} requires a Text attribute.", item.Source);
-            if (text.BindingReference is not null || text.StaticResourceReference is not null || text.DynamicResourceReference is not null)
-                throw new WclException($"{item.TypeName} Text must be a literal string in this WCL subset.", text.Source);
-            MenuItem nativeItem = isToggleItem
-                ? new Wcl.Controls.WclToggleMenuFlyoutItem()
-                : new Wcl.Controls.WclMenuFlyoutItem();
-            var icon = item.FindProperty("Icon");
-            if (icon is not null && (icon.BindingReference is not null || icon.StaticResourceReference is not null || icon.DynamicResourceReference is not null))
-                throw new WclException($"{item.TypeName} Icon must be a literal text glyph in this WCL subset.", icon.Source);
-            if (icon is null)
-            {
-                nativeItem.Header = text.Value;
-            }
-            else
-            {
-                var header = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 10,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                header.Children.Add(new TextBlock
-                {
-                    Text = icon.Value,
-                    MinWidth = 18,
-                    TextAlignment = TextAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Classes = { "wcl-menu-flyout-icon" }
-                });
-                header.Children.Add(new TextBlock
-                {
-                    Text = text.Value,
-                    VerticalAlignment = VerticalAlignment.Center
-                });
-                nativeItem.Header = header;
-            }
-            if (item.FindProperty("IsEnabled") is { } enabled)
-            {
-                if (!bool.TryParse(enabled.Value, out var isEnabled))
-                    throw new WclException($"{item.TypeName} IsEnabled must be a Boolean.", enabled.Source);
-                nativeItem.IsEnabled = isEnabled;
-            }
-            if (isToggleItem && item.FindProperty("IsChecked") is { } checkedProperty)
-            {
-                if (!bool.TryParse(checkedProperty.Value, out var isChecked))
-                    throw new WclException("ToggleMenuFlyoutItem IsChecked must be a Boolean.", checkedProperty.Source);
-                nativeItem.IsChecked = isChecked;
-            }
-            foreach (var xamlEvent in item.Events)
-            {
-                if (xamlEvent.Name != "Click")
-                    throw new WclException($"Event '{xamlEvent.Name}' is not supported on {item.TypeName}.", xamlEvent.Source);
-                if (eventHandlerResolver is null)
-                    throw new WclException($"Click handler '{xamlEvent.HandlerName}' requires an event resolver.", xamlEvent.Source);
-                var handler = eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, item);
-                nativeItem.Click += (_, args) => handler(nativeItem, args);
-            }
-            menu.Children.Add(nativeItem);
-        }
+            menu.Children.Add(BuildRuntimeFlyoutItem(item, 0));
 
         button.NativeControl.Flyout = new Flyout { Content = menu };
+    }
+
+    private Control BuildRuntimeFlyoutItem(WclElement item, int depth)
+    {
+        const int maxSubmenuDepth = 8;
+        if (depth > maxSubmenuDepth)
+            throw new WclException($"MenuFlyoutSubItem nesting cannot exceed {maxSubmenuDepth} levels.", item.Source);
+
+        var descriptor = WclCompatibilityRegistry.Resolve(item);
+        if (item.PropertyElements.Count != 0)
+            throw new WclException("Menu flyout entries do not support property elements.", item.Source);
+
+        if (descriptor.Kind == WclControlKind.MenuFlyoutSeparator)
+        {
+            if (item.Properties.Count != 0 || item.Events.Count != 0 || item.Children.Count != 0)
+                throw new WclException("MenuFlyoutSeparator does not accept properties, children or events.", item.Source);
+            return new Wcl.Controls.WclMenuFlyoutSeparator();
+        }
+
+        var isToggleItem = descriptor.Kind == WclControlKind.ToggleMenuFlyoutItem;
+        var isSubItem = descriptor.Kind == WclControlKind.MenuFlyoutSubItem;
+        if (descriptor.Kind != WclControlKind.MenuFlyoutItem && !isToggleItem && !isSubItem)
+            throw new WclException("Flyouts can contain only MenuFlyoutItem, ToggleMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator elements.", item.Source);
+        if (!isSubItem && item.Children.Count != 0)
+            throw new WclException($"{item.TypeName} cannot contain child elements.", item.Source);
+        if (isSubItem && item.Children.Count == 0)
+            throw new WclException("MenuFlyoutSubItem must contain at least one menu entry.", item.Source);
+        if (item.Events.Count > 1)
+            throw new WclException($"{item.TypeName} can declare at most one event.", item.Source);
+
+        var text = item.FindProperty("Text")
+            ?? throw new WclException($"{item.TypeName} requires a Text attribute.", item.Source);
+        if (text.BindingReference is not null || text.StaticResourceReference is not null || text.DynamicResourceReference is not null)
+            throw new WclException($"{item.TypeName} Text must be a literal string in this WCL subset.", text.Source);
+
+        MenuItem nativeItem = isSubItem
+            ? new Wcl.Controls.WclMenuFlyoutSubItem()
+            : isToggleItem
+                ? new Wcl.Controls.WclToggleMenuFlyoutItem()
+                : new Wcl.Controls.WclMenuFlyoutItem();
+        var icon = item.FindProperty("Icon");
+        if (icon is not null && (icon.BindingReference is not null || icon.StaticResourceReference is not null || icon.DynamicResourceReference is not null))
+            throw new WclException($"{item.TypeName} Icon must be a literal text glyph in this WCL subset.", icon.Source);
+        if (icon is null)
+        {
+            nativeItem.Header = text.Value;
+        }
+        else
+        {
+            var header = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 10,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            header.Children.Add(new TextBlock
+            {
+                Text = icon.Value,
+                MinWidth = 18,
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Classes = { "wcl-menu-flyout-icon" }
+            });
+            header.Children.Add(new TextBlock
+            {
+                Text = text.Value,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            nativeItem.Header = header;
+        }
+
+        if (item.FindProperty("IsEnabled") is { } enabled)
+        {
+            if (!bool.TryParse(enabled.Value, out var isEnabled))
+                throw new WclException($"{item.TypeName} IsEnabled must be a Boolean.", enabled.Source);
+            nativeItem.IsEnabled = isEnabled;
+        }
+        if (isToggleItem && item.FindProperty("IsChecked") is { } checkedProperty)
+        {
+            if (!bool.TryParse(checkedProperty.Value, out var isChecked))
+                throw new WclException("ToggleMenuFlyoutItem IsChecked must be a Boolean.", checkedProperty.Source);
+            nativeItem.IsChecked = isChecked;
+        }
+        foreach (var xamlEvent in item.Events)
+        {
+            if (xamlEvent.Name != "Click")
+                throw new WclException($"Event '{xamlEvent.Name}' is not supported on {item.TypeName}.", xamlEvent.Source);
+            if (eventHandlerResolver is null)
+                throw new WclException($"Click handler '{xamlEvent.HandlerName}' requires an event resolver.", xamlEvent.Source);
+            var handler = eventHandlerResolver.ResolveClick(xamlEvent.HandlerName, item);
+            nativeItem.Click += (_, args) => handler(nativeItem, args);
+        }
+
+        if (isSubItem)
+        {
+            foreach (var child in item.Children)
+                nativeItem.Items.Add(BuildRuntimeFlyoutItem(child, depth + 1));
+        }
+        return nativeItem;
     }
 
     private static IReadOnlyList<WclListViewItemData> ParseRuntimeListViewItems(WclElement listView)

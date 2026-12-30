@@ -60,6 +60,15 @@ public sealed class AvaloniaBuilderTests
                             <MenuFlyoutItem Text="Settings" Icon="⚙" />
                             <ToggleMenuFlyoutItem Text="Show grid" IsChecked="True" />
                             <ToggleMenuFlyoutItem Text="Snap to grid" IsEnabled="False" />
+                            <MenuFlyoutSubItem Text="Export" Icon="⇧">
+                                <MenuFlyoutItem Text="As PDF" />
+                                <MenuFlyoutSubItem Text="Images">
+                                    <MenuFlyoutItem Text="PNG" />
+                                    <MenuFlyoutItem Text="SVG" />
+                                </MenuFlyoutSubItem>
+                                <MenuFlyoutSeparator />
+                                <ToggleMenuFlyoutItem Text="Include metadata" IsChecked="True" />
+                            </MenuFlyoutSubItem>
                             <MenuFlyoutSeparator />
                         </Button.Flyout>
                     </Button>
@@ -76,7 +85,7 @@ public sealed class AvaloniaBuilderTests
         var menu = Assert.IsType<StackPanel>(flyout.Content);
         var items = menu.Children.ToArray();
 
-        Assert.Equal(6, items.Length);
+        Assert.Equal(7, items.Length);
         Assert.Equal("Open", Assert.IsAssignableFrom<MenuItem>(items[0]).Header);
         Assert.True(Assert.IsAssignableFrom<MenuItem>(items[0]).IsEnabled);
         Assert.Equal("Unavailable", Assert.IsAssignableFrom<MenuItem>(items[1]).Header);
@@ -92,7 +101,20 @@ public sealed class AvaloniaBuilderTests
         var uncheckedItem = Assert.IsType<Wcl.Controls.WclToggleMenuFlyoutItem>(items[4]);
         Assert.False(uncheckedItem.IsChecked);
         Assert.False(uncheckedItem.IsEnabled);
-        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[5]);
+        var exportItem = Assert.IsType<Wcl.Controls.WclMenuFlyoutSubItem>(items[5]);
+        var exportHeader = Assert.IsType<StackPanel>(exportItem.Header);
+        Assert.Equal("⇧", Assert.IsType<TextBlock>(exportHeader.Children[0]).Text);
+        Assert.Equal("Export", Assert.IsType<TextBlock>(exportHeader.Children[1]).Text);
+        Assert.Equal(4, exportItem.Items.Count);
+        Assert.Equal("As PDF", Assert.IsAssignableFrom<MenuItem>(exportItem.Items[0]).Header);
+        var imagesItem = Assert.IsType<Wcl.Controls.WclMenuFlyoutSubItem>(exportItem.Items[1]);
+        Assert.Equal(2, imagesItem.Items.Count);
+        Assert.Equal("PNG", Assert.IsAssignableFrom<MenuItem>(imagesItem.Items[0]).Header);
+        Assert.Equal("SVG", Assert.IsAssignableFrom<MenuItem>(imagesItem.Items[1]).Header);
+        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(exportItem.Items[2]);
+        var metadataItem = Assert.IsType<Wcl.Controls.WclToggleMenuFlyoutItem>(exportItem.Items[3]);
+        Assert.True(metadataItem.IsChecked);
+        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[6]);
     }
 
     [Fact]

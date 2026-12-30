@@ -86,8 +86,10 @@ static `MenuFlyoutItem`, `ToggleMenuFlyoutItem` and `MenuFlyoutSeparator`
 entries. The Avalonia backend maps entries to native `MenuItem` controls.
 `Text` must be a literal string; `Icon` is an optional literal text glyph;
 `IsEnabled` is optional. Toggle items additionally accept literal Boolean
-`IsChecked` and use Avalonia's native checkbox toggle mode. `Click` handlers can
-be resolved through the explicit event resolver. Nested submenus, dynamic item
-collections and standalone flyouts are not implemented. Flyouts are currently
+`IsChecked` and use Avalonia's native checkbox toggle mode. `MenuFlyoutSubItem`
+can contain nested static menu entries, including further submenus, separators
+and toggle items; nesting is limited to eight levels. `Click` handlers can be
+resolved through the explicit event resolver. Dynamic item collections and
+standalone flyouts are not implemented. Flyouts are currently
 materialized by `BuildRuntimeWindow`; the legacy direct `BuildWindow` path does
 not create them.

@@ -21,3 +21,11 @@ public sealed class WclToggleMenuFlyoutItem : MenuItem
 
     protected override Type StyleKeyOverride => typeof(MenuItem);
 }
+
+/// <summary>Native submenu entry used by the WCL Button.Flyout subset.</summary>
+public sealed class WclMenuFlyoutSubItem : MenuItem
+{
+    public WclMenuFlyoutSubItem() => Classes.Add("wcl-menu-flyout-sub-item");
+
+    protected override Type StyleKeyOverride => typeof(MenuItem);
+}

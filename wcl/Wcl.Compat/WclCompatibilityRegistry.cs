@@ -21,6 +21,7 @@ public enum WclControlKind
     TextBox,
     MenuFlyoutItem,
     ToggleMenuFlyoutItem,
+    MenuFlyoutSubItem,
     MenuFlyoutSeparator
 }
 
@@ -89,6 +90,8 @@ public static class WclCompatibilityRegistry
                 new[] { "Text", "Icon", "IsEnabled" }, new[] { "Click" }),
             ["ToggleMenuFlyoutItem"] = Create("ToggleMenuFlyoutItem", "WCL.ToggleMenuFlyoutItem", WclControlKind.ToggleMenuFlyoutItem,
                 new[] { "Text", "Icon", "IsEnabled", "IsChecked" }, new[] { "Click" }),
+            ["MenuFlyoutSubItem"] = Create("MenuFlyoutSubItem", "WCL.MenuFlyoutSubItem", WclControlKind.MenuFlyoutSubItem,
+                new[] { "Text", "Icon", "IsEnabled" }),
             ["MenuFlyoutSeparator"] = Create("MenuFlyoutSeparator", "WCL.MenuFlyoutSeparator", WclControlKind.MenuFlyoutSeparator,
                 Array.Empty<string>()),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,
