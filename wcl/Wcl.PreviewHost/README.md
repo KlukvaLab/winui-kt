@@ -46,7 +46,7 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 
 ## CheckBox sample
 
-`Samples/CheckBox.xaml` demonstrates the WCL-owned CheckBox template with unchecked, checked, disabled, and disabled-checked controls. The current subset is two-state (`IsChecked` is a Boolean); `Checked`, `Unchecked`, and `Click` are represented in the event model and require an explicit event resolver. `IsChecked` supports literal values and OneWay Binding; indeterminate and ThreeState behavior are not implemented.
+`Samples/CheckBox.xaml` demonstrates unchecked, checked, disabled, disabled-checked, and three-state CheckBox controls. `IsChecked` is a nullable Boolean (`null` means indeterminate), and `IsThreeState` enables the native three-state interaction cycle. `IsChecked` supports literals, Style setters, OneWay/OneTime and TwoWay Binding to writable Boolean or nullable-Boolean source properties. `Checked` and `Unchecked` are raised only when the new value is `true` or `false`; transitions involving `null` raise neither state event. `Click`, `Checked`, and `Unchecked` handlers require an explicit event resolver.
 
 
 ## ScrollViewer sample

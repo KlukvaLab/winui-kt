@@ -1386,6 +1386,14 @@ public sealed class WclAvaloniaBuilder
         int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Integer,
             CultureInfo.InvariantCulture, out result);
 
+    private static bool? BindingNullableBoolean(object? value, WclProperty property)
+    {
+        if (value is null) return null;
+        if (value is bool boolean) return boolean;
+        if (bool.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var parsed)) return parsed;
+        throw new WclException($"Binding value for '{property.Name}' must be Boolean or null.", property.Source);
+    }
+
     private static bool BindingBoolean(object? value, WclProperty property)
     {
         if (value is bool boolean) return boolean;
@@ -1420,7 +1428,7 @@ public sealed class WclAvaloniaBuilder
                     "Text" when runtimeElement is WclTextBlock textBlock => x => textBlock.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Text" when runtimeElement is Wcl.Runtime.WclTextBox textBox => x => textBox.Text = Convert.ToString(x, CultureInfo.InvariantCulture) ?? string.Empty,
                     "Content" when runtimeElement is WclContentPresenter contentPresenter => x => contentPresenter.Content = x,
-                    "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox => x => checkBox.IsChecked = BindingBoolean(x, property),
+                    "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox => x => checkBox.IsChecked = BindingNullableBoolean(x, property),
                     "SelectedIndex" when runtimeElement is Wcl.Runtime.WclComboBox comboBox => x =>
                     {
                         var index = BindingInteger(x, property);
@@ -1464,6 +1472,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox:
                         checkBox.IsChecked = bool.Parse(value);
+                        break;
+                    case "IsThreeState" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox:
+                        checkBox.IsThreeState = bool.Parse(value);
                         break;
                     case "SelectedIndex" when runtimeElement is Wcl.Runtime.WclComboBox comboBox:
                         comboBox.SelectedIndex = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
@@ -1883,6 +1894,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "IsChecked" when control is CheckBox checkBox:
                         checkBox.IsChecked = bool.Parse(value);
+                        break;
+                    case "IsThreeState" when control is CheckBox checkBox:
+                        checkBox.IsThreeState = bool.Parse(value);
                         break;
                     case "SelectedIndex" when control is ComboBox comboBox:
                         comboBox.SelectedIndex = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
@@ -2323,7 +2337,7 @@ public sealed class WclAvaloniaBuilder
             "Grid" or "StackPanel" or "ContentPresenter" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "Button" or "Border" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding", "TextWrapping", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
-            "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked", "IsThreeState", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ItemsControl" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ListView" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
@@ -2355,7 +2369,7 @@ public sealed class WclAvaloniaBuilder
                     "VerticalAlignment" => ParseStyleEnum<WclVerticalAlignment>(setter.Value),
                     "Visibility" => ParseStyleEnum<WclVisibility>(setter.Value),
                     "IsEnabled" => bool.Parse(setter.Value),
-                    "IsChecked" => bool.Parse(setter.Value),
+                    "IsChecked" or "IsThreeState" => bool.Parse(setter.Value),
                     "SelectedIndex" => int.Parse(setter.Value, NumberStyles.Integer, CultureInfo.InvariantCulture),
                     "HorizontalScrollBarVisibility" or "VerticalScrollBarVisibility" => ParseStyleEnum<WclScrollBarVisibility>(setter.Value),
                     "BringIntoViewOnFocusChange" => bool.Parse(setter.Value),
@@ -2485,6 +2499,8 @@ public sealed class WclAvaloniaBuilder
                     target.SetValueFromStyle(FrameworkElement.AutomationIdProperty, setter, automationId); break;
                 case "IsChecked" when setter.Value is bool isChecked && target is Wcl.Runtime.WclCheckBox checkBox:
                     checkBox.SetValueFromStyle(Wcl.Runtime.WclCheckBox.IsCheckedProperty, setter, isChecked); break;
+                case "IsThreeState" when setter.Value is bool isThreeState && target is Wcl.Runtime.WclCheckBox checkBox:
+                    checkBox.SetValueFromStyle(Wcl.Runtime.WclCheckBox.IsThreeStateProperty, setter, isThreeState); break;
                 case "SelectedIndex" when setter.Value is int selectedIndex && target is Wcl.Runtime.WclComboBox comboBox:
                     comboBox.SetValueFromStyle(Wcl.Runtime.WclComboBox.SelectedIndexProperty, setter, selectedIndex); break;
                 case "SelectedIndex" when setter.Value is int selectedIndex && target is Wcl.Runtime.WclListView listView:

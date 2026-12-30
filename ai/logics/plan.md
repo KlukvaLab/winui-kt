@@ -88,7 +88,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ### Phase 5 — Controls and input
 
-- [x] Add an initial two-state CheckBox with a WCL-owned indicator template, IsChecked state/OneWay Binding, and Click/Checked/Unchecked event paths. IsThreeState and indeterminate state plus complete focus/accessibility semantics remain deferred; TwoWay `IsChecked` is supported for writable source properties.
+- [x] Add CheckBox with a WCL-owned indicator template, nullable `IsChecked`, `IsThreeState`, and Click/Checked/Unchecked event paths. Three-state interaction and indeterminate visuals are supported; TwoWay `IsChecked` accepts writable Boolean or nullable-Boolean source properties. Complete focus/accessibility semantics remain deferred.
 - [x] Add an initial ScrollViewer wrapper with single content, scrollbar visibility and bring-into-view settings, delegating viewport/offset/scrollbar mechanics to Avalonia.
 - [x] Add an initial ComboBox subset with static ComboBoxItem strings, backend-neutral SelectedIndex, OneWay/TwoWay Binding and Style setters, and routed SelectionChanged; Avalonia supplies popup and keyboard interaction. Add WCL ComboBox and ComboBoxItem visual layers for palette, sizing, surface shape and pointer/focus/selected/disabled states without replacing the native popup template. Centralize light/dark semantic colors in WclPalette and publish them as application resources.
 - [x] Add an initial ItemsControl subset with immutable static string items declared by TextBlock children; Avalonia supplies the default vertical item presentation. ItemsSource, templates, binding, selection and virtualization remain deferred.

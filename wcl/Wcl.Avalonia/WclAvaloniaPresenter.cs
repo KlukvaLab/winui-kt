@@ -180,7 +180,7 @@ internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntim
         NativeControl.PropertyChanged += (_, args) =>
         {
             if (args.Property == global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty)
-                UpdateIsCheckedFromPlatform(NativeControl.IsChecked == true);
+                UpdateIsCheckedFromPlatform(NativeControl.IsChecked);
         };
         NativeControl.Click += (_, _) => RaiseClick();
         NativeControl.GotFocus += (_, _) => UpdateFocusState(true);
@@ -209,6 +209,7 @@ internal sealed class WclAvaloniaCheckBoxProxy : WclCheckBox, IWclAvaloniaRuntim
 
     private void SyncToNative()
     {
+        NativeControl.IsThreeState = IsThreeState;
         NativeControl.IsChecked = IsChecked;
         NativeControl.Content = WclAvaloniaControlSync.GetNativeContent(PresentedContent);
         WclAvaloniaControlSync.Sync(this, NativeControl);

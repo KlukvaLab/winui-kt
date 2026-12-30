@@ -4,8 +4,10 @@
         <TextBlock Text="WCL-owned CheckBox template" />
         <CheckBox Content="Subscribe to updates" />
         <CheckBox Content="Accepted terms" IsChecked="True" />
+        <CheckBox Content="Select all (three-state)" IsThreeState="True" IsChecked="True" />
+        <CheckBox Content="Indeterminate" IsThreeState="True" IsChecked="False" />
         <CheckBox Content="Disabled option" IsEnabled="False" />
         <CheckBox Content="Disabled and checked" IsChecked="True" IsEnabled="False" />
-        <TextBlock Text="Two-state checkbox: IsChecked supports literal values and OneWay Binding." />
+        <TextBlock Text="IsThreeState enables the indeterminate state; IsChecked also supports nullable TwoWay Binding." />
     </StackPanel>
 </Window>

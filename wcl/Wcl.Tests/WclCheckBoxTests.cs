@@ -47,6 +47,58 @@ public sealed class WclCheckBoxTests
     }
 
     [Fact]
+    public void RuntimeCheckBoxSupportsIndeterminateStateAndThreeStateCycling()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <CheckBox Content="Select all" IsThreeState="True" IsChecked="True" />
+                </StackPanel>
+            </Window>
+            """;
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclCheckBox>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclCheckBox>(Assert.Single(presenter.Children));
+
+        Assert.True(runtime.IsThreeState);
+        Assert.True(native.IsThreeState);
+        Assert.True(runtime.IsChecked);
+
+        native.IsChecked = null;
+        Assert.Null(runtime.IsChecked);
+        runtime.IsChecked = false;
+        Assert.False(native.IsChecked);
+        runtime.IsChecked = null;
+        Assert.Null(native.IsChecked);
+    }
+
+    [Fact]
+    public void RuntimeCheckBoxTwoWayBindingPreservesIndeterminateNull()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <CheckBox IsThreeState="True" IsChecked="{Binding Selected, Mode=TwoWay}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new NullableCheckBoxBindingModel { Selected = null };
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclCheckBox>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclCheckBox>(Assert.Single(presenter.Children));
+
+        Assert.Null(runtime.IsChecked);
+        Assert.Null(native.IsChecked);
+        native.IsChecked = true;
+        Assert.True(model.Selected);
+        model.Selected = null;
+        Assert.Null(runtime.IsChecked);
+        Assert.Null(native.IsChecked);
+    }
+
+    [Fact]
     public void RuntimeCheckBoxAcceptsOneWayIsCheckedBinding()
     {
         const string xaml = """
@@ -302,6 +354,22 @@ public sealed class WclCheckBoxTests
     private sealed class ReadOnlyCheckBoxModel
     {
         public bool Selected => true;
+    }
+
+    private sealed class NullableCheckBoxBindingModel : INotifyPropertyChanged
+    {
+        private bool? _selected;
+        public bool? Selected
+        {
+            get => _selected;
+            set
+            {
+                if (_selected == value) return;
+                _selected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Selected)));
+            }
+        }
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     private sealed class CheckBoxBindingModel : INotifyPropertyChanged

@@ -65,7 +65,7 @@ public static class WclCompatibilityRegistry
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility", "Flyout" },
                 new[] { "Click" }),
             ["CheckBox"] = Create("CheckBox", "WCL.CheckBox", WclControlKind.CheckBox,
-                new[] { "Style", "Width", "Height", "Margin", "Content", "Foreground", "IsChecked",
+                new[] { "Style", "Width", "Height", "Margin", "Content", "Foreground", "IsChecked", "IsThreeState",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
                 new[] { "Click", "Checked", "Unchecked" }),
             ["ComboBox"] = Create("ComboBox", "WCL.ComboBox", WclControlKind.ComboBox,

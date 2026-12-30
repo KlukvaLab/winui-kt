@@ -345,9 +345,13 @@ public static class WclTheme
             void UpdateCheckVisual()
             {
                 var isChecked = checkBox.IsChecked == true;
-                checkmark.Opacity = isChecked ? 1 : 0;
-                indicator.Background = isChecked ? accent : Brushes.Transparent;
-                indicator.BorderBrush = isChecked ? accent : uncheckedBorder;
+                var isIndeterminate = checkBox.IsChecked is null;
+                checkmark.Data = isIndeterminate
+                    ? Geometry.Parse("M 3,8 L 13,8")
+                    : Geometry.Parse("M 2,8 L 6,12 L 14,3");
+                checkmark.Opacity = isChecked || isIndeterminate ? 1 : 0;
+                indicator.Background = isChecked || isIndeterminate ? accent : Brushes.Transparent;
+                indicator.BorderBrush = isChecked || isIndeterminate ? accent : uncheckedBorder;
             }
 
             checkBox.PropertyChanged += (_, args) =>
