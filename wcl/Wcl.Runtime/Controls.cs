@@ -209,7 +209,11 @@ public class WclListView : WclControl
     public static readonly WclRoutedEvent SelectionChangedEvent =
         WclRoutedEvent.Register<WclListView>("SelectionChanged", WclRoutingStrategy.Bubble);
 
-    public WclListView() => _itemsView.Changed += OnItemsViewChanged;
+    public WclListView()
+    {
+        _itemsView.Changed += OnItemsViewChanged;
+        RegisterBinding(_itemsView);
+    }
 
     private void OnItemsViewChanged(object? sender, WclItemsSourceViewChangedEventArgs args) => RefreshItemsSource(args);
 
@@ -333,7 +337,11 @@ public class WclItemsControl : WclControl
     private readonly WclItemsSourceView _itemsView = new();
     private WclDataTemplate? _itemTemplate;
 
-    public WclItemsControl() => _itemsView.Changed += OnItemsViewChanged;
+    public WclItemsControl()
+    {
+        _itemsView.Changed += OnItemsViewChanged;
+        RegisterBinding(_itemsView);
+    }
 
     /// <summary>Gets or sets the template used to materialize each source item.</summary>
     public WclDataTemplate? ItemTemplate
@@ -418,7 +426,11 @@ public class WclComboBox : WclControl
     public static readonly WclRoutedEvent SelectionChangedEvent =
         WclRoutedEvent.Register<WclComboBox>("SelectionChanged", WclRoutingStrategy.Bubble);
 
-    public WclComboBox() => _itemsView.Changed += OnItemsViewChanged;
+    public WclComboBox()
+    {
+        _itemsView.Changed += OnItemsViewChanged;
+        RegisterBinding(_itemsView);
+    }
 
     private IReadOnlyList<WclComboBoxItemData> _items = Array.AsReadOnly(Array.Empty<WclComboBoxItemData>());
     private readonly WclItemsSourceView _itemsView = new();

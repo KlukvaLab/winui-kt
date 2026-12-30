@@ -20,7 +20,7 @@ public sealed class WclItemsSourceViewChangedEventArgs(
 /// and snapshot reads must be serialized by the owning UI thread. Backend dispatch protects
 /// native controls only and does not make this model safe for concurrent access.
 /// </summary>
-public sealed class WclItemsSourceView
+public sealed class WclItemsSourceView : IDisposable
 {
     private IEnumerable? _itemsSource;
     private INotifyCollectionChanged? _observedSource;
@@ -28,6 +28,7 @@ public sealed class WclItemsSourceView
     private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
     private IReadOnlyList<string> _displayValues = Array.Empty<string>();
     private string _displayMemberPath = string.Empty;
+    private bool _disposed;
     private const int MaximumSnapshotItems = 100_000;
 
     public event EventHandler<WclItemsSourceViewChangedEventArgs>? Changed;
@@ -37,11 +38,24 @@ public sealed class WclItemsSourceView
         get => _itemsSource;
         set
         {
+            ThrowIfDisposed();
             if (ReferenceEquals(_itemsSource, value)) return;
-            if (_observedSource is not null) _observedSource.CollectionChanged -= OnCollectionChanged;
+            DetachObservedSource();
             _itemsSource = value;
-            _observedSource = value as INotifyCollectionChanged;
-            if (_observedSource is not null) _observedSource.CollectionChanged += OnCollectionChanged;
+            if (value is INotifyCollectionChanged notifying)
+            {
+                _observedSource = notifying;
+                try
+                {
+                    notifying.CollectionChanged += OnCollectionChanged;
+                }
+                catch (Exception)
+                {
+                    // A custom collection can reject subscriptions. Keep the enumerable
+                    // snapshot usable, and ignore a partially attached stale handler.
+                    DetachObservedSource();
+                }
+            }
             Refresh();
         }
     }
@@ -51,6 +65,7 @@ public sealed class WclItemsSourceView
         get => _displayMemberPath;
         set
         {
+            ThrowIfDisposed();
             value ??= string.Empty;
             if (string.Equals(_displayMemberPath, value, StringComparison.Ordinal)) return;
             _displayMemberPath = value;
@@ -65,15 +80,59 @@ public sealed class WclItemsSourceView
     public void SetStaticItems(IEnumerable<object?> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        if (_observedSource is not null) _observedSource.CollectionChanged -= OnCollectionChanged;
-        _observedSource = null;
+        ThrowIfDisposed();
+        DetachObservedSource();
         _itemsSource = null;
         SetSnapshot(items);
     }
 
-    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs args) => Refresh();
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        DetachObservedSource();
+        DetachObservedItems();
+        _itemsSource = null;
+        _sourceItems = Array.Empty<object?>();
+        _displayValues = Array.Empty<string>();
+        Changed = null;
+    }
 
-    private void Refresh() => SetSnapshot(_itemsSource is null ? Array.Empty<object?>() : _itemsSource.Cast<object?>());
+    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        if (_disposed || !ReferenceEquals(sender, _observedSource)) return;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        if (_disposed) return;
+        SetSnapshot(_itemsSource is null ? Array.Empty<object?>() : _itemsSource.Cast<object?>());
+    }
+
+    private void DetachObservedSource()
+    {
+        var source = _observedSource;
+        _observedSource = null;
+        if (source is null) return;
+        try { source.CollectionChanged -= OnCollectionChanged; }
+        catch (Exception) { /* Custom event accessors may refuse removal; stale senders are ignored. */ }
+    }
+
+    private void DetachObservedItems()
+    {
+        foreach (var item in _observedItems.ToArray())
+        {
+            try { item.PropertyChanged -= OnItemPropertyChanged; }
+            catch (Exception) { /* Continue releasing the remaining source-item observers. */ }
+        }
+        _observedItems.Clear();
+    }
+
+    private void ThrowIfDisposed()
+    {
+        if (_disposed) throw new ObjectDisposedException(nameof(WclItemsSourceView));
+    }
 
     private void SetSnapshot(IEnumerable<object?> items)
     {
@@ -96,13 +155,20 @@ public sealed class WclItemsSourceView
             return;
         }
 
-        foreach (var item in _observedItems)
-            item.PropertyChanged -= OnItemPropertyChanged;
-        _observedItems.Clear();
+        DetachObservedItems();
         foreach (var item in source.OfType<INotifyPropertyChanged>())
         {
-            if (_observedItems.Add(item))
+            if (!_observedItems.Add(item)) continue;
+            try
+            {
                 item.PropertyChanged += OnItemPropertyChanged;
+            }
+            catch (Exception)
+            {
+                _observedItems.Remove(item);
+                try { item.PropertyChanged -= OnItemPropertyChanged; }
+                catch (Exception) { /* A failing custom event accessor must not abort the item snapshot. */ }
+            }
         }
 
         var previous = _sourceItems;
@@ -111,7 +177,11 @@ public sealed class WclItemsSourceView
         Changed?.Invoke(this, new WclItemsSourceViewChangedEventArgs(previous, _sourceItems));
     }
 
-    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs args) => Refresh();
+    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (_disposed || sender is not INotifyPropertyChanged item || !_observedItems.Contains(item)) return;
+        Refresh();
+    }
 
     private string ResolveDisplayValue(object? item)
     {

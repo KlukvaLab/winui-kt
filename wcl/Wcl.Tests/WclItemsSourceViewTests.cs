@@ -49,6 +49,51 @@ public sealed class WclItemsSourceViewTests
 
 
     [Fact]
+    public void DisposeDetachesCollectionAndSourceItemNotifications()
+    {
+        var person = new TrackingPerson("Ada");
+        var source = new TrackingCollection(person);
+        var view = new WclItemsSourceView { DisplayMemberPath = "Name", ItemsSource = source };
+
+        Assert.Equal(1, source.ActiveSubscriptions);
+        Assert.Equal(1, person.ActiveSubscriptions);
+
+        view.Dispose();
+        view.Dispose();
+
+        Assert.Equal(0, source.ActiveSubscriptions);
+        Assert.Equal(0, person.ActiveSubscriptions);
+        Assert.Empty(view.SourceItems);
+        Assert.Empty(view.DisplayValues);
+        Assert.Throws<ObjectDisposedException>(() => view.ItemsSource = source);
+        Assert.Throws<ObjectDisposedException>(() => view.SetStaticItems(Array.Empty<object?>()));
+    }
+
+    [Fact]
+    public void ThrowingItemSubscriptionAccessorDoesNotAbortTheSnapshot()
+    {
+        var view = new WclItemsSourceView
+        {
+            DisplayMemberPath = "Name",
+            ItemsSource = new object?[] { new ThrowingSubscriptionModel("Ada") }
+        };
+
+        Assert.Equal(new[] { "Ada" }, view.DisplayValues);
+        view.Dispose();
+    }
+
+    [Fact]
+    public void ThrowingCollectionSubscriptionAccessorKeepsEnumerableSnapshotUsable()
+    {
+        var source = new ThrowingCollectionSubscription("first", "second");
+        var view = new WclItemsSourceView { ItemsSource = source };
+
+        Assert.Equal(new object?[] { "first", "second" }, view.SourceItems);
+        Assert.Equal(new[] { "first", "second" }, view.DisplayValues);
+        view.Dispose();
+    }
+
+    [Fact]
     public void ViewRefreshesDisplayValuesWhenSourceItemPropertiesChange()
     {
         var first = new ObservableCollection<MutablePerson> { new("Ada") };
@@ -105,6 +150,52 @@ public sealed class WclItemsSourceViewTests
         Assert.Same(previous, view.SourceItems);
         view.ItemsSource = Enumerable.Range(0, 100_001);
         Assert.Same(previous, view.SourceItems);
+    }
+
+    private sealed class TrackingCollection(params object?[] items) : System.Collections.IEnumerable, System.Collections.Specialized.INotifyCollectionChanged
+    {
+        private readonly List<object?> _items = [.. items];
+        private System.Collections.Specialized.NotifyCollectionChangedEventHandler? _collectionChanged;
+        public int ActiveSubscriptions { get; private set; }
+        public event System.Collections.Specialized.NotifyCollectionChangedEventHandler? CollectionChanged
+        {
+            add { _collectionChanged += value; ActiveSubscriptions++; }
+            remove { _collectionChanged -= value; ActiveSubscriptions--; }
+        }
+        public System.Collections.IEnumerator GetEnumerator() => _items.GetEnumerator();
+    }
+
+    private sealed class TrackingPerson(string name) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private System.ComponentModel.PropertyChangedEventHandler? _propertyChanged;
+        public int ActiveSubscriptions { get; private set; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged
+        {
+            add { _propertyChanged += value; ActiveSubscriptions++; }
+            remove { _propertyChanged -= value; ActiveSubscriptions--; }
+        }
+        public string Name { get; } = name;
+    }
+
+    private sealed class ThrowingCollectionSubscription(params object?[] items) : System.Collections.IEnumerable, System.Collections.Specialized.INotifyCollectionChanged
+    {
+        private readonly object?[] _items = items;
+        public event System.Collections.Specialized.NotifyCollectionChangedEventHandler? CollectionChanged
+        {
+            add => throw new InvalidOperationException("custom collection event add failed");
+            remove => throw new InvalidOperationException("custom collection event remove failed");
+        }
+        public System.Collections.IEnumerator GetEnumerator() => _items.GetEnumerator();
+    }
+
+    private sealed class ThrowingSubscriptionModel(string name) : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged
+        {
+            add => throw new InvalidOperationException("custom event add failed");
+            remove => throw new InvalidOperationException("custom event remove failed");
+        }
+        public string Name { get; } = name;
     }
 
     private sealed class ThrowingToStringModel

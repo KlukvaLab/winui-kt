@@ -1,4 +1,5 @@
-using System.Collections.ObjectModel;
+using System.Collections;
+using System.Collections.Specialized;
 using System.Threading;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -70,10 +71,43 @@ public sealed class WclAvaloniaItemSyncLifecycleTests
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }
+
+        Assert.Equal(0, model.Items.ActiveSubscriptions);
     }
 
     private sealed class ItemsModel
     {
-        public ObservableCollection<string> Items { get; } = [];
+        public TrackingCollection Items { get; } = new();
+    }
+
+    private sealed class TrackingCollection : IEnumerable, INotifyCollectionChanged
+    {
+        private readonly List<object?> _items = [];
+        private NotifyCollectionChangedEventHandler? _collectionChanged;
+
+        public int ActiveSubscriptions { get; private set; }
+
+        public event NotifyCollectionChangedEventHandler? CollectionChanged
+        {
+            add
+            {
+                _collectionChanged += value;
+                ActiveSubscriptions++;
+            }
+            remove
+            {
+                _collectionChanged -= value;
+                ActiveSubscriptions--;
+            }
+        }
+
+        public void Add(object? item)
+        {
+            _items.Add(item);
+            _collectionChanged?.Invoke(this,
+                new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, item));
+        }
+
+        public IEnumerator GetEnumerator() => _items.GetEnumerator();
     }
 }
