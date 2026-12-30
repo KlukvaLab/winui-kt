@@ -444,8 +444,41 @@ public class WclComboBox : WclControl
         WclRoutedEvent.Register<WclComboBox>("SelectionChanged", WclRoutingStrategy.Bubble);
 
     private IReadOnlyList<WclComboBoxItemData> _items = Array.AsReadOnly(Array.Empty<WclComboBoxItemData>());
+    private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
+    private System.Collections.IEnumerable? _itemsSource;
+    private WclDataTemplate? _itemTemplate;
+    private string _displayMemberPath = string.Empty;
+    private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
 
-    /// <summary>Gets the immutable snapshot of the ComboBox's static items.</summary>
+    public WclDataTemplate? ItemTemplate
+    {
+        get => _itemTemplate;
+        set { if (ReferenceEquals(_itemTemplate, value)) return; _itemTemplate = value; NotifyStateChanged(); }
+    }
+
+    public string DisplayMemberPath
+    {
+        get => _displayMemberPath;
+        set { value ??= string.Empty; if (_displayMemberPath == value) return; _displayMemberPath = value; RefreshItemsSource(); }
+    }
+
+    public IReadOnlyList<object?> SourceItems => _sourceItems;
+
+    public System.Collections.IEnumerable? ItemsSource
+    {
+        get => _itemsSource;
+        set
+        {
+            if (ReferenceEquals(_itemsSource, value)) return;
+            if (_observedSource is not null) _observedSource.CollectionChanged -= OnSourceCollectionChanged;
+            _itemsSource = value;
+            _observedSource = value as System.Collections.Specialized.INotifyCollectionChanged;
+            if (_observedSource is not null) _observedSource.CollectionChanged += OnSourceCollectionChanged;
+            RefreshItemsSource();
+        }
+    }
+
+    /// <summary>Gets the immutable display snapshot of ComboBox items.</summary>
     public IReadOnlyList<WclComboBoxItemData> Items => _items;
 
     /// <summary>Gets or sets the zero-based selected item index, or -1 when no item is selected.</summary>
@@ -459,28 +492,60 @@ public class WclComboBox : WclControl
         NotifyBindingTargetValueChanged(nameof(SelectedIndex), value);
     }
 
-    /// <summary>Gets the selected item, or null when SelectedIndex is -1.</summary>
+    /// <summary>Gets the selected display item, or null when no item is selected.</summary>
     public WclComboBoxItemData? SelectedItem =>
         SelectedIndex >= 0 && SelectedIndex < _items.Count ? _items[SelectedIndex] : null;
+
+    /// <summary>Gets the original ItemsSource object at the selected index.</summary>
+    public object? SelectedSourceItem =>
+        SelectedIndex >= 0 && SelectedIndex < _sourceItems.Count ? _sourceItems[SelectedIndex] : null;
 
     /// <summary>Replaces all static items while preserving a still-valid selected index.</summary>
     public void SetItems(IEnumerable<WclComboBoxItemData> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        ItemsSource = null;
         var oldIndex = SelectedIndex;
         var oldItem = SelectedItem;
         var replacement = items.ToArray();
         if (replacement.Any(item => item is null))
             throw new ArgumentException("ComboBox items cannot contain null entries.", nameof(items));
-
-        if (oldIndex >= replacement.Length)
-            SelectedIndex = -1;
-
+        if (oldIndex >= replacement.Length) SelectedIndex = -1;
+        _sourceItems = replacement.Cast<object?>().ToArray();
         _items = Array.AsReadOnly(replacement);
         if (oldIndex >= 0 && oldIndex < replacement.Length && !Equals(oldItem, SelectedItem))
             RaiseSelectionChanged(oldIndex, oldIndex, oldItem, SelectedItem);
-
         NotifyStateChanged();
+    }
+
+    private void OnSourceCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args) => RefreshItemsSource();
+
+    private void RefreshItemsSource()
+    {
+        if (_itemsSource is null)
+        {
+            _sourceItems = Array.Empty<object?>();
+            _items = Array.AsReadOnly(Array.Empty<WclComboBoxItemData>());
+            if (SelectedIndex >= 0) SelectedIndex = -1;
+            NotifyStateChanged();
+            return;
+        }
+        var sourceItems = _itemsSource.Cast<object?>().ToArray();
+        var replacement = sourceItems.Select(item => new WclComboBoxItemData(ResolveDisplayValue(item), item is not null)).ToArray();
+        if (SelectedIndex >= replacement.Length) SelectedIndex = -1;
+        _sourceItems = sourceItems;
+        _items = Array.AsReadOnly(replacement);
+        NotifyStateChanged();
+    }
+
+    private string ResolveDisplayValue(object? item)
+    {
+        if (item is null) return string.Empty;
+        if (string.IsNullOrWhiteSpace(DisplayMemberPath)) return item.ToString() ?? string.Empty;
+        object? value = item;
+        foreach (var segment in DisplayMemberPath.Split('.'))
+            value = value?.GetType().GetProperty(segment)?.GetValue(value);
+        return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)

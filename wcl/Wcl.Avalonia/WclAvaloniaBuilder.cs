@@ -302,6 +302,8 @@ public sealed class WclAvaloniaBuilder
             var items = ParseRuntimeComboBoxItems(element);
             var runtimeComboBox = new WclAvaloniaComboBoxProxy(new Wcl.Controls.WclComboBox());
             runtimeComboBox.SetItems(items);
+            var itemTemplate = CreateRuntimeDataTemplate(element, "ItemTemplate");
+            if (itemTemplate is not null) runtimeComboBox.ItemTemplate = itemTemplate;
             WireRuntimeEvents(runtimeComboBox, element);
             ApplyElementStyle(runtimeComboBox, element);
             if (!string.IsNullOrWhiteSpace(element.Name)) runtimeComboBox.NativeControl.Name = element.Name;
@@ -1469,6 +1471,7 @@ public sealed class WclAvaloniaBuilder
                     "IsThreeState" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox => x => checkBox.IsThreeState = BindingBoolean(x, property),
             "ItemsSource" when runtimeElement is Wcl.Runtime.WclItemsControl itemsControl => x => itemsControl.ItemsSource = x as System.Collections.IEnumerable ?? (x is null ? null : throw new WclException("ItemsSource binding must resolve to an IEnumerable.", property.Source)),
                     "ItemsSource" when runtimeElement is Wcl.Runtime.WclListView listView => x => listView.ItemsSource = x as System.Collections.IEnumerable ?? (x is null ? null : throw new WclException("ItemsSource binding must resolve to an IEnumerable.", property.Source)),
+                    "ItemsSource" when runtimeElement is Wcl.Runtime.WclComboBox comboBox => x => comboBox.ItemsSource = x as System.Collections.IEnumerable ?? (x is null ? null : throw new WclException("ItemsSource binding must resolve to an IEnumerable.", property.Source)),
                     "Content" when runtimeElement is WclContentPresenter contentPresenter => x => contentPresenter.Content = x,
                     "IsChecked" when runtimeElement is Wcl.Runtime.WclCheckBox checkBox => x => checkBox.IsChecked = BindingNullableBoolean(x, property),
                     "SelectedIndex" when runtimeElement is Wcl.Runtime.WclComboBox comboBox => x =>
@@ -1505,6 +1508,9 @@ public sealed class WclAvaloniaBuilder
                         break;
                     case "DisplayMemberPath" when runtimeElement is Wcl.Runtime.WclListView listView:
                         listView.DisplayMemberPath = property.Value;
+                        break;
+                    case "DisplayMemberPath" when runtimeElement is Wcl.Runtime.WclComboBox comboBox:
+                        comboBox.DisplayMemberPath = property.Value;
                         break;
                     case "Content" when runtimeElement is WclContentPresenter contentPresenter:
                         contentPresenter.Content = property.Value;
@@ -2391,7 +2397,7 @@ public sealed class WclAvaloniaBuilder
             "Button" or "Border" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding", "TextWrapping", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked", "IsThreeState", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
-            "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "ItemsSource", "DisplayMemberPath", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ItemsControl" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "ItemsSource", "DisplayMemberPath", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ListView" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "ItemsSource", "DisplayMemberPath", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ScrollViewer" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "HorizontalScrollBarVisibility", "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },

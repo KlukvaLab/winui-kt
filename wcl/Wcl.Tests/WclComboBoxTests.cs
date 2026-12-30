@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -14,6 +15,66 @@ namespace Wcl.Tests;
 public sealed class WclComboBoxTests
 {
     public WclComboBoxTests(AvaloniaHeadlessFixture fixture) => _ = fixture;
+
+    [Fact]
+    public void RuntimeComboBoxSupportsObservableItemsSourceDisplayMemberPathAndOriginalSelection()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel><ComboBox ItemsSource="{Binding Entries}" DisplayMemberPath="Name" /></StackPanel>
+            </Window>
+            """;
+        var model = new DynamicComboBoxModel();
+        model.Entries.Add(new ComboBoxPerson("Ada"));
+        model.Entries.Add(new ComboBoxPerson("Grace"));
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclComboBox>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclComboBox>(Assert.Single(presenter.Children));
+
+        Assert.Equal(2, runtime.Items.Count);
+        Assert.Equal("Grace", runtime.Items[1].Content);
+        Assert.Same(model.Entries[1], native.Items[1]);
+        runtime.SelectedIndex = 1;
+        Assert.Same(model.Entries[1], runtime.SelectedSourceItem);
+        Assert.Equal(1, native.SelectedIndex);
+
+        native.SelectedIndex = 0;
+        Assert.Equal(0, runtime.SelectedIndex);
+        Assert.Same(model.Entries[0], runtime.SelectedSourceItem);
+
+        model.Entries.Add(new ComboBoxPerson("Linus"));
+        Assert.Equal(3, runtime.Items.Count);
+        Assert.Equal("Linus", runtime.Items[2].Content);
+        Assert.Equal(3, native.Items.Count);
+    }
+
+    [Fact]
+    public void RuntimeComboBoxItemTemplateBindsAgainstOriginalSourceObjects()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <ComboBox ItemsSource="{Binding Entries}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </Window>
+            """;
+        var model = new DynamicComboBoxModel();
+        model.Entries.Add(new ComboBoxPerson("Ada"));
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtime = Assert.IsAssignableFrom<WclComboBox>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var native = Assert.IsType<Wcl.Controls.WclComboBox>(Assert.Single(presenter.Children));
+
+        Assert.Same(model.Entries[0], native.Items[0]);
+        var visual = Assert.IsType<TextBlock>(native.ItemTemplate!.Build(native.Items[0]));
+        Assert.Equal("Ada", visual.Text);
+        Assert.Same(model.Entries[0], runtime.SourceItems[0]);
+    }
 
     [Fact]
     public void RuntimeComboBoxMaterializesStaticItemsAndSelectedIndex()
@@ -220,6 +281,13 @@ public sealed class WclComboBoxTests
 
         public EventHandler<RoutedEventArgs> ResolveSelectionChanged(string handlerName, WclElement source) =>
             (_, _) => InvokedHandlers.Add(handlerName);
+    }
+
+    private sealed record ComboBoxPerson(string Name);
+
+    private sealed class DynamicComboBoxModel
+    {
+        public ObservableCollection<ComboBoxPerson> Entries { get; } = [];
     }
 
     private sealed class ComboBoxBindingModel : INotifyPropertyChanged

@@ -178,3 +178,5 @@ dotnet run --project Wcl.PreviewHost
 - [x] Parse `MenuFlyoutItem.KeyboardAccelerators` property elements with literal `KeyboardAccelerator Key` / `Modifiers`, register them on the owning Window, dispatch to enabled menu items (including nested entries), and reject duplicate gestures in one Window.
 
 - [x] Extend `ListView` with live OneWay `ItemsSource`, observable collection updates, `DisplayMemberPath` and inline `ItemTemplate` data bindings. Avalonia preserves original source objects in its item collection; the backend-neutral runtime exposes `SelectedSourceItem` for retrieving the original object by selected index while retaining `SelectedItem` as a display snapshot. SelectedIndex synchronizes from native selection. Multi-selection, grouping, virtualization and cross-thread dispatch remain deferred.
+
+- [x] Extend `ComboBox` with live OneWay `ItemsSource`, observable collection refresh, `DisplayMemberPath`, inline `ItemTemplate`/`DataTemplate`, original source-item access through `SelectedSourceItem`, and bidirectional native `SelectedIndex` synchronization. Multi-selection and cross-thread collection dispatch remain deferred.

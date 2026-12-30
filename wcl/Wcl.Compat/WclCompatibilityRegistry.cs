@@ -69,7 +69,7 @@ public static class WclCompatibilityRegistry
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
                 new[] { "Click", "Checked", "Unchecked" }),
             ["ComboBox"] = Create("ComboBox", "WCL.ComboBox", WclControlKind.ComboBox,
-                new[] { "Style", "Width", "Height", "Margin", "Foreground", "SelectedIndex",
+                new[] { "Style", "Width", "Height", "Margin", "Foreground", "SelectedIndex", "ItemsSource", "DisplayMemberPath",
                     "HorizontalAlignment", "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" },
                 new[] { "SelectionChanged" }),
             ["ComboBoxItem"] = Create("ComboBoxItem", "WCL.ComboBoxItem", WclControlKind.ComboBoxItem,
@@ -143,7 +143,7 @@ public static class WclCompatibilityRegistry
                 propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "ContentTemplate" &&
                 propertyElement.DataTemplate is not null;
-            var isItemTemplate = descriptor.Kind is WclControlKind.ItemsControl or WclControlKind.ListView &&
+            var isItemTemplate = descriptor.Kind is WclControlKind.ItemsControl or WclControlKind.ListView or WclControlKind.ComboBox &&
                 propertyElement.OwnerType == element.TypeName &&
                 propertyElement.Name == "ItemTemplate" &&
                 propertyElement.DataTemplate is not null;
