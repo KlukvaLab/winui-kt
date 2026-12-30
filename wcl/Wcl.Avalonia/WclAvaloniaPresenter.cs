@@ -324,10 +324,17 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
     private string? _nativeDisplayMemberPathSnapshot;
     private bool _syncing;
     private int _syncPending;
+    private bool _isDetached;
 
     public WclAvaloniaComboBoxProxy(global::Wcl.Controls.WclComboBox nativeControl)
     {
         NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        NativeControl.DetachedFromVisualTree += (_, _) => _isDetached = true;
+        NativeControl.AttachedToVisualTree += (_, _) =>
+        {
+            _isDetached = false;
+            SyncToNative();
+        };
         StateChanged += (_, _) => SyncToNative();
         NativeControl.SelectionChanged += (_, _) =>
         {
@@ -363,7 +370,7 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
                 Dispatcher.UIThread.Post(() =>
                 {
                     System.Threading.Interlocked.Exchange(ref _syncPending, 0);
-                    SyncToNative();
+                    if (!_isDetached) SyncToNative();
                 });
             }
             return;
@@ -411,10 +418,17 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
     private WclDataTemplate? _nativeTemplateSnapshot;
     private string? _nativeDisplayMemberPathSnapshot;
     private int _syncPending;
+    private bool _isDetached;
 
     public WclAvaloniaItemsControlProxy(global::Wcl.Controls.WclItemsControl nativeControl)
     {
         NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        NativeControl.DetachedFromVisualTree += (_, _) => _isDetached = true;
+        NativeControl.AttachedToVisualTree += (_, _) =>
+        {
+            _isDetached = false;
+            SyncToNative();
+        };
         StateChanged += (_, _) => SyncToNative();
         SyncToNative();
     }
@@ -446,7 +460,7 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
                 Dispatcher.UIThread.Post(() =>
                 {
                     System.Threading.Interlocked.Exchange(ref _syncPending, 0);
-                    SyncToNative();
+                    if (!_isDetached) SyncToNative();
                 });
             }
             return;
@@ -494,10 +508,17 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
     private string? _nativeDisplayMemberPathSnapshot;
     private bool _syncing;
     private int _syncPending;
+    private bool _isDetached;
 
     public WclAvaloniaListViewProxy(global::Wcl.Controls.WclListView nativeControl)
     {
         NativeControl = nativeControl ?? throw new ArgumentNullException(nameof(nativeControl));
+        NativeControl.DetachedFromVisualTree += (_, _) => _isDetached = true;
+        NativeControl.AttachedToVisualTree += (_, _) =>
+        {
+            _isDetached = false;
+            SyncToNative();
+        };
         StateChanged += (_, _) => SyncToNative();
         NativeControl.SelectionChanged += (_, _) =>
         {
@@ -534,7 +555,7 @@ internal sealed class WclAvaloniaListViewProxy : Wcl.Runtime.WclListView, IWclAv
                 Dispatcher.UIThread.Post(() =>
                 {
                     System.Threading.Interlocked.Exchange(ref _syncPending, 0);
-                    SyncToNative();
+                    if (!_isDetached) SyncToNative();
                 });
             }
             return;
