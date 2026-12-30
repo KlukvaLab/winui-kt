@@ -161,6 +161,15 @@ public static class WclTheme
         });
 
         // ComboBox items live in the native popup, but their visual tokens belong to WCL.
+        application.Styles.Add(new Style(selector => selector.OfType<TextBlock>().Class("wcl-menu-flyout-icon"))
+        {
+            Setters =
+            {
+                new Setter(TextBlock.FontSizeProperty, 16d),
+                new Setter(TextBlock.ForegroundProperty, new SolidColorBrush(Color.Parse(palette.Foreground)))
+            }
+        });
+
         application.Styles.Add(new Style(selector => selector.OfType<Separator>().Class("wcl-menu-flyout-separator"))
         {
             Setters =

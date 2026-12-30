@@ -85,7 +85,7 @@ public static class WclCompatibilityRegistry
                     "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "HorizontalAlignment",
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["MenuFlyoutItem"] = Create("MenuFlyoutItem", "WCL.MenuFlyoutItem", WclControlKind.MenuFlyoutItem,
-                new[] { "Text", "IsEnabled" }, new[] { "Click" }),
+                new[] { "Text", "Icon", "IsEnabled" }, new[] { "Click" }),
             ["MenuFlyoutSeparator"] = Create("MenuFlyoutSeparator", "WCL.MenuFlyoutSeparator", WclControlKind.MenuFlyoutSeparator,
                 Array.Empty<string>()),
             ["TextBox"] = Create("TextBox", "WCL.TextBox", WclControlKind.TextBox,

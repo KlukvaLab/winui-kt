@@ -57,6 +57,7 @@ public sealed class AvaloniaBuilderTests
                         <Button.Flyout>
                             <MenuFlyoutItem Text="Open" />
                             <MenuFlyoutItem Text="Unavailable" IsEnabled="False" />
+                            <MenuFlyoutItem Text="Settings" Icon="⚙" />
                             <MenuFlyoutSeparator />
                         </Button.Flyout>
                     </Button>
@@ -73,12 +74,17 @@ public sealed class AvaloniaBuilderTests
         var menu = Assert.IsType<StackPanel>(flyout.Content);
         var items = menu.Children.ToArray();
 
-        Assert.Equal(3, items.Length);
+        Assert.Equal(4, items.Length);
         Assert.Equal("Open", Assert.IsAssignableFrom<MenuItem>(items[0]).Header);
         Assert.True(Assert.IsAssignableFrom<MenuItem>(items[0]).IsEnabled);
         Assert.Equal("Unavailable", Assert.IsAssignableFrom<MenuItem>(items[1]).Header);
         Assert.False(Assert.IsAssignableFrom<MenuItem>(items[1]).IsEnabled);
-        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[2]);
+        var iconItem = Assert.IsAssignableFrom<MenuItem>(items[2]);
+        var iconHeader = Assert.IsType<StackPanel>(iconItem.Header);
+        Assert.Equal(2, iconHeader.Children.Count);
+        Assert.Equal("⚙", Assert.IsType<TextBlock>(iconHeader.Children[0]).Text);
+        Assert.Equal("Settings", Assert.IsType<TextBlock>(iconHeader.Children[1]).Text);
+        Assert.IsType<Wcl.Controls.WclMenuFlyoutSeparator>(items[3]);
     }
 
     [Fact]

@@ -466,7 +466,37 @@ public sealed class WclAvaloniaBuilder
                 ?? throw new WclException("MenuFlyoutItem requires a Text attribute.", item.Source);
             if (text.BindingReference is not null || text.StaticResourceReference is not null || text.DynamicResourceReference is not null)
                 throw new WclException("MenuFlyoutItem Text must be a literal string in this WCL subset.", text.Source);
-            var nativeItem = new Wcl.Controls.WclMenuFlyoutItem { Header = text.Value };
+            var nativeItem = new Wcl.Controls.WclMenuFlyoutItem();
+            var icon = item.FindProperty("Icon");
+            if (icon is not null && (icon.BindingReference is not null || icon.StaticResourceReference is not null || icon.DynamicResourceReference is not null))
+                throw new WclException("MenuFlyoutItem Icon must be a literal text glyph in this WCL subset.", icon.Source);
+            if (icon is null)
+            {
+                nativeItem.Header = text.Value;
+            }
+            else
+            {
+                var header = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 10,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                header.Children.Add(new TextBlock
+                {
+                    Text = icon.Value,
+                    MinWidth = 18,
+                    TextAlignment = TextAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Classes = { "wcl-menu-flyout-icon" }
+                });
+                header.Children.Add(new TextBlock
+                {
+                    Text = text.Value,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                nativeItem.Header = header;
+            }
             if (item.FindProperty("IsEnabled") is { } enabled)
             {
                 if (!bool.TryParse(enabled.Value, out var isEnabled))

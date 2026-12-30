@@ -155,3 +155,5 @@ dotnet run --project Wcl.PreviewHost
 ```
 
 - [x] Add basic `MenuFlyoutSeparator` support to `Button.Flyout` with WCL theme styling.
+
+- [x] Add literal glyph icons to `MenuFlyoutItem` without coupling WCL Runtime to Avalonia icon types.
