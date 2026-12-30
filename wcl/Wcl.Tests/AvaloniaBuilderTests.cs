@@ -1736,6 +1736,69 @@ public sealed class AvaloniaBuilderTests
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
 
+    [Fact]
+    public void RuntimeBuilderTracksControlBehaviorBindingsForWrappingAndThreeState()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <TextBlock TextWrapping="{Binding Wrapping}" />
+                    <TextBox TextWrapping="{Binding Wrapping}" AcceptsReturn="{Binding AcceptsReturn}" />
+                    <CheckBox IsThreeState="{Binding ThreeState}" />
+                </StackPanel>
+            </Window>
+            """;
+        var model = new ControlBehaviorBindingModel
+        {
+            Wrapping = WclTextWrapping.NoWrap,
+            AcceptsReturn = false,
+            ThreeState = false
+        };
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var root = Assert.IsAssignableFrom<WclStackPanel>(presenter.RuntimeRoot);
+        var textBlock = Assert.IsAssignableFrom<WclTextBlock>(root.VisualChildren[0]);
+        var textBox = Assert.IsAssignableFrom<Wcl.Runtime.WclTextBox>(root.VisualChildren[1]);
+        var checkBox = Assert.IsAssignableFrom<Wcl.Runtime.WclCheckBox>(root.VisualChildren[2]);
+        var nativeText = Assert.IsType<TextBlock>(textBlock.GetType().GetProperty("NativeControl")!.GetValue(textBlock));
+        var nativeTextBox = Assert.IsType<Wcl.Controls.WclTextBox>(textBox.GetType().GetProperty("NativeControl")!.GetValue(textBox));
+        var nativeCheckBox = Assert.IsType<Wcl.Controls.WclCheckBox>(checkBox.GetType().GetProperty("NativeControl")!.GetValue(checkBox));
+
+        Assert.Equal(WclTextWrapping.NoWrap, textBlock.TextWrapping);
+        Assert.Equal(global::Avalonia.Media.TextWrapping.NoWrap, nativeText.TextWrapping);
+        Assert.False(textBox.AcceptsReturn);
+        Assert.False(nativeTextBox.AcceptsReturn);
+        Assert.False(checkBox.IsThreeState);
+        Assert.False(nativeCheckBox.IsThreeState);
+
+        model.Wrapping = WclTextWrapping.Wrap;
+        model.AcceptsReturn = true;
+        model.ThreeState = true;
+
+        Assert.Equal(WclTextWrapping.Wrap, textBlock.TextWrapping);
+        Assert.Equal(global::Avalonia.Media.TextWrapping.Wrap, nativeText.TextWrapping);
+        Assert.Equal(WclTextWrapping.Wrap, textBox.TextWrapping);
+        Assert.Equal(global::Avalonia.Media.TextWrapping.Wrap, nativeTextBox.TextWrapping);
+        Assert.True(textBox.AcceptsReturn);
+        Assert.True(nativeTextBox.AcceptsReturn);
+        Assert.True(checkBox.IsThreeState);
+        Assert.True(nativeCheckBox.IsThreeState);
+    }
+
+    private sealed class ControlBehaviorBindingModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private WclTextWrapping _wrapping;
+        private bool _acceptsReturn;
+        private bool _threeState;
+        public WclTextWrapping Wrapping { get => _wrapping; set { if (_wrapping == value) return; _wrapping = value; Changed(); } }
+        public bool AcceptsReturn { get => _acceptsReturn; set { if (_acceptsReturn == value) return; _acceptsReturn = value; Changed(); } }
+        public bool ThreeState { get => _threeState; set { if (_threeState == value) return; _threeState = value; Changed(); } }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        private void Changed([System.Runtime.CompilerServices.CallerMemberName] string? name = null) =>
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(name));
+    }
+
     private sealed class NullableBindingModel : System.ComponentModel.INotifyPropertyChanged
     {
         private int? _optionalNumber;
@@ -2419,7 +2482,7 @@ public sealed class AvaloniaBuilderTests
 
         var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
         var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
-        var stack = Assert.IsType<WclStackPanel>(presenter.RuntimeRoot);
+        var stack = Assert.IsAssignableFrom<WclStackPanel>(presenter.RuntimeRoot);
         Assert.Equal(WclOrientation.Horizontal, stack.Orientation);
         Assert.Equal(12, stack.Spacing);
     }
