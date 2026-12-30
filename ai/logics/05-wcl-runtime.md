@@ -243,3 +243,14 @@ Regression coverage includes stable `TabIndex` and visual ordering, both wrap di
 Still open: nested focus scopes, directional spatial navigation (the host reason is represented but no Runtime candidate algorithm is implemented), access-key navigation, focus restoration policies, and complete WinUI focus/input parity. Runtime's default focusable-control list is the current supported subset, not a claim of full framework parity.
 
 Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 532/532; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `5ff5774` (`feat(runtime): add backend-neutral focus manager`).
+
+
+### Shared FrameworkElement Padding contract (2026-12-31)
+
+Moved `Padding` from the separate `WclContentControl` / `WclTextBox` dependency properties to one `FrameworkElement.PaddingProperty`. The base layout algorithm now consumes it consistently: Measure subtracts horizontal/vertical insets from the content constraint and adds them to desired size; Arrange preserves `ArrangedRect` as the element's outer bounds and exposes the inset child bounds through `ContentRect`. StackPanel, Grid, ContentPresenter and native proxy arrangement all use this content rectangle. `WclContentControl` no longer applies a second, control-specific padding calculation. `WclThickness.IsValid` also rejects finite per-side values whose horizontal or vertical sum would overflow to infinity.
+
+The Avalonia runtime builder now resolves Padding uniformly for literal XAML, OneWay/OneTime Binding, TemplateBinding, StaticResource, live DynamicResource, Style setters and visual-state setters. The compatibility registry exposes Padding across the supported FrameworkElement-based XAML controls. Native templated controls (Button, CheckBox, TextBox, Border, ContentPresenter, ComboBox, ItemsControl, ListView and ScrollViewer) forward the shared Runtime value to the native control and opt out of a second WCL layout inset. TextBlock and generic element proxies instead position their native target inside the Runtime `ContentRect`. This is a shared property/layout contract, not implementation of general inherited dependency-property values.
+
+Added regressions for shared dependency-property identity, padding validation including total overflow, StackPanel/Grid desired size and child placement, measure invalidation, XAML Binding/Style/DynamicResource, and native padding forwarding without double-inset behavior. Updated WCL README and Phase 3 roadmap.
+
+Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 538/538; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `96d62b3` (`feat(runtime): generalize framework element padding`).
