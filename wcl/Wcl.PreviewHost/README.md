@@ -82,7 +82,8 @@ and selectors, BasedOn, triggers, and dynamic style replacement are not implemen
 ## MenuFlyout sample
 
 `Samples/MenuFlyout.xaml` demonstrates a `Button.Flyout` property element with
-static `MenuFlyoutItem`, `ToggleMenuFlyoutItem` and `MenuFlyoutSeparator`
+static `MenuFlyoutItem`, `ToggleMenuFlyoutItem`, `RadioMenuFlyoutItem` and
+`MenuFlyoutSeparator`
 entries. The Avalonia backend maps entries to native `MenuItem` controls.
 `Text` must be a literal string; `Icon` is an optional literal text glyph;
 `IsEnabled` is optional. Toggle items additionally accept literal Boolean

@@ -450,6 +450,7 @@ public sealed class WclAvaloniaBuilder
         var menu = new StackPanel { Spacing = 2 };
         foreach (var item in declaration.Items)
             menu.Children.Add(BuildRuntimeFlyoutItem(item, 0));
+        ConfigureRadioMenuGroups(menu.Children.OfType<MenuItem>());
 
         button.NativeControl.Flyout = new Flyout { Content = menu };
     }
@@ -472,9 +473,10 @@ public sealed class WclAvaloniaBuilder
         }
 
         var isToggleItem = descriptor.Kind == WclControlKind.ToggleMenuFlyoutItem;
+        var isRadioItem = descriptor.Kind == WclControlKind.RadioMenuFlyoutItem;
         var isSubItem = descriptor.Kind == WclControlKind.MenuFlyoutSubItem;
-        if (descriptor.Kind != WclControlKind.MenuFlyoutItem && !isToggleItem && !isSubItem)
-            throw new WclException("Flyouts can contain only MenuFlyoutItem, ToggleMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator elements.", item.Source);
+        if (descriptor.Kind != WclControlKind.MenuFlyoutItem && !isToggleItem && !isRadioItem && !isSubItem)
+            throw new WclException("Flyouts can contain only MenuFlyoutItem, ToggleMenuFlyoutItem, RadioMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator elements.", item.Source);
         if (!isSubItem && item.Children.Count != 0)
             throw new WclException($"{item.TypeName} cannot contain child elements.", item.Source);
         if (isSubItem && item.Children.Count == 0)
@@ -491,7 +493,9 @@ public sealed class WclAvaloniaBuilder
             ? new Wcl.Controls.WclMenuFlyoutSubItem()
             : isToggleItem
                 ? new Wcl.Controls.WclToggleMenuFlyoutItem()
-                : new Wcl.Controls.WclMenuFlyoutItem();
+                : isRadioItem
+                    ? new Wcl.Controls.WclRadioMenuFlyoutItem()
+                    : new Wcl.Controls.WclMenuFlyoutItem();
         var icon = item.FindProperty("Icon");
         if (icon is not null && (icon.BindingReference is not null || icon.StaticResourceReference is not null || icon.DynamicResourceReference is not null))
             throw new WclException($"{item.TypeName} Icon must be a literal text glyph in this WCL subset.", icon.Source);
@@ -529,11 +533,17 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException($"{item.TypeName} IsEnabled must be a Boolean.", enabled.Source);
             nativeItem.IsEnabled = isEnabled;
         }
-        if (isToggleItem && item.FindProperty("IsChecked") is { } checkedProperty)
+        if ((isToggleItem || isRadioItem) && item.FindProperty("IsChecked") is { } checkedProperty)
         {
             if (!bool.TryParse(checkedProperty.Value, out var isChecked))
-                throw new WclException("ToggleMenuFlyoutItem IsChecked must be a Boolean.", checkedProperty.Source);
+                throw new WclException($"{item.TypeName} IsChecked must be a Boolean.", checkedProperty.Source);
             nativeItem.IsChecked = isChecked;
+        }
+        if (isRadioItem && item.FindProperty("GroupName") is { } groupName)
+        {
+            if (groupName.BindingReference is not null || groupName.StaticResourceReference is not null || groupName.DynamicResourceReference is not null)
+                throw new WclException("RadioMenuFlyoutItem GroupName must be a literal string in this WCL subset.", groupName.Source);
+            nativeItem.GroupName = groupName.Value;
         }
         foreach (var xamlEvent in item.Events)
         {
@@ -549,8 +559,28 @@ public sealed class WclAvaloniaBuilder
         {
             foreach (var child in item.Children)
                 nativeItem.Items.Add(BuildRuntimeFlyoutItem(child, depth + 1));
+            ConfigureRadioMenuGroups(nativeItem.Items.OfType<MenuItem>());
         }
         return nativeItem;
+    }
+
+
+    private static void ConfigureRadioMenuGroups(IEnumerable<MenuItem> items)
+    {
+        var radioItems = items.OfType<Wcl.Controls.WclRadioMenuFlyoutItem>().ToArray();
+        foreach (var radioItem in radioItems)
+        {
+            radioItem.Click += (_, _) =>
+            {
+                foreach (var sibling in radioItems)
+                {
+                    if (!ReferenceEquals(sibling, radioItem) &&
+                        string.Equals(sibling.GroupName, radioItem.GroupName, StringComparison.Ordinal))
+                        sibling.IsChecked = false;
+                }
+                radioItem.IsChecked = true;
+            };
+        }
     }
 
     private static IReadOnlyList<WclListViewItemData> ParseRuntimeListViewItems(WclElement listView)

@@ -8,6 +8,8 @@
                 <MenuFlyoutItem Text="Open document" Icon="↗" />
                 <ToggleMenuFlyoutItem Text="Show grid" IsChecked="True" />
                 <ToggleMenuFlyoutItem Text="Snap to grid" />
+                <RadioMenuFlyoutItem Text="List view" GroupName="view" IsChecked="True" />
+                <RadioMenuFlyoutItem Text="Details view" GroupName="view" />
                 <MenuFlyoutSubItem Text="Export" Icon="⇧">
                     <MenuFlyoutItem Text="As PDF" />
                     <MenuFlyoutSubItem Text="Images">

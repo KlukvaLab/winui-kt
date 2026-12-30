@@ -29,3 +29,16 @@ public sealed class WclMenuFlyoutSubItem : MenuItem
 
     protected override Type StyleKeyOverride => typeof(MenuItem);
 }
+
+
+/// <summary>Radio menu entry with native Avalonia group semantics.</summary>
+public sealed class WclRadioMenuFlyoutItem : MenuItem
+{
+    public WclRadioMenuFlyoutItem()
+    {
+        Classes.Add("wcl-radio-menu-flyout-item");
+        ToggleType = MenuItemToggleType.Radio;
+    }
+
+    protected override Type StyleKeyOverride => typeof(MenuItem);
+}

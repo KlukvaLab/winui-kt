@@ -93,7 +93,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add an initial ComboBox subset with static ComboBoxItem strings, backend-neutral SelectedIndex, OneWay/TwoWay Binding and Style setters, and routed SelectionChanged; Avalonia supplies popup and keyboard interaction. Add WCL ComboBox and ComboBoxItem visual layers for palette, sizing, surface shape and pointer/focus/selected/disabled states without replacing the native popup template. Centralize light/dark semantic colors in WclPalette and publish them as application resources.
 - [x] Add an initial ItemsControl subset with immutable static string items declared by TextBlock children; Avalonia supplies the default vertical item presentation. ItemsSource, templates, binding, selection and virtualization remain deferred.
 - [x] Add an initial ListView subset with static ListViewItem strings, backend-neutral single SelectedIndex, OneWay Binding/Style setters, routed SelectionChanged, and native Avalonia ListBox interaction. ItemsSource, templates, multi-selection and WinUI-specific accessibility semantics remain deferred.
-- [x] Add a bounded Button.Flyout subset with static MenuFlyoutItem, ToggleMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator entries. Literal Text, optional glyph Icon and IsEnabled, literal Boolean IsChecked for toggle entries, and explicit Click handler resolution are supported. Avalonia native Flyout/MenuItem provide popup and checkable menu interaction; recursive submenus are limited to eight levels and dynamic collections remain deferred. Runtime builder only.
+- [x] Add a bounded Button.Flyout subset with static MenuFlyoutItem, ToggleMenuFlyoutItem, RadioMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator entries. Literal Text, optional glyph Icon and IsEnabled, literal Boolean IsChecked, radio GroupName exclusivity, and explicit Click handler resolution are supported. Avalonia native Flyout/MenuItem provide popup and checkable menu interaction; recursive submenus are limited to eight levels and dynamic collections remain deferred. Runtime builder only.
 - [ ] Expand controls incrementally: NavigationView based on demand.
 - [x] Add a keyboard/accessibility bridge: WCL dependency properties for Focusable, TabIndex and AutomationProperties Name/HelpText/AutomationId, supporting literals, OneWay/OneTime Binding and Style setters with local-over-style precedence. Native Avalonia controls retain keyboard/focus behavior; these properties are not TwoWay targets. Keep visible WCL focus indicators for Button and CheckBox.
 - [ ] Verify Tab / Shift+Tab traversal and assistive-technology exposure on supported desktop platforms; implement the remaining WinUI-specific focus/accessibility semantics.
@@ -158,6 +158,8 @@ dotnet run --project Wcl.PreviewHost
 
 - [x] Add literal glyph icons to `MenuFlyoutItem` without coupling WCL Runtime to Avalonia icon types.
 
-- [x] Add `ToggleMenuFlyoutItem` with literal `IsChecked` initialization and Avalonia native checkbox toggle semantics; dynamic bindings and radio groups remain deferred.
+- [x] Add `ToggleMenuFlyoutItem` with literal `IsChecked` initialization and Avalonia native checkbox toggle semantics; dynamic bindings remain deferred.
 
 - [x] Add recursive `MenuFlyoutSubItem` materialization with nested items, separators and toggle entries; cap nesting at eight levels.
+
+- [x] Add `RadioMenuFlyoutItem` with literal `IsChecked` and `GroupName`, enforcing exclusive selection among same-scope sibling items (including nested submenus).

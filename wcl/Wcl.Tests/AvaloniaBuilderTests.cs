@@ -118,6 +118,47 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeButtonMaterializesRadioMenuFlyoutItemsWithGroups()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Button Content="View">
+                        <Button.Flyout>
+                            <RadioMenuFlyoutItem Text="List" GroupName="view" IsChecked="True" />
+                            <RadioMenuFlyoutItem Text="Details" GroupName="view" />
+                            <RadioMenuFlyoutItem Text="Compact" GroupName="density" IsChecked="True" />
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var runtimeButton = Assert.IsAssignableFrom<Wcl.Runtime.WclButton>(Assert.Single(presenter.RuntimeRoot.VisualChildren));
+        var nativeButton = Assert.IsType<Wcl.Controls.WclButton>(
+            runtimeButton.GetType().GetProperty("NativeControl")!.GetValue(runtimeButton));
+        var menu = Assert.IsType<StackPanel>(Assert.IsType<Flyout>(nativeButton.Flyout).Content);
+        var list = Assert.IsType<Wcl.Controls.WclRadioMenuFlyoutItem>(menu.Children[0]);
+        var details = Assert.IsType<Wcl.Controls.WclRadioMenuFlyoutItem>(menu.Children[1]);
+        var compact = Assert.IsType<Wcl.Controls.WclRadioMenuFlyoutItem>(menu.Children[2]);
+
+        Assert.Equal(MenuItemToggleType.Radio, list.ToggleType);
+        Assert.Equal("view", list.GroupName);
+        Assert.True(list.IsChecked);
+        Assert.Equal("view", details.GroupName);
+        Assert.False(details.IsChecked);
+        Assert.Equal("density", compact.GroupName);
+        Assert.True(compact.IsChecked);
+
+        details.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.True(details.IsChecked);
+        Assert.False(list.IsChecked);
+        Assert.True(compact.IsChecked);
+    }
+
+    [Fact]
     public void RuntimeBuilderMaterializesVisualStatesAndAppliesTypedSetters()
     {
         const string xaml = """
