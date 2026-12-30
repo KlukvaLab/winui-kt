@@ -357,6 +357,49 @@ public sealed class WclBindingLifecycleTests
         }
     }
 
+
+    [Fact]
+    public void RestrictedBindingPolicyOnlyInvokesExplicitlyAllowedProperties()
+    {
+        var source = new RestrictedBindingModel();
+        var target = new WclTextBlock { DataContext = source };
+        _ = WclBindingExpression.Bind(target, "Allowed", value => target.Text = value?.ToString() ?? string.Empty,
+            propertyAccessPolicy: property => Attribute.IsDefined(property, typeof(WclBindingAccessibleAttribute), inherit: true));
+
+        Assert.Equal("safe", target.Text);
+        Assert.Equal(1, source.AllowedReads);
+
+        var deniedTarget = new WclTextBlock { DataContext = source };
+        _ = WclBindingExpression.Bind(deniedTarget, "Secret", value => deniedTarget.Text = value?.ToString() ?? "fallback",
+            fallbackValue: "blocked", hasFallbackValue: true,
+            propertyAccessPolicy: property => Attribute.IsDefined(property, typeof(WclBindingAccessibleAttribute), inherit: true));
+
+        Assert.Equal("blocked", deniedTarget.Text);
+        Assert.Equal(0, source.SecretReads);
+    }
+
+    [Fact]
+    public void RestrictedBindingPolicyAlsoBlocksTwoWayWrites()
+    {
+        var source = new RestrictedBindingModel();
+        var target = new WclTextBox { DataContext = source };
+        _ = WclBindingExpression.Bind(target, "Secret", _ => { }, twoWay: true,
+            propertyAccessPolicy: property => Attribute.IsDefined(property, typeof(WclBindingAccessibleAttribute), inherit: true));
+
+        target.Text = "attempted";
+        Assert.Equal("unchanged", source.Secret);
+    }
+
+    private sealed class RestrictedBindingModel
+    {
+        public int AllowedReads { get; private set; }
+        public int SecretReads { get; private set; }
+        [WclBindingAccessible]
+        public string Allowed { get { AllowedReads++; return "safe"; } }
+        private string _secret = "unchanged";
+        public string Secret { get { SecretReads++; return _secret; } set => _secret = value; }
+    }
+
     private sealed record BindingData(string Title);
 
     private sealed class TestPanel : WclPanel { }

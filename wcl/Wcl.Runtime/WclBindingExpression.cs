@@ -3,6 +3,10 @@ using System.Reflection;
 
 namespace Wcl.Runtime;
 
+/// <summary>Marks a public model property as accessible to bindings from untrusted WCL documents.</summary>
+[AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+public sealed class WclBindingAccessibleAttribute : Attribute { }
+
 /// <summary>A binding to a restricted public property path and an explicit WCL source.</summary>
 public sealed class WclBindingExpression : IDisposable
 {
@@ -21,12 +25,13 @@ public sealed class WclBindingExpression : IDisposable
     private readonly bool _twoWay;
     private readonly string? _twoWayTargetPropertyName;
     private readonly bool _oneTime;
+    private readonly Func<PropertyInfo, bool>? _propertyAccessPolicy;
     private readonly List<SourceSubscription?> _subscriptions = new();
     private bool _disposed;
 
     private WclBindingExpression(FrameworkElement target, string path, Action<object?> apply,
         Func<object?> sourceResolver, WclNameScope? nameScope = null, bool trackVisualTree = false,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null, Func<PropertyInfo, bool>? propertyAccessPolicy = null)
     {
         _target = target;
         Path = path;
@@ -42,6 +47,7 @@ public sealed class WclBindingExpression : IDisposable
         _twoWay = twoWay;
         _twoWayTargetPropertyName = twoWayTargetPropertyName ?? (target is WclTextBox ? nameof(WclTextBox.Text) : null);
         _oneTime = oneTime;
+        _propertyAccessPolicy = propertyAccessPolicy;
         if (twoWay && oneTime)
             throw new ArgumentException("OneTime and TwoWay binding modes are mutually exclusive.");
         if (ReferenceEquals(sourceResolver, null)) throw new ArgumentNullException(nameof(sourceResolver));
@@ -80,10 +86,10 @@ public sealed class WclBindingExpression : IDisposable
 
     /// <summary>Creates a binding to the target's effective DataContext.</summary>
     public static WclBindingExpression Bind(FrameworkElement target, string path, Action<object?> apply,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null, Func<PropertyInfo, bool>? propertyAccessPolicy = null)
     {
         ValidateArguments(target, path, apply);
-        var expression = new WclBindingExpression(target, path, apply, () => target.DataContext, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay, oneTime: oneTime, twoWayTargetPropertyName: twoWayTargetPropertyName);
+        var expression = new WclBindingExpression(target, path, apply, () => target.DataContext, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay, oneTime: oneTime, twoWayTargetPropertyName: twoWayTargetPropertyName, propertyAccessPolicy: propertyAccessPolicy);
         target.RegisterBinding(expression);
         return expression;
     }
@@ -91,12 +97,12 @@ public sealed class WclBindingExpression : IDisposable
     /// <summary>Creates a binding to an element resolved in the supplied namescope.</summary>
     public static WclBindingExpression BindElementName(FrameworkElement target, WclNameScope scope,
         string elementName, string path, Action<object?> apply,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null, Func<PropertyInfo, bool>? propertyAccessPolicy = null)
     {
         ValidateArguments(target, path, apply);
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentException.ThrowIfNullOrWhiteSpace(elementName);
-        var expression = new WclBindingExpression(target, path, apply, () => scope.FindName(elementName), scope, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay, oneTime: oneTime, twoWayTargetPropertyName: twoWayTargetPropertyName);
+        var expression = new WclBindingExpression(target, path, apply, () => scope.FindName(elementName), scope, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay, oneTime: oneTime, twoWayTargetPropertyName: twoWayTargetPropertyName, propertyAccessPolicy: propertyAccessPolicy);
         target.RegisterBinding(expression);
         return expression;
     }
@@ -104,13 +110,13 @@ public sealed class WclBindingExpression : IDisposable
     /// <summary>Creates a binding to the requested ancestor in the visual tree.</summary>
     public static WclBindingExpression BindRelativeSource(FrameworkElement target, string ancestorType,
         int ancestorLevel, string path, Action<object?> apply,
-        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null)
+        object? fallbackValue = null, bool hasFallbackValue = false, object? targetNullValue = null, bool hasTargetNullValue = false, bool twoWay = false, bool oneTime = false, string? twoWayTargetPropertyName = null, Func<PropertyInfo, bool>? propertyAccessPolicy = null)
     {
         ValidateArguments(target, path, apply);
         ArgumentException.ThrowIfNullOrWhiteSpace(ancestorType);
         if (ancestorLevel < 1) throw new ArgumentOutOfRangeException(nameof(ancestorLevel));
         var expression = new WclBindingExpression(target, path, apply,
-            () => FindAncestor(target, ancestorType, ancestorLevel), trackVisualTree: true, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay, oneTime: oneTime, twoWayTargetPropertyName: twoWayTargetPropertyName);
+            () => FindAncestor(target, ancestorType, ancestorLevel), trackVisualTree: true, fallbackValue: fallbackValue, hasFallbackValue: hasFallbackValue, targetNullValue: targetNullValue, hasTargetNullValue: hasTargetNullValue, twoWay: twoWay, oneTime: oneTime, twoWayTargetPropertyName: twoWayTargetPropertyName, propertyAccessPolicy: propertyAccessPolicy);
         target.RegisterBinding(expression);
         return expression;
     }
@@ -153,6 +159,15 @@ public sealed class WclBindingExpression : IDisposable
             : null;
     }
 
+    private bool IsPropertyAllowed(PropertyInfo property) =>
+        _propertyAccessPolicy?.Invoke(property) ?? true;
+
+    private PropertyInfo? FindAllowedReadableProperty(Type type, string name)
+    {
+        var property = FindReadableProperty(type, name);
+        return property is not null && IsPropertyAllowed(property) ? property : null;
+    }
+
     private static object? FindAncestor(FrameworkElement target, string ancestorType, int level)
     {
         for (UIElement? current = target.Parent; current is not null; current = current.Parent)
@@ -192,14 +207,14 @@ public sealed class WclBindingExpression : IDisposable
             if (current is null) return;
             for (var index = 0; index < _segments.Length - 1; index++)
             {
-                var property = FindReadableProperty(current.GetType(), _segments[index]);
+                var property = FindAllowedReadableProperty(current.GetType(), _segments[index]);
                 if (property is null) return;
                 current = property.GetValue(current);
                 if (current is null) return;
             }
 
             var finalProperty = current.GetType().GetProperty(_segments[^1], BindingFlags.Instance | BindingFlags.Public);
-            if (finalProperty?.SetMethod is not { IsPublic: true } || finalProperty.GetIndexParameters().Length != 0) return;
+            if (finalProperty?.SetMethod is not { IsPublic: true } || finalProperty.GetIndexParameters().Length != 0 || !IsPropertyAllowed(finalProperty)) return;
             if (!TryConvertSourceValue(args.Value, finalProperty.PropertyType, out var value)) return;
             var existingValue = finalProperty.GetValue(current);
             if (!Equals(existingValue, value)) finalProperty.SetValue(current, value);
@@ -294,7 +309,7 @@ public sealed class WclBindingExpression : IDisposable
                     frameworkElement.DataContextChanged += dataContextHandler;
                 }
 
-                var property = FindReadableProperty(current.GetType(), _segments[index]);
+                var property = FindAllowedReadableProperty(current.GetType(), _segments[index]);
                 if (property is null) { ApplyFallback(); return; }
                 if (_twoWay && index == _segments.Length - 1 && property.SetMethod is not { IsPublic: true })
                     throw new InvalidOperationException($"TwoWay binding path '{Path}' must end in a public writable property.");
@@ -328,7 +343,7 @@ public sealed class WclBindingExpression : IDisposable
             for (var index = 0; index < _segments.Length; index++)
             {
                 if (current is null) { ApplyFallback(); return; }
-                var property = FindReadableProperty(current.GetType(), _segments[index]);
+                var property = FindAllowedReadableProperty(current.GetType(), _segments[index]);
                 if (property is null) { ApplyFallback(); return; }
                 current = property.GetValue(current);
                 if (current is null && index < _segments.Length - 1) { ApplyFallback(); return; }
@@ -350,7 +365,7 @@ public sealed class WclBindingExpression : IDisposable
         object? current = _sourceResolver();
         for (var index = 0; index <= segmentIndex && current is not null; index++)
         {
-            var property = FindReadableProperty(current.GetType(), _segments[index]);
+            var property = FindAllowedReadableProperty(current.GetType(), _segments[index]);
             if (property is null) return null;
             current = property.GetValue(current);
         }

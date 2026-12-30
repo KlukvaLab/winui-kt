@@ -38,6 +38,7 @@ public sealed class WclAvaloniaBuilder
 {
     private readonly IWclEventHandlerResolver? eventHandlerResolver;
     private readonly bool allowDocumentEvents;
+    private readonly bool restrictBindingProperties;
     private readonly WclResourceDictionary? applicationResources;
     private readonly Stack<WclResourceDictionary> resourceScopes = new();
     private readonly Stack<WclControl> templateParents = new();
@@ -49,11 +50,13 @@ public sealed class WclAvaloniaBuilder
     public WclAvaloniaBuilder(
         IWclEventHandlerResolver? eventHandlerResolver = null,
         WclResourceDictionary? applicationResources = null,
-        bool allowDocumentEvents = true)
+        bool allowDocumentEvents = true,
+        bool restrictBindingProperties = false)
     {
         this.eventHandlerResolver = eventHandlerResolver;
         this.applicationResources = applicationResources;
         this.allowDocumentEvents = allowDocumentEvents;
+        this.restrictBindingProperties = restrictBindingProperties;
     }
 
     public Window BuildWindow(WclDocument document)
@@ -112,7 +115,7 @@ public sealed class WclAvaloniaBuilder
         WclTheme applicationTheme = WclTheme.Light)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return new WclAvaloniaBuilder(allowDocumentEvents: false)
+        return new WclAvaloniaBuilder(allowDocumentEvents: false, restrictBindingProperties: true)
             .BuildRuntimeWindow(document, dataContext: null, applicationTheme);
     }
 
@@ -1304,23 +1307,26 @@ public sealed class WclAvaloniaBuilder
         {
             var twoWay = binding.Mode == WclBindingMode.TwoWay;
             var oneTime = binding.Mode == WclBindingMode.OneTime;
+            Func<System.Reflection.PropertyInfo, bool>? propertyAccessPolicy = restrictBindingProperties
+                ? property => Attribute.IsDefined(property, typeof(WclBindingAccessibleAttribute), inherit: true)
+                : null;
             if (binding.ElementName is { } name)
             {
                 _ = WclBindingExpression.BindElementName(runtimeElement, nameScope!, name, binding.Path, apply,
                     binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
-                    twoWay, oneTime, twoWay ? property.Name : null);
+                    twoWay, oneTime, twoWay ? property.Name : null, propertyAccessPolicy);
             }
             else if (binding.AncestorType is { } ancestorType)
             {
                 _ = WclBindingExpression.BindRelativeSource(runtimeElement, ancestorType, binding.AncestorLevel, binding.Path, apply,
                     binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
-                    twoWay, oneTime, twoWay ? property.Name : null);
+                    twoWay, oneTime, twoWay ? property.Name : null, propertyAccessPolicy);
             }
             else
             {
                 _ = WclBindingExpression.Bind(runtimeElement, binding.Path, apply,
                     binding.FallbackValue, binding.HasFallbackValue, binding.TargetNullValue, binding.HasTargetNullValue,
-                    twoWay, oneTime, twoWay ? property.Name : null);
+                    twoWay, oneTime, twoWay ? property.Name : null, propertyAccessPolicy);
             }
         }
 

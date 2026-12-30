@@ -126,11 +126,13 @@ option is also available when constructing a builder manually. The default remai
 enabled for trusted application XAML to preserve code-behind compatibility.
 
 This restricted mode is a capability-reduction boundary, not an operating-system
-sandbox: document-local resources and supported controls still render, and binding
-expressions can read any DataContext explicitly assigned later by application code.
-Do not attach privileged application objects to an untrusted document after building
-it. If data must be shown, use a dedicated data-only projection with side-effect-free
-public getters and no sensitive properties; never pass service containers,
+sandbox: document-local resources and supported controls still render. Binding paths
+created from the document can access only public properties explicitly marked with
+`[WclBindingAccessible]`; every segment of a dotted path must be marked, and the rule
+also applies to OneTime and TwoWay bindings (including write-back). Denied getters
+are not invoked. Trusted `BuildRuntimeWindow` bindings retain the normal public-property
+behavior. If data must be shown, use a dedicated data-only projection with side-effect-free
+getters and mark only the intended properties; never pass service containers,
 filesystem/network clients, or other capability-bearing objects as DataContext.
 Observable source collections and model notifications must be mutated on the UI
 thread; WCL Runtime does not provide cross-thread collection serialization. XML
