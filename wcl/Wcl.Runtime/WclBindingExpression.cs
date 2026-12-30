@@ -6,6 +6,8 @@ namespace Wcl.Runtime;
 /// <summary>A binding to a restricted public property path and an explicit WCL source.</summary>
 public sealed class WclBindingExpression : IDisposable
 {
+    private const int MaximumPathLength = 2_048;
+    private const int MaximumPathSegments = 32;
     private readonly FrameworkElement _target;
     private readonly string[] _segments;
     private readonly Action<object?> _apply;
@@ -131,13 +133,17 @@ public sealed class WclBindingExpression : IDisposable
         ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(apply);
-        if (!IsValidPath(path))
-            throw new ArgumentException("Binding paths must contain dot-separated public property names.", nameof(path));
+        if (path.Length > MaximumPathLength || !IsValidPath(path))
+            throw new ArgumentException("Binding paths must contain at most 32 dot-separated public property names and 2048 characters.", nameof(path));
     }
 
-    private static bool IsValidPath(string path) => path.Split('.').All(segment =>
-        segment.Length > 0 && (char.IsLetter(segment[0]) || segment[0] == '_') &&
-        segment.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_'));
+    private static bool IsValidPath(string path)
+    {
+        var segments = path.Split('.');
+        return segments.Length <= MaximumPathSegments && segments.All(segment =>
+            segment.Length > 0 && (char.IsLetter(segment[0]) || segment[0] == '_') &&
+            segment.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_'));
+    }
 
     private static object? FindAncestor(FrameworkElement target, string ancestorType, int level)
     {

@@ -611,6 +611,29 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void RejectsXmlNestingBeyondMaximumDepth()
+    {
+        const string prefix = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">";
+        var xaml = prefix + string.Concat(Enumerable.Repeat("<Grid>", 130)) +
+            string.Concat(Enumerable.Repeat("</Grid>", 130)) + "</Window>";
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+
+        Assert.Contains("nesting depth", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsXmlNodeCountBeyondMaximum()
+    {
+        const string prefix = "<Window xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">";
+        var xaml = prefix + string.Concat(Enumerable.Repeat("<TextBlock></TextBlock>", 50_001)) + "</Window>";
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+
+        Assert.Contains("node count", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReportsMalformedXmlLocation()
     {
         const string xaml = """

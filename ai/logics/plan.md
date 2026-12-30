@@ -201,8 +201,8 @@ dotnet run --project Wcl.PreviewHost
 ## Security and robustness audit
 
 - [ ] Make `Wcl.Runtime` collection snapshots, subscriptions, and control state transitions thread-safe or explicitly enforce a single-threaded contract; Avalonia dispatcher marshaling alone does not make runtime mutation safe. Add deterministic concurrent-notification tests.
-- [ ] Audit XAML parser resource limits, recursive tree depth/node count, file loading, reflection-based property access, and malformed-input behavior.
-- [ ] Audit binding/property reflection for indexers, throwing getters, ambiguous members, and excessive path depth; convert user-data failures into controlled diagnostics rather than leaking arbitrary exceptions.
+- [x] Add XAML XML nesting-depth (128) and node-count (100,000) limits in a secure preflight pass; retain DTD/entity prohibition and document/file size caps. Continue auditing file loading and recursive conversion paths.
+- [ ] Finish binding/property reflection audit. Binding paths are now capped at 32 segments / 2,048 characters; `DisplayMemberPath` rejects indexers, invalid depth, and contains throwing getters as empty display values. TwoWay binding setter/getter failure semantics still need a deliberate diagnostic policy.
 - [ ] Audit template construction and resource/style lookup for cycles and unbounded recursion.
-- [ ] Add security-focused regression tests for all accepted limits and rejected input classes.
+- [ ] Add remaining security-focused regression tests for file races, reflection failures, template/resource cycles, and concurrent notifications. Parser depth/node and binding-path/display-reflection regressions are covered.
 - [ ] Establish a clean `dotnet format` baseline and enable relevant .NET analyzers without introducing unrelated formatting churn.

@@ -79,6 +79,32 @@ public sealed class WclItemsSourceViewTests
         Assert.Equal(afterRemoval, changes);
         Assert.Empty(view.DisplayValues);
     }
+    [Fact]
+    public void DisplayMemberPathRejectsIndexersAndContainsThrowingGetters()
+    {
+        var view = new WclItemsSourceView
+        {
+            DisplayMemberPath = "Item",
+            ItemsSource = new object?[] { new IndexedModel(), new ThrowingDisplayModel() }
+        };
+
+        Assert.Equal(new[] { "", "" }, view.DisplayValues);
+
+        view.DisplayMemberPath = "ThrowingValue";
+        view.SetStaticItems(new object?[] { new ThrowingDisplayModel() });
+        Assert.Equal(new[] { "" }, view.DisplayValues);
+    }
+
+    private sealed class IndexedModel
+    {
+        public string this[int index] => index.ToString();
+    }
+
+    private sealed class ThrowingDisplayModel
+    {
+        public string ThrowingValue => throw new InvalidOperationException("getter failed");
+    }
+
     private sealed record Person(Details Details);
     private sealed record Details(string Name);
 

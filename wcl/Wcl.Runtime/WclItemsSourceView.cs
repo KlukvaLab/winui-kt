@@ -97,12 +97,26 @@ public sealed class WclItemsSourceView
         if (item is null) return string.Empty;
         if (string.IsNullOrWhiteSpace(_displayMemberPath)) return item.ToString() ?? string.Empty;
 
+        var segments = _displayMemberPath.Split('.');
+        if (_displayMemberPath.Length > 2_048 || segments.Length > 32 ||
+            segments.Any(segment => segment.Length == 0))
+            return string.Empty;
+
         object? value = item;
-        foreach (var segment in _displayMemberPath.Split('.', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var segment in segments)
         {
             if (value is null) break;
             var property = value.GetType().GetProperty(segment, BindingFlags.Instance | BindingFlags.Public);
-            value = property?.GetValue(value);
+            if (property?.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length != 0)
+                return string.Empty;
+            try
+            {
+                value = property.GetValue(value);
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
         }
         return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
     }

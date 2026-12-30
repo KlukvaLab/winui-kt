@@ -18,6 +18,8 @@ public static class WclXamlParser
 
     private const long MaximumDocumentCharacters = 16 * 1024 * 1024;
     private const long MaximumFileBytes = 64 * 1024 * 1024;
+    private const int MaximumXmlDepth = 128;
+    private const int MaximumXmlNodes = 100_000;
     private static readonly HashSet<string> EventAttributes =
         new(StringComparer.Ordinal) { "Click", "TextChanged", "Checked", "Unchecked", "SelectionChanged" };
 
@@ -45,18 +47,9 @@ public static class WclXamlParser
 
         try
         {
+            ValidateXmlLimits(source);
             using var stringReader = new StringReader(source);
-            using var xmlReader = XmlReader.Create(stringReader, new XmlReaderSettings
-            {
-                DtdProcessing = DtdProcessing.Prohibit,
-                XmlResolver = null,
-                MaxCharactersInDocument = MaximumDocumentCharacters,
-                MaxCharactersFromEntities = 0,
-                IgnoreComments = false,
-                IgnoreWhitespace = false,
-                CloseInput = true
-            });
-
+            using var xmlReader = XmlReader.Create(stringReader, CreateSecureReaderSettings());
             var xml = XDocument.Load(
                 xmlReader,
                 LoadOptions.SetLineInfo | LoadOptions.PreserveWhitespace);
@@ -84,6 +77,35 @@ public static class WclXamlParser
                 $"Unable to read XAML: {exception.Message}",
                 WclSourceLocation.Unknown,
                 exception);
+        }
+    }
+
+    private static XmlReaderSettings CreateSecureReaderSettings() => new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        MaxCharactersInDocument = MaximumDocumentCharacters,
+        MaxCharactersFromEntities = 0,
+        IgnoreComments = false,
+        IgnoreWhitespace = false,
+        CloseInput = true
+    };
+
+    private static void ValidateXmlLimits(string source)
+    {
+        using var stringReader = new StringReader(source);
+        using var reader = XmlReader.Create(stringReader, CreateSecureReaderSettings());
+        var nodeCount = 0;
+        while (reader.Read())
+        {
+            if (++nodeCount > MaximumXmlNodes)
+                throw new WclException("XAML document exceeds the maximum supported XML node count.",
+                    new WclSourceLocation(reader is IXmlLineInfo lineInfo && lineInfo.HasLineInfo() ? lineInfo.LineNumber : 0,
+                        reader is IXmlLineInfo columnInfo && columnInfo.HasLineInfo() ? columnInfo.LinePosition : 0));
+            if (reader.Depth > MaximumXmlDepth)
+                throw new WclException("XAML document exceeds the maximum supported XML nesting depth.",
+                    new WclSourceLocation(reader is IXmlLineInfo lineInfo && lineInfo.HasLineInfo() ? lineInfo.LineNumber : 0,
+                        reader is IXmlLineInfo columnInfo && columnInfo.HasLineInfo() ? columnInfo.LinePosition : 0));
         }
     }
 

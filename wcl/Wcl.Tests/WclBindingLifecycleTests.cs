@@ -160,6 +160,16 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void RejectsBindingPathsWithExcessiveDepth()
+    {
+        var target = new WclTextBlock();
+        var path = string.Join('.', Enumerable.Repeat("Value", 33));
+
+        Assert.Throws<ArgumentException>(() =>
+            WclBindingExpression.Bind(target, path, _ => { }));
+    }
+
+    [Fact]
     public void FailedTwoWayInitializationCleansUpTargetAndSourceSubscriptions()
     {
         var source = new ThrowingGetterModel();
