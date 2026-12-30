@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -379,6 +380,7 @@ internal sealed class WclAvaloniaComboBoxProxy : Wcl.Runtime.WclComboBox, IWclAv
 internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl, IWclAvaloniaRuntimeControl
 {
     private IReadOnlyList<WclItemsControlItem>? _nativeItemsSnapshot;
+    private WclDataTemplate? _nativeTemplateSnapshot;
 
     public WclAvaloniaItemsControlProxy(global::Wcl.Controls.WclItemsControl nativeControl)
     {
@@ -408,9 +410,29 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
         if (!ReferenceEquals(_nativeItemsSnapshot, Items))
         {
             NativeControl.Items.Clear();
-            foreach (var item in Items)
-                NativeControl.Items.Add(item.Text);
+            if (ItemTemplate is not null && ItemsSource is not null)
+            {
+                foreach (var item in SourceItems)
+                    NativeControl.Items.Add(item);
+            }
+            else
+            {
+                foreach (var item in Items)
+                    NativeControl.Items.Add(item.Text);
+            }
             _nativeItemsSnapshot = Items;
+        }
+        if (!ReferenceEquals(_nativeTemplateSnapshot, ItemTemplate))
+        {
+            NativeControl.ItemTemplate = ItemTemplate is null ? null :
+                new FuncDataTemplate<object?>((item, _) =>
+                {
+                    var built = ItemTemplate.Build(item);
+                    return built is FrameworkElement runtimeElement
+                        ? WclAvaloniaControlSync.GetNativeContent(runtimeElement)
+                        : null;
+                }, supportsRecycling: false);
+            _nativeTemplateSnapshot = ItemTemplate;
         }
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }

@@ -288,6 +288,8 @@ public sealed class WclAvaloniaBuilder
             var items = ParseRuntimeItemsControlItems(element);
             var runtimeItemsControl = new WclAvaloniaItemsControlProxy(new Wcl.Controls.WclItemsControl());
             runtimeItemsControl.SetItems(items);
+            var itemTemplate = CreateRuntimeDataTemplate(element, "ItemTemplate");
+            if (itemTemplate is not null) runtimeItemsControl.ItemTemplate = itemTemplate;
             ApplyElementStyle(runtimeItemsControl, element);
             if (!string.IsNullOrWhiteSpace(element.Name)) runtimeItemsControl.NativeControl.Name = element.Name;
             ApplyRuntimeLeafProperties(runtimeItemsControl, element);
@@ -814,15 +816,15 @@ public sealed class WclAvaloniaBuilder
         _ => null
     };
 
-    private WclDataTemplate? CreateRuntimeDataTemplate(WclElement owner)
+    private WclDataTemplate? CreateRuntimeDataTemplate(WclElement owner, string propertyName = "ContentTemplate")
     {
-        var declarations = owner.PropertyElements.Where(property => property.Name == "ContentTemplate").ToArray();
+        var declarations = owner.PropertyElements.Where(property => property.Name == propertyName).ToArray();
         if (declarations.Length == 0) return null;
         if (declarations.Length != 1)
-            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", owner.Source);
+            throw new WclException($"{propertyName} requires exactly one supported DataTemplate.", owner.Source);
         var declaration = declarations[0]!;
         if (declaration.DataTemplate is null)
-            throw new WclException("ContentTemplate requires exactly one supported DataTemplate.", declaration.Source);
+            throw new WclException($"{propertyName} requires exactly one supported DataTemplate.", declaration.Source);
 
         var visualRoot = declaration.DataTemplate.VisualRoot;
         var inheritedScopes = resourceScopes.ToArray();

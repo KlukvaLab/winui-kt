@@ -277,6 +277,17 @@ public class WclItemsControl : WclControl
     private IReadOnlyList<WclItemsControlItem> _items = Array.AsReadOnly(Array.Empty<WclItemsControlItem>());
     private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
     private System.Collections.IEnumerable? _itemsSource;
+    private WclDataTemplate? _itemTemplate;
+
+    /// <summary>Gets or sets the template used to materialize each source item.</summary>
+    public WclDataTemplate? ItemTemplate
+    {
+        get => _itemTemplate;
+        set { if (ReferenceEquals(_itemTemplate, value)) return; _itemTemplate = value; NotifyStateChanged(); }
+    }
+
+    /// <summary>Gets the current source objects without converting them to display text.</summary>
+    public IReadOnlyList<object?> SourceItems => _itemsSource?.Cast<object?>().ToArray() ?? Array.Empty<object?>();
 
     /// <summary>Gets the immutable snapshot of the currently presented text items.</summary>
     public IReadOnlyList<WclItemsControlItem> Items => _items;

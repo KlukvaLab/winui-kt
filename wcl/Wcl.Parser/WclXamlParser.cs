@@ -214,9 +214,10 @@ public static class WclXamlParser
                                 item.Source);
                     }
                 }
-                else if (propertyName == "ContentTemplate")
+                else if (propertyName is "ContentTemplate" or "ItemTemplate")
                 {
-                    if (ownerType is not ("Button" or "ContentControl" or "ContentPresenter"))
+                    if (propertyName == "ContentTemplate" && ownerType is not ("Button" or "ContentControl" or "ContentPresenter") ||
+                        propertyName == "ItemTemplate" && ownerType != "ItemsControl")
                         throw new WclException($"ContentTemplate is not supported on '{ownerType}'.", GetLocation(child));
 
                     var templateElements = child.Elements().ToArray();
@@ -224,7 +225,7 @@ public static class WclXamlParser
                         templateElements[0].Name.LocalName != "DataTemplate" ||
                         templateElements[0].Name.NamespaceName != PresentationNamespace)
                         throw new WclException(
-                            "ContentTemplate must contain exactly one DataTemplate element.",
+                            "Template property must contain exactly one DataTemplate element.",
                             GetLocation(child));
 
                     var parsedTemplate = ParseElement(templateElements[0]);

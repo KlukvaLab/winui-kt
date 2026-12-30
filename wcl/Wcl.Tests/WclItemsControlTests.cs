@@ -83,6 +83,45 @@ public sealed class WclItemsControlTests
         Assert.Equal(new[] { "Replacement", "After replacement" }, native.Items.Cast<string>());
     }
 
+    [Fact]
+    public void ItemsControlItemTemplateBindsAgainstEachSourceObject()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ItemsControl ItemsSource="{Binding Entries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Window>
+            """;
+        var model = new ItemTemplateModel();
+        model.Entries.Add(new ItemTemplatePerson("Ada"));
+        model.Entries.Add(new ItemTemplatePerson("Grace"));
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var native = Assert.IsType<Wcl.Controls.WclItemsControl>(window.Content);
+        Assert.Equal(2, native.Items.Count);
+        Assert.IsType<ItemTemplatePerson>(native.Items[0]);
+        Assert.NotNull(native.ItemTemplate);
+        var firstVisual = Assert.IsType<global::Avalonia.Controls.TextBlock>(native.ItemTemplate!.Build(native.Items[0]));
+        Assert.Equal("Ada", firstVisual.Text);
+
+        model.Entries.Add(new ItemTemplatePerson("Katherine"));
+        Assert.Equal(3, native.Items.Count);
+        var thirdVisual = Assert.IsType<global::Avalonia.Controls.TextBlock>(native.ItemTemplate.Build(native.Items[2]));
+        Assert.Equal("Katherine", thirdVisual.Text);
+    }
+
+    private sealed class ItemTemplateModel
+    {
+        public ObservableCollection<ItemTemplatePerson> Entries { get; } = new();
+    }
+
+    private sealed record ItemTemplatePerson(string Name);
+
     private sealed class ItemsSourceModel : INotifyPropertyChanged
     {
         private ObservableCollection<string> _entries = new();
