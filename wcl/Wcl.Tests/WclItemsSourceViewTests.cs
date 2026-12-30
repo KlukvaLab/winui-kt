@@ -47,6 +47,54 @@ public sealed class WclItemsSourceViewTests
         Assert.Equal(new[] { "static" }, view.DisplayValues);
     }
 
+
+    [Fact]
+    public void ViewRefreshesDisplayValuesWhenSourceItemPropertiesChange()
+    {
+        var first = new ObservableCollection<MutablePerson> { new("Ada") };
+        var view = new WclItemsSourceView { DisplayMemberPath = "Name", ItemsSource = first };
+        var changes = 0;
+        view.Changed += (_, _) => changes++;
+
+        first[0].Name = "Grace";
+
+        Assert.Equal(new[] { "Grace" }, view.DisplayValues);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void ViewDetachesItemPropertyNotificationsWhenItemsLeaveTheSource()
+    {
+        var person = new MutablePerson("Ada");
+        var source = new ObservableCollection<MutablePerson> { person };
+        var view = new WclItemsSourceView { DisplayMemberPath = "Name", ItemsSource = source };
+        var changes = 0;
+        view.Changed += (_, _) => changes++;
+
+        source.Clear();
+        Assert.Empty(view.SourceItems);
+        var afterRemoval = changes;
+        person.Name = "Grace";
+
+        Assert.Equal(afterRemoval, changes);
+        Assert.Empty(view.DisplayValues);
+    }
     private sealed record Person(Details Details);
     private sealed record Details(string Name);
+
+    private sealed class MutablePerson(string name) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _name = name;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public string Name
+        {
+            get => _name;
+            set
+            {
+                if (_name == value) return;
+                _name = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
+            }
+        }
+    }
 }

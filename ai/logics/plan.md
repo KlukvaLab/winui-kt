@@ -184,4 +184,4 @@ dotnet run --project Wcl.PreviewHost
 
 ### Shared list-source model (implemented)
 
-`Wcl.Runtime.WclItemsSourceView` now centralizes `ItemsSource` snapshots, `INotifyCollectionChanged` subscription lifecycle, source replacement, static-item snapshots, and dotted `DisplayMemberPath` projection. `ItemsControl`, `ListView`, and `ComboBox` consume this model while keeping control-specific item records, templates, and selection behavior. Follow-up candidates: item-level `INotifyPropertyChanged` refresh, preserving selection by source-object identity when collection entries move, and UI-thread dispatch for collection notifications.
+`Wcl.Runtime.WclItemsSourceView` now centralizes `ItemsSource` snapshots, `INotifyCollectionChanged` subscription lifecycle, source replacement, static-item snapshots, and dotted `DisplayMemberPath` projection. `ItemsControl`, `ListView`, and `ComboBox` consume this model while keeping control-specific item records, templates, and selection behavior. Follow-up candidates: preserving selection by source-object identity when collection entries move, and UI-thread dispatch for collection and item-property notifications.

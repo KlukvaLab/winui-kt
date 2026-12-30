@@ -219,4 +219,32 @@ public sealed class WclItemsControlTests
         Assert.Throws<NotSupportedException>(() => mutableView.Add(new WclItemsControlItem("Third")));
     }
 
+
+    [Fact]
+    public void ItemsControlRefreshesDisplayMemberPathWhenSourceItemChanges()
+    {
+        var item = new MutableItem("before");
+        var control = new WclItemsControl { DisplayMemberPath = "Name", ItemsSource = new[] { item } };
+
+        Assert.Equal("before", Assert.Single(control.Items).Text);
+        item.Name = "after";
+        Assert.Equal("after", Assert.Single(control.Items).Text);
+    }
+
+    private sealed class MutableItem(string name) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _name = name;
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public string Name
+        {
+            get => _name;
+            set
+            {
+                if (_name == value) return;
+                _name = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
+            }
+        }
+        public override string ToString() => Name;
+    }
 }

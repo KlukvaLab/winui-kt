@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 
@@ -13,6 +14,7 @@ public sealed class WclItemsSourceView
 {
     private IEnumerable? _itemsSource;
     private INotifyCollectionChanged? _observedSource;
+    private readonly HashSet<INotifyPropertyChanged> _observedItems = new(ReferenceEqualityComparer.Instance);
     private IReadOnlyList<object?> _sourceItems = Array.Empty<object?>();
     private IReadOnlyList<string> _displayValues = Array.Empty<string>();
     private string _displayMemberPath = string.Empty;
@@ -64,11 +66,23 @@ public sealed class WclItemsSourceView
 
     private void SetSnapshot(IEnumerable<object?> items)
     {
+        foreach (var item in _observedItems)
+            item.PropertyChanged -= OnItemPropertyChanged;
+        _observedItems.Clear();
+
         var source = items.ToArray();
+        foreach (var item in source.OfType<INotifyPropertyChanged>())
+        {
+            if (_observedItems.Add(item))
+                item.PropertyChanged += OnItemPropertyChanged;
+        }
+
         _sourceItems = Array.AsReadOnly(source);
         _displayValues = Array.AsReadOnly(source.Select(ResolveDisplayValue).ToArray());
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs args) => Refresh();
 
     private string ResolveDisplayValue(object? item)
     {

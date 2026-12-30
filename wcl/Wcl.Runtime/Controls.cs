@@ -348,7 +348,7 @@ public class WclItemsControl : WclControl
 
     private void OnItemsViewChanged(object? sender, EventArgs args)
     {
-        SetSnapshot(_itemsView.SourceItems.Select(item => new WclItemsControlItem(item?.ToString() ?? string.Empty)));
+        SetSnapshot(_itemsView.DisplayValues.Select(value => new WclItemsControlItem(value)));
     }
 
     private void SetSnapshot(IEnumerable<WclItemsControlItem> items)
