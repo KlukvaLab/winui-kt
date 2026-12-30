@@ -196,3 +196,13 @@ dotnet run --project Wcl.PreviewHost
 - [ ] Verify sizing, clipping, horizontal scrolling, and dynamic ItemsSource updates in headless and desktop rendering.
 
 - [x] Marshal native `ListView`, `ComboBox`, and `ItemsControl` synchronization through Avalonia's UI dispatcher when item-source or item-property notifications arrive from a worker thread. Runtime collection mutation/snapshot creation is still not generally thread-safe; callers must serialize source writes. Automated tests cover existing collection and selection behavior, but a dedicated worker-thread dispatcher regression test remains desirable.
+
+
+## Security and robustness audit
+
+- [ ] Make `Wcl.Runtime` collection snapshots, subscriptions, and control state transitions thread-safe or explicitly enforce a single-threaded contract; Avalonia dispatcher marshaling alone does not make runtime mutation safe. Add deterministic concurrent-notification tests.
+- [ ] Audit XAML parser resource limits, recursive tree depth/node count, file loading, reflection-based property access, and malformed-input behavior.
+- [ ] Audit binding/property reflection for indexers, throwing getters, ambiguous members, and excessive path depth; convert user-data failures into controlled diagnostics rather than leaking arbitrary exceptions.
+- [ ] Audit template construction and resource/style lookup for cycles and unbounded recursion.
+- [ ] Add security-focused regression tests for all accepted limits and rejected input classes.
+- [ ] Establish a clean `dotnet format` baseline and enable relevant .NET analyzers without introducing unrelated formatting churn.

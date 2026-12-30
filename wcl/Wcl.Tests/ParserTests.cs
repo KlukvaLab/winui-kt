@@ -583,6 +583,34 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void RejectsXamlInputAboveMaximumCharacterCount()
+    {
+        var xaml = new string(' ', 16 * 1024 * 1024 + 1);
+
+        var exception = Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+
+        Assert.Contains("maximum supported size", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsXamlFileAboveMaximumByteCount()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wcl-oversized-{Guid.NewGuid():N}.xaml");
+        try
+        {
+            using (var stream = File.Create(path))
+                stream.SetLength(64L * 1024 * 1024 + 1);
+
+            var exception = Assert.Throws<WclException>(() => WclXamlParser.ParseFile(path));
+            Assert.Contains("maximum supported size", exception.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void ReportsMalformedXmlLocation()
     {
         const string xaml = """

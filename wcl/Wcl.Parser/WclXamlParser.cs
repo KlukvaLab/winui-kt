@@ -17,6 +17,7 @@ public static class WclXamlParser
         "http://schemas.microsoft.com/winfx/2006/xaml";
 
     private const long MaximumDocumentCharacters = 16 * 1024 * 1024;
+    private const long MaximumFileBytes = 64 * 1024 * 1024;
     private static readonly HashSet<string> EventAttributes =
         new(StringComparer.Ordinal) { "Click", "TextChanged", "Checked", "Unchecked", "SelectionChanged" };
 
@@ -24,6 +25,12 @@ public static class WclXamlParser
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
+        var fileInfo = new FileInfo(fullPath);
+        if (!fileInfo.Exists)
+            throw new FileNotFoundException("XAML file was not found.", fullPath);
+        if (fileInfo.Length > MaximumFileBytes)
+            throw new WclException("XAML file exceeds the maximum supported size.", WclSourceLocation.Unknown);
+
         var source = File.ReadAllText(fullPath);
         return Parse(source, fullPath);
     }
@@ -31,6 +38,8 @@ public static class WclXamlParser
     public static WclDocument Parse(string source, string sourcePath = "<memory>")
     {
         ArgumentNullException.ThrowIfNull(source);
+        if (source.Length > MaximumDocumentCharacters)
+            throw new WclException("XAML input exceeds the maximum supported size.", WclSourceLocation.Unknown);
         if (string.IsNullOrWhiteSpace(source))
             throw new WclException("XAML input is empty.", WclSourceLocation.Unknown);
 
