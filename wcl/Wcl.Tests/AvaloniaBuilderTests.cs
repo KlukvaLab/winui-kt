@@ -1088,12 +1088,25 @@ public sealed class AvaloniaBuilderTests
         var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
         var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
         var header = Assert.IsType<WclStackPanel>(grid.VisualChildren[0]);
+        var heading = Assert.IsAssignableFrom<WclTextBlock>(header.VisualChildren[0]);
         var paragraph = Assert.IsAssignableFrom<WclTextBlock>(header.VisualChildren[1]);
+        var lowerRegion = Assert.IsAssignableFrom<WclBorder>(grid.VisualChildren[1]);
 
         presenter.Measure(new Size(640, 360));
         presenter.Arrange(new Rect(0, 0, 640, 360));
         var wideHeight = grid.RowDefinitions[0].ActualHeight;
         Assert.True(wideHeight > 0);
+        Assert.True(heading.LayoutSlot.Height > 0);
+        Assert.True(paragraph.LayoutSlot.Height > 0);
+        var nativeHeading = Assert.IsType<TextBlock>(heading.GetType().GetProperty("NativeControl")!.GetValue(heading));
+        var nativeParagraph = Assert.IsType<TextBlock>(paragraph.GetType().GetProperty("NativeControl")!.GetValue(paragraph));
+        var nativeLowerRegion = Assert.IsType<Border>(lowerRegion.GetType().GetProperty("NativeControl")!.GetValue(lowerRegion));
+        Assert.True(nativeHeading.Bounds.Height > 0);
+        Assert.True(nativeParagraph.Bounds.Height > 0);
+        Assert.True(nativeLowerRegion.Bounds.Y >= nativeParagraph.Bounds.Bottom,
+            $"Native controls overlap: paragraph={nativeParagraph.Bounds}, lower={nativeLowerRegion.Bounds}.");
+        Assert.True(lowerRegion.LayoutSlot.Y >= header.LayoutSlot.Y + header.LayoutSlot.Height,
+            $"Grid children overlap: header={header.LayoutSlot}, lower={lowerRegion.LayoutSlot}.");
 
         presenter.Measure(new Size(240, 360));
         presenter.Arrange(new Rect(0, 0, 240, 360));
@@ -1102,6 +1115,8 @@ public sealed class AvaloniaBuilderTests
         Assert.True(narrowHeight > wideHeight,
             $"Expected the Auto row to grow when text wraps: wide={wideHeight}, narrow={narrowHeight}.");
         Assert.True(paragraph.DesiredSize.Height > 0);
+        Assert.True(lowerRegion.LayoutSlot.Y >= header.LayoutSlot.Y + header.LayoutSlot.Height,
+            $"Grid children overlap after resize: header={header.LayoutSlot}, lower={lowerRegion.LayoutSlot}.");
         Assert.Equal(240, grid.LayoutSlot.Width);
     }
 
