@@ -42,6 +42,28 @@ public sealed class WclAvaloniaPresenter : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // A nested presenter is only the native visual host for a panel already
+        // measured by its ancestor's WCL layout tree. Measuring its RuntimeRoot
+        // again from Avalonia can overwrite the correct width constraint with a
+        // stale native constraint and undo text wrapping after a window resize.
+        if (Parent is WclAvaloniaPresenter)
+            return availableSize;
+
+        // Avalonia may measure Window content with an infinite constraint before
+        // arranging it to the actual client area. WCL Grid must see the viewport
+        // width during Measure so Auto rows can measure wrapped text at the width
+        // that will actually be arranged. Otherwise the Star row is treated as Auto
+        // during Measure and its stale track sizes can consume the lower viewport.
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            var clientSize = window.ClientSize;
+            availableSize = new Size(
+                double.IsPositiveInfinity(availableSize.Width) && clientSize.Width > 0
+                    ? clientSize.Width : availableSize.Width,
+                double.IsPositiveInfinity(availableSize.Height) && clientSize.Height > 0
+                    ? clientSize.Height : availableSize.Height);
+        }
+
         _runtimeRoot.Measure(new WclSize(availableSize.Width, availableSize.Height));
         return new Size(_runtimeRoot.DesiredSize.Width, _runtimeRoot.DesiredSize.Height);
     }

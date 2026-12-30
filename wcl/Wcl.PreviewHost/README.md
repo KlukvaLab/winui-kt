@@ -39,10 +39,13 @@ The runtime layout tests also cover a narrow 80px viewport where a Grid column's
 minimum width and the root presenter clips the rendered content to the window.
 The Avalonia headless integration suite also opens this exact sample in a real
 `Window`, resizes it through the window API, and checks nested presenter bounds,
-layout updates, shared-coordinate non-overlap, and single application of Margin.
-WCL owns Margin and passes already-inset geometry to Avalonia, so native hosted
-controls must not apply the same Margin a second time. Headless layout checks do
-not replace desktop checks for platform windowing, DPI, or rendered pixels.
+wrapped-text remeasurement, shared-coordinate non-overlap, and single application
+of Margin. A nested presenter is only a native visual host: its parent WCL layout
+tree owns measurement, so the nested presenter must not independently remeasure
+its runtime root with a stale Avalonia constraint. WCL owns Margin and passes
+already-inset geometry to Avalonia, so native hosted controls must not apply the
+same Margin a second time. Headless layout checks do not replace desktop checks
+for platform windowing, DPI, or rendered pixels.
 
 
 ## Styles sample

@@ -1141,6 +1141,7 @@ public sealed class AvaloniaBuilderTests
             var paragraph = Assert.IsAssignableFrom<WclTextBlock>(stack.VisualChildren[1]);
             var nativeParagraph = Assert.IsType<TextBlock>(nativeStack.Children[1]);
             var lowerRegion = Assert.IsType<Border>(presenter.Children[1]);
+            var lowerRuntime = Assert.IsAssignableFrom<WclBorder>(grid.VisualChildren[1]);
 
             Assert.True(nativeStack.Bounds.Width > 0 && nativeStack.Bounds.Height > 0,
                 $"Nested presenter was not arranged: {nativeStack.Bounds}.");
@@ -1168,13 +1169,21 @@ public sealed class AvaloniaBuilderTests
                 $"Nested presenter lost its bounds after resize: {nativeStack.Bounds}.");
             Assert.Equal(window.ClientSize.Width, nativeStack.Bounds.Width);
             Assert.Equal(window.ClientSize.Height, nativeStack.Bounds.Height);
-            Assert.True(nativeParagraph.Bounds.Height >= wideParagraphHeight,
-                $"Expected wrapped paragraph height to stay equal or grow: wide={wideParagraphHeight}, narrow={nativeParagraph.Bounds.Height}.");
+            Assert.True(nativeParagraph.Bounds.Height > wideParagraphHeight,
+                $"Expected wrapped paragraph height to grow after narrowing: wide={wideParagraphHeight}, narrow={nativeParagraph.Bounds.Height}.");
+            Assert.True(paragraph.DesiredSize.Width <= 208,
+                $"WCL paragraph should be measured at the narrow viewport width, got {paragraph.DesiredSize.Width}.");
+            Assert.True(grid.RowDefinitions[1].ActualHeight > 0,
+                "The lower Star row must retain a positive viewport allocation after the Auto row wraps.");
             var narrowParagraphOrigin = nativeParagraph.TranslatePoint(new Point(0, 0), presenter);
             Assert.NotNull(narrowParagraphOrigin);
             Assert.True(lowerRegion.Bounds.Y >= narrowParagraphOrigin!.Value.Y + nativeParagraph.Bounds.Height,
                 $"Native controls overlap after resize in presenter coordinates: paragraph={narrowParagraphOrigin.Value}, height={nativeParagraph.Bounds.Height}, lower={lowerRegion.Bounds}.");
             Assert.Equal(default, lowerRegion.Margin);
+            Assert.Equal(lowerRuntime.ArrangedRect.X, lowerRegion.Bounds.X);
+            Assert.Equal(lowerRuntime.ArrangedRect.Y, lowerRegion.Bounds.Y);
+            Assert.Equal(lowerRuntime.ArrangedRect.Width, lowerRegion.Bounds.Width);
+            Assert.Equal(lowerRuntime.ArrangedRect.Height, lowerRegion.Bounds.Height);
         }
         finally
         {
