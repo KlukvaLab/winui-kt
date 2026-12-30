@@ -37,7 +37,7 @@ WCL is a compatibility implementation, not a Microsoft WinUI distribution. It cu
 - **Wcl.PreviewHost** — standalone desktop preview executable.
 - **Wcl.Tests** — parser and headless Avalonia backend tests.
 
-The Kotlin xaml-core, designer-core and designer-app modules are not referenced by WCL.
+The Kotlin xaml-core, designer-core, winui-windows and winui-linux modules are not referenced by WCL.
 No Designer IPC is introduced in this first vertical slice.
 
 ## Supported subset

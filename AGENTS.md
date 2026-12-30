@@ -14,11 +14,15 @@ This file is the repository-wide working agreement. Follow it together with the 
 
 The intended dependency direction is:
 
-    designer-app → designer-core → xaml-core
+    winui-windows → designer-core → xaml-core
+    winui-linux   → designer-core → xaml-core
+
+The Linux module is currently only a JVM placeholder; it does not yet render XAML.
 
 - xaml-core owns the XAML document model, parser, serializer, and immutable tree-editing primitives.
 - designer-core owns platform-independent designer state and editing operations. It must not depend on WinUI.
-- designer-app owns WinUI controls, application startup, Windows SDK projections, and platform-specific integration.
+- winui-windows owns WinUI controls, application startup, Windows SDK projections, and platform-specific integration.
+- winui-linux owns the future Linux frontend entry point. It is currently a small JVM placeholder and must not introduce a premature rendering API or Windows dependencies.
 - Keep commonMain code free of Java, WinRT, and other platform-only APIs. Put platform-specific implementations in the appropriate source set.
 - designer-ui and preview-engine are roadmap ideas, not current modules. Add them only when a concrete milestone needs them.
 
@@ -36,8 +40,9 @@ Do not reverse dependencies to make a UI implementation easier. Prefer small int
 ## Kotlin Multiplatform and Windows build
 
 - The core modules target JVM and mingwX64. Keep their shared logic in commonMain; platform parser implementations are under jvmMain and mingwX64Main.
-- designer-app uses the Kotlin/WinRT Gradle toolkit. Its winuiMain sources are shared by winuiJvm and mingwX64.
-- The WinUI app is conditionally included by settings.gradle.kts. A Linux build should not require Windows App tooling just to run core tests.
+- winui-windows uses the Kotlin/WinRT Gradle toolkit. Its winuiMain sources are shared by winuiJvm and mingwX64.
+- winui-linux is a plain Kotlin/JVM module included by default on Linux.
+- Platform modules are conditionally included by settings.gradle.kts. A Linux build must not configure Windows App tooling just to run core tests or compile the Linux placeholder.
 - Do not replace the Gradle/Kotlin-WinRT build with Amper or another system without a documented decision and a working migration plan.
 - Treat the versions in the build files and CI workflow as authoritative. Do not casually upgrade Kotlin, Gradle, JDK, Windows SDK, or Windows App SDK independently.
 
@@ -52,9 +57,13 @@ Portable checks (Linux or Windows):
 
 The WinUI application build and Native test execution require Windows:
 
-    gradle :designer-app:compileKotlinWinuiJvm
+    gradle :winui-windows:compileKotlinWinuiJvm
     gradle :xaml-core:mingwX64Test
-    gradle :designer-app:linkDebugExecutableMingwX64
+    gradle :winui-windows:linkDebugExecutableMingwX64
+
+Linux placeholder:
+
+    gradle :winui-linux:classes
 
 A successful compile is not proof that the application runs correctly. Report exactly which tests, compile tasks, link tasks, and runtime checks were completed. Never claim a Windows build was verified from a Linux-only run.
 

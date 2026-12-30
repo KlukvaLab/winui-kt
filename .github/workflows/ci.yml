@@ -37,26 +37,29 @@ jobs:
           gradle-version: '9.4.0'
       - name: Run platform-independent tests
         run: gradle --no-daemon clean test
+      - name: Compile Linux frontend placeholder (Linux)
+        if: runner.os == 'Linux'
+        run: gradle --no-daemon :winui-linux:classes
       - name: Compile WinUI 3 designer (Windows)
         if: runner.os == 'Windows'
-        run: gradle --no-daemon :designer-app:compileKotlinWinuiJvm
+        run: gradle --no-daemon :winui-windows:compileKotlinWinuiJvm
       - name: Test Kotlin/Native XAML parser (Windows)
         if: runner.os == 'Windows'
         run: gradle --no-daemon :xaml-core:mingwX64Test
       - name: Link native WinUI 3 designer (Kotlin/Native)
         if: runner.os == 'Windows'
-        run: gradle --no-daemon :designer-app:linkDebugExecutableMingwX64
+        run: gradle --no-daemon :winui-windows:linkDebugExecutableMingwX64
 
       - name: Package native Windows executable
         if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
-          $nativeExe = Get-ChildItem -Path 'designer-app/build' -Recurse -File -Filter '*.exe' |
+          $nativeExe = Get-ChildItem -Path 'winui-windows/build' -Recurse -File -Filter '*.exe' |
             Where-Object { $_.FullName -match '[\\/]mingwX64[\\/]debugExecutable[\\/]' } |
             Select-Object -First 1
 
           if ($null -eq $nativeExe) {
-            throw 'The mingwX64 debug executable was not found under designer-app/build.'
+            throw 'The mingwX64 debug executable was not found under winui-windows/build.'
           }
 
           $stage = Join-Path $env:RUNNER_TEMP 'winui-kt-release'

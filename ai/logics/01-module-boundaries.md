@@ -1,7 +1,7 @@
 # 01 — Module boundaries
 
 - **Status:** implemented architecture with a proposed WCL runtime expansion
-- **Last reviewed:** 2026-12-29
+- **Last reviewed:** 2026-12-30
 
 ## Context
 
@@ -35,9 +35,9 @@ Owns DesignerSession and the platform-independent editing workflow:
 
 It depends on xaml-core and must remain usable without WinUI. UI controls should call this API instead of duplicating document-editing logic.
 
-### designer-app
+### winui-windows
 
-Owns the WinUI 3 application shell:
+Owns the existing WinUI 3 application shell, moved from the former `designer-app` module:
 
 - application startup and Window;
 - WinUI controls and layout;
@@ -47,9 +47,13 @@ Owns the WinUI 3 application shell:
 
 The first shell is programmatically composed. Its XAML source view displays the serialized document model; it is not yet a live XAML compiler or an integrated WCL visual preview.
 
+### winui-linux
+
+Owns the Linux frontend entry point. It is currently a plain Kotlin/JVM placeholder with no graphical UI and no rendering API. It is kept separate from WinUI/WinRT and will be connected to the appropriate WCL host boundary in a later milestone. Do not add a speculative UI abstraction here before that boundary is established.
+
 ## Current WCL structure
 
-WCL is a side-by-side .NET solution under `wcl/`; it does not currently replace `designer-app` and is not yet connected to the Kotlin Designer.
+WCL is a side-by-side .NET solution under `wcl/`; it does not currently replace `winui-windows` and is not yet connected to the Kotlin Designer.
 
 - `Wcl.IR` — data-only parsed element/property/event model and source coordinates.
 - `Wcl.Parser` — XML/XAML subset parser that produces the WCL IR.
@@ -75,7 +79,8 @@ Current project references:
 
 The two current tracks remain separate:
 
-    designer-app -> designer-core -> xaml-core
+    winui-windows -> designer-core -> xaml-core
+    winui-linux   -> designer-core -> xaml-core (placeholder)
 
     Wcl.PreviewHost -> WCL parser / IR -> WCL compatibility builder -> Avalonia
 

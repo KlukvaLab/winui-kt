@@ -1,27 +1,28 @@
 # 03 — Platform and build topology
 
-- **Status:** implemented and CI-verified for the current Kotlin targets and WCL prototype
-- **Last reviewed:** 2026-12-29
+- **Status:** platform module split implemented; CI verification pending
+- **Last reviewed:** 2026-12-30
 
 ## Kotlin targets
 
-The core modules use Kotlin Multiplatform with two targets:
+The shared core modules use Kotlin Multiplatform with two targets:
 
 | Module | JVM target | Native target |
 | --- | --- | --- |
 | xaml-core | jvm | mingwX64 |
 | designer-core | jvm | mingwX64 |
-| designer-app | winuiJvm | mingwX64 |
+| winui-windows | winuiJvm | mingwX64 |
+| winui-linux | jvm | — |
 
 The core's common code lives in `commonMain`. The parser has JVM and Native implementations in `jvmMain` and `mingwX64Main`.
 
-The WinUI app uses the Kotlin/WinRT Gradle toolkit. App code in `designer-app/src/winuiMain` is shared by the `winuiJvm` and `mingwX64` targets. The Native target links a Windows executable, so the app does not need to ship a JVM runtime.
+The `winui-windows` app uses the Kotlin/WinRT Gradle toolkit. App code in `winui-windows/src/winuiMain` is shared by the `winuiJvm` and `mingwX64` targets. The Native target links a Windows executable, so the app does not need to ship a JVM runtime. The `winui-linux` module is a plain Kotlin/JVM placeholder with no graphical backend.
 
 ## Conditional inclusion
 
-`settings.gradle.kts` includes `designer-app` when Gradle runs on Windows or when `-PincludeWinUi=true` is supplied. This keeps ordinary Linux core builds independent of Windows application tooling.
+`settings.gradle.kts` includes `winui-linux` by default on Linux and `winui-windows` by default on Windows. Use `-PincludeLinuxUi=true` or `-PincludeWindowsUi=true` to include a platform module explicitly. The old `-PincludeWinUi=true` property remains an alias for `includeWindowsUi`.
 
-The property is useful for inspecting/configuring the WinUI project on Linux, but it does not make the Windows packaging toolchain portable. The Kotlin/WinRT WinApp CLI restore and full WinUI build require a Windows host.
+The Linux placeholder can be compiled with the regular JVM toolchain. Explicitly including `winui-windows` on Linux only configures the Windows project; it does not make the Windows packaging toolchain portable. Kotlin/WinRT restore and full WinUI builds require a Windows host.
 
 ## WCL .NET / Avalonia sidecar
 
@@ -55,8 +56,8 @@ Current versions are defined in the build files and CI workflow, not duplicated 
 - Kotlin Gradle plugins: root `build.gradle.kts`;
 - JDK toolchain: module build scripts;
 - Gradle CI version: `.github/workflows/ci.yml`;
-- Windows SDK and Windows App SDK: `designer-app/build.gradle.kts`;
-- Kotlin/WinRT toolkit plugin: `designer-app/build.gradle.kts`;
+- Windows SDK and Windows App SDK: `winui-windows/build.gradle.kts`;
+- Kotlin/WinRT toolkit plugin: `winui-windows/build.gradle.kts`;
 - .NET SDK: `wcl/global.json` and `.github/workflows/wcl.yml`;
 - Avalonia packages: `wcl/Directory.Packages.props`.
 
@@ -71,9 +72,13 @@ Portable Kotlin checks on Linux or Windows:
 
 Windows-specific Kotlin checks:
 
-    gradle :designer-app:compileKotlinWinuiJvm
+    gradle :winui-windows:compileKotlinWinuiJvm
     gradle :xaml-core:mingwX64Test
-    gradle :designer-app:linkDebugExecutableMingwX64
+    gradle :winui-windows:linkDebugExecutableMingwX64
+
+Linux placeholder:
+
+    gradle :winui-linux:classes
 
 WCL checks on Linux:
 
@@ -86,9 +91,9 @@ Kotlin CI run [#52367913245](https://github.com/KlukvaLab/winui-kt/actions/runs/
 
 - Ubuntu: portable tests passed.
 - Windows: portable tests passed.
-- Windows: `:designer-app:compileKotlinWinuiJvm` passed.
+- Windows: `:designer-app:compileKotlinWinuiJvm` passed (the module was named `designer-app` before the platform split).
 - Windows: `:xaml-core:mingwX64Test` passed.
-- Windows: `:designer-app:linkDebugExecutableMingwX64` passed.
+- Windows: `:designer-app:linkDebugExecutableMingwX64` passed (the module was named `designer-app` before the platform split).
 
 WCL workflow run [#52383732781](https://github.com/KlukvaLab/winui-kt/actions/runs/52383732781) completed successfully for commit `411482b` on 2026-12-29:
 

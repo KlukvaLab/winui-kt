@@ -17,6 +17,16 @@ dependencyResolutionManagement {
 }
 rootProject.name = "winui-kt"
 include(":xaml-core", ":designer-core")
-val includeWinUi = System.getProperty("os.name").startsWith("Windows", ignoreCase = true) ||
+
+val hostOs = System.getProperty("os.name")
+val isLinux = hostOs.startsWith("Linux", ignoreCase = true)
+val isWindows = hostOs.startsWith("Windows", ignoreCase = true)
+
+val includeLinuxUi = isLinux ||
+    providers.gradleProperty("includeLinuxUi").orNull == "true"
+val includeWindowsUi = isWindows ||
+    providers.gradleProperty("includeWindowsUi").orNull == "true" ||
     providers.gradleProperty("includeWinUi").orNull == "true"
-if (includeWinUi) include(":designer-app")
+
+if (includeLinuxUi) include(":winui-linux")
+if (includeWindowsUi) include(":winui-windows")
