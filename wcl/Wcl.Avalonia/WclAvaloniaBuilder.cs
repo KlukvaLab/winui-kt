@@ -1497,6 +1497,9 @@ public sealed class WclAvaloniaBuilder
             {
                 switch (property.Name)
                 {
+                    case "DisplayMemberPath" when runtimeElement is Wcl.Runtime.WclItemsControl itemsControl:
+                        itemsControl.DisplayMemberPath = property.Value;
+                        break;
                     case "Content" when runtimeElement is WclContentPresenter contentPresenter:
                         contentPresenter.Content = property.Value;
                         break;
@@ -2383,7 +2386,7 @@ public sealed class WclAvaloniaBuilder
             "TextBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Padding", "TextWrapping", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "CheckBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "IsChecked", "IsThreeState", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ComboBox" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
-            "ItemsControl" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "ItemsSource", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
+            "ItemsControl" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Focusable", "TabIndex", "ItemsSource", "DisplayMemberPath", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ListView" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "SelectedIndex", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "ScrollViewer" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "HorizontalScrollBarVisibility", "VerticalScrollBarVisibility", "BringIntoViewOnFocusChange", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },
             "TextBlock" => new[] { "Width", "Height", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "IsEnabled", "Opacity", "Text", "TextWrapping", "Focusable", "TabIndex", "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.AutomationId" },

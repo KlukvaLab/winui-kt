@@ -116,6 +116,26 @@ public sealed class WclItemsControlTests
     }
 
     [Fact]
+    public void ItemsControlDisplayMemberPathCreatesNativeTextTemplate()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ItemsControl ItemsSource="{Binding Entries}" DisplayMemberPath="Name" />
+            </Window>
+            """;
+        var model = new ItemTemplateModel();
+        model.Entries.Add(new ItemTemplatePerson("Ada"));
+        model.Entries.Add(new ItemTemplatePerson("Grace"));
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml), model);
+        var native = Assert.IsType<Wcl.Controls.WclItemsControl>(window.Content);
+        Assert.Equal(2, native.Items.Count);
+        Assert.IsType<ItemTemplatePerson>(native.Items[0]);
+        var visual = Assert.IsType<global::Avalonia.Controls.TextBlock>(native.ItemTemplate!.Build(native.Items[0]));
+        Assert.NotNull(visual);
+    }
+
+    [Fact]
     public void ItemsControlDataTemplateSupportsMultipleRootElements()
     {
         const string xaml = """

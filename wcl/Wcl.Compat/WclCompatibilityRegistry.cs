@@ -75,7 +75,7 @@ public static class WclCompatibilityRegistry
             ["ComboBoxItem"] = Create("ComboBoxItem", "WCL.ComboBoxItem", WclControlKind.ComboBoxItem,
                 new[] { "Content", "IsEnabled" }),
             ["ItemsControl"] = Create("ItemsControl", "WCL.ItemsControl", WclControlKind.ItemsControl,
-                new[] { "Style", "Width", "Height", "Margin", "Foreground", "ItemsSource", "HorizontalAlignment",
+                new[] { "Style", "Width", "Height", "Margin", "Foreground", "ItemsSource", "DisplayMemberPath", "HorizontalAlignment",
                     "VerticalAlignment", "IsEnabled", "Opacity", "Visibility" }),
             ["ListView"] = Create("ListView", "WCL.ListView", WclControlKind.ListView,
                 new[] { "Style", "Width", "Height", "Margin", "SelectedIndex", "HorizontalAlignment",

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -381,6 +382,7 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
 {
     private IReadOnlyList<WclItemsControlItem>? _nativeItemsSnapshot;
     private WclDataTemplate? _nativeTemplateSnapshot;
+    private string? _nativeDisplayMemberPathSnapshot;
 
     public WclAvaloniaItemsControlProxy(global::Wcl.Controls.WclItemsControl nativeControl)
     {
@@ -410,7 +412,7 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
         if (!ReferenceEquals(_nativeItemsSnapshot, Items))
         {
             NativeControl.Items.Clear();
-            if (ItemTemplate is not null && ItemsSource is not null)
+            if ((ItemTemplate is not null || !string.IsNullOrWhiteSpace(DisplayMemberPath)) && ItemsSource is not null)
             {
                 foreach (var item in SourceItems)
                     NativeControl.Items.Add(item);
@@ -422,17 +424,22 @@ internal sealed class WclAvaloniaItemsControlProxy : Wcl.Runtime.WclItemsControl
             }
             _nativeItemsSnapshot = Items;
         }
-        if (!ReferenceEquals(_nativeTemplateSnapshot, ItemTemplate))
+        if (!ReferenceEquals(_nativeTemplateSnapshot, ItemTemplate) ||
+            _nativeDisplayMemberPathSnapshot != DisplayMemberPath)
         {
-            NativeControl.ItemTemplate = ItemTemplate is null ? null :
-                new FuncDataTemplate<object?>((item, _) =>
+            NativeControl.ItemTemplate = ItemTemplate is not null
+                ? new FuncDataTemplate<object?>((item, _) =>
                 {
                     var built = ItemTemplate.Build(item);
                     return built is FrameworkElement runtimeElement
                         ? WclAvaloniaControlSync.GetNativeContent(runtimeElement)
                         : null;
-                }, supportsRecycling: false);
+                }, supportsRecycling: false)
+                : string.IsNullOrWhiteSpace(DisplayMemberPath) ? null
+                : new FuncDataTemplate<object?>((_, _) =>
+                    new TextBlock { [!TextBlock.TextProperty] = new Binding(DisplayMemberPath) }, supportsRecycling: false);
             _nativeTemplateSnapshot = ItemTemplate;
+            _nativeDisplayMemberPathSnapshot = DisplayMemberPath;
         }
         WclAvaloniaControlSync.Sync(this, NativeControl);
     }

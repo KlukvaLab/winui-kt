@@ -278,12 +278,20 @@ public class WclItemsControl : WclControl
     private System.Collections.Specialized.INotifyCollectionChanged? _observedSource;
     private System.Collections.IEnumerable? _itemsSource;
     private WclDataTemplate? _itemTemplate;
+    private string _displayMemberPath = string.Empty;
 
     /// <summary>Gets or sets the template used to materialize each source item.</summary>
     public WclDataTemplate? ItemTemplate
     {
         get => _itemTemplate;
         set { if (ReferenceEquals(_itemTemplate, value)) return; _itemTemplate = value; NotifyStateChanged(); }
+    }
+
+    /// <summary>Gets or sets the property path used to display source items when no ItemTemplate is set.</summary>
+    public string DisplayMemberPath
+    {
+        get => _displayMemberPath;
+        set { value ??= string.Empty; if (_displayMemberPath == value) return; _displayMemberPath = value; NotifyStateChanged(); }
     }
 
     /// <summary>Gets the current source objects without converting them to display text.</summary>
