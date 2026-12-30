@@ -65,6 +65,13 @@ public sealed class WclAvaloniaItemSyncLifecycleTests
             Dispatcher.UIThread.RunJobs();
             Assert.True(reattached, $"Reinserting the native {controlType} should raise AttachedToVisualTree again.");
             Assert.Equal(3, nativeItems.Items.Count);
+
+            var attachedWorker = new Thread(() => model.Items.Add("attached-worker"));
+            attachedWorker.Start();
+            Assert.True(attachedWorker.Join(TimeSpan.FromSeconds(5)), "The attached collection notification worker did not finish.");
+            Assert.Equal(3, nativeItems.Items.Count);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(4, nativeItems.Items.Count);
         }
         finally
         {
