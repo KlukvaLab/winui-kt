@@ -101,6 +101,12 @@ public sealed record WclVisualStateSetterDefinition(
     string Value,
     WclSourceLocation Source);
 
+/// <summary>Backend-neutral GridView column declaration used by ListView.View.</summary>
+public sealed record WclGridViewColumnDefinition(string Header, string DisplayMemberPath, double? Width, WclSourceLocation Source);
+
+/// <summary>Backend-neutral GridView declaration.</summary>
+public sealed record WclGridViewDefinition(IReadOnlyList<WclGridViewColumnDefinition> Columns, WclSourceLocation Source);
+
 public sealed record WclPropertyElement(
     string OwnerType,
     string Name,
@@ -110,6 +116,7 @@ public sealed record WclPropertyElement(
     public WclDataTemplateDefinition? DataTemplate { get; init; }
     public WclControlTemplateDefinition? ControlTemplate { get; init; }
     public WclVisualStateGroupsDefinition? VisualStateGroups { get; init; }
+    public WclGridViewDefinition? GridView { get; init; }
 }
 
 /// <summary>

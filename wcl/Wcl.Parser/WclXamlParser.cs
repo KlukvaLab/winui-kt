@@ -195,6 +195,7 @@ public static class WclXamlParser
                 WclDataTemplateDefinition? dataTemplate = null;
                 WclControlTemplateDefinition? controlTemplate = null;
                 WclVisualStateGroupsDefinition? parsedVisualStateGroups = null;
+                WclGridViewDefinition? parsedGridView = null;
                 if (isVisualStateGroups)
                 {
                     if (visualStateGroups is not null)
@@ -213,6 +214,50 @@ public static class WclXamlParser
                                 $"Every item in '{ownerType}.Resources' must declare a non-empty x:Key unless it is an implicit Style.",
                                 item.Source);
                     }
+                }
+                else if (propertyName == "View" && ownerType == "ListView")
+                {
+                    var views = child.Elements().ToArray();
+                    if (views.Length != 1 || views[0].Name.LocalName != "GridView" ||
+                        views[0].Name.NamespaceName != PresentationNamespace ||
+                        views[0].Attributes().Any(attribute => !attribute.IsNamespaceDeclaration))
+                        throw new WclException("ListView.View must contain exactly one empty GridView declaration.", GetLocation(child));
+                    var columnProperties = views[0].Elements().ToArray();
+                    if (columnProperties.Length != 1 || columnProperties[0].Name.LocalName != "GridView.Columns" ||
+                        columnProperties[0].Name.NamespaceName != PresentationNamespace ||
+                        columnProperties[0].Attributes().Any(attribute => !attribute.IsNamespaceDeclaration))
+                        throw new WclException("GridView must contain exactly one GridView.Columns property.", GetLocation(views[0]));
+                    var columns = new List<WclGridViewColumnDefinition>();
+                    foreach (var column in columnProperties[0].Elements())
+                    {
+                        if (column.Name.LocalName != "GridViewColumn" || column.Name.NamespaceName != PresentationNamespace ||
+                            column.Elements().Any() || column.Attributes().Any(attribute => !attribute.IsNamespaceDeclaration &&
+                                attribute.Name.LocalName is not ("Header" or "DisplayMemberBinding" or "Width")))
+                            throw new WclException("GridView.Columns supports only GridViewColumn elements with Header, DisplayMemberBinding, and Width.", GetLocation(column));
+                        var header = (string?)column.Attribute("Header");
+                        var binding = (string?)column.Attribute("DisplayMemberBinding");
+                        if (string.IsNullOrWhiteSpace(header) || string.IsNullOrWhiteSpace(binding))
+                            throw new WclException("GridViewColumn requires non-empty Header and DisplayMemberBinding attributes.", GetLocation(column));
+                        const string bindingPrefix = "{Binding ";
+                        if (!binding.StartsWith(bindingPrefix, StringComparison.Ordinal) || !binding.EndsWith('}'))
+                            throw new WclException("GridViewColumn.DisplayMemberBinding must be a simple Binding path.", GetLocation(column));
+                        var path = binding[bindingPrefix.Length..^1].Trim();
+                        if (string.IsNullOrWhiteSpace(path) || path.Contains(' '))
+                            throw new WclException("GridViewColumn binding path is invalid.", GetLocation(column));
+                        double? width = null;
+                        var widthText = (string?)column.Attribute("Width");
+                        if (widthText is not null)
+                        {
+                            if (!double.TryParse(widthText, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedWidth) ||
+                                !double.IsFinite(parsedWidth) || parsedWidth <= 0)
+                                throw new WclException("GridViewColumn.Width must be a positive finite number.", GetLocation(column));
+                            width = parsedWidth;
+                        }
+                        columns.Add(new WclGridViewColumnDefinition(header, path, width, GetLocation(column)));
+                    }
+                    if (columns.Count == 0) throw new WclException("GridView.Columns must contain at least one column.", GetLocation(columnProperties[0]));
+                    parsedGridView = new WclGridViewDefinition(columns, GetLocation(views[0]));
+                    items = Array.Empty<WclElement>();
                 }
                 else if (propertyName is "ContentTemplate" or "ItemTemplate")
                 {
@@ -266,7 +311,8 @@ public static class WclXamlParser
                 {
                     DataTemplate = dataTemplate,
                     ControlTemplate = controlTemplate,
-                    VisualStateGroups = parsedVisualStateGroups
+                    VisualStateGroups = parsedVisualStateGroups,
+                    GridView = parsedGridView
                 });
             }
             else

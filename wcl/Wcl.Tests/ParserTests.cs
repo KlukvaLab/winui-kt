@@ -18,6 +18,49 @@ public sealed class ParserTests
         """;
 
     [Fact]
+    public void ParsesListViewGridViewColumnsIntoBackendNeutralIr()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ListView>
+                    <ListView.View>
+                        <GridView>
+                            <GridView.Columns>
+                                <GridViewColumn Header="Name" DisplayMemberBinding="{Binding Name}" Width="180" />
+                                <GridViewColumn Header="City" DisplayMemberBinding="{Binding Address.City}" />
+                            </GridView.Columns>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </Window>
+            """;
+
+        var listView = WclXamlParser.Parse(xaml).Root.Children[0];
+        var view = Assert.Single(listView.PropertyElements);
+        Assert.Equal("View", view.Name);
+        var gridView = Assert.IsType<WclGridViewDefinition>(view.GridView);
+        Assert.Equal(2, gridView.Columns.Count);
+        Assert.Equal("Name", gridView.Columns[0].Header);
+        Assert.Equal("Name", gridView.Columns[0].DisplayMemberPath);
+        Assert.Equal(180, gridView.Columns[0].Width);
+        Assert.Equal("Address.City", gridView.Columns[1].DisplayMemberPath);
+        Assert.Null(gridView.Columns[1].Width);
+    }
+
+    [Fact]
+    public void RejectsGridViewColumnWithoutBinding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <ListView><ListView.View><GridView><GridView.Columns>
+                    <GridViewColumn Header="Name" />
+                </GridView.Columns></GridView></ListView.View></ListView>
+            </Window>
+            """;
+        Assert.Throws<WclException>(() => WclXamlParser.Parse(xaml));
+    }
+
+    [Fact]
     public void BuildsIndependentIrForNestedControls()
     {
         var document = WclXamlParser.Parse(Sample, "sample.xaml");

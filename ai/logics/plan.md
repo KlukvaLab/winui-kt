@@ -185,3 +185,12 @@ dotnet run --project Wcl.PreviewHost
 ### Shared list-source model (implemented)
 
 `Wcl.Runtime.WclItemsSourceView` now centralizes `ItemsSource` snapshots, `INotifyCollectionChanged` subscription lifecycle, source replacement, static-item snapshots, and dotted `DisplayMemberPath` projection. `ItemsControl`, `ListView`, and `ComboBox` consume this model while keeping control-specific item records, templates, and selection behavior. Selection in `ListView` and `ComboBox` is reconciled against previous/current source snapshots: reference-type items retain selection through insertion and move operations, while removal of the selected object clears selection. UI-thread dispatch for collection and item-property notifications remains deferred.
+
+
+### ListView GridView
+
+- [x] Add backend-neutral GridView column definitions to Wcl.IR.
+- [x] Parse and validate the restricted `ListView.View` / `GridView.Columns` structure, including Header, simple DisplayMemberBinding paths, and positive Width.
+- [x] Add parser regression tests for valid columns and missing bindings.
+- [ ] Connect GridView columns to Wcl.Runtime and render actual column headers/rows in Avalonia.
+- [ ] Verify sizing, clipping, horizontal scrolling, and dynamic ItemsSource updates in headless and desktop rendering.

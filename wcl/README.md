@@ -204,3 +204,8 @@ through `BuildRuntimeWindow`, not the legacy direct builder.
 
 
 `ItemsControl`, `ListView`, and `ComboBox` share the backend-neutral `WclItemsSourceView` for source snapshots, observable collection and item-property subscriptions, and dotted `DisplayMemberPath` projection; each control retains its own item wrappers and selection semantics. The controls support live OneWay `ItemsSource` bindings to `IEnumerable`, observable collection refresh, `DisplayMemberPath` where applicable, and inline `ItemTemplate`/`DataTemplate` with item-level bindings. The Avalonia item collection retains original source objects when `ItemTemplate` or `DisplayMemberPath` is active. Both controls expose a text-oriented `SelectedItem` snapshot and `SelectedSourceItem` for the original object at the selected index; `SelectedIndex` synchronizes with native Avalonia selection in both directions. Existing static `ListViewItem` content and single-index selection remain supported. Multi-selection, grouping, virtualization and cross-thread collection dispatch are not implemented.
+
+
+### ListView GridView parsing
+
+The parser and backend-neutral IR recognize a restricted `ListView.View` / `GridView.Columns` declaration. Each `GridViewColumn` currently supports a literal `Header`, a simple `{Binding Path}` `DisplayMemberBinding`, and an optional positive numeric `Width`. Column declarations are retained as `WclGridViewDefinition` and `WclGridViewColumnDefinition` in the IR. This is parser/IR support only: the Avalonia backend does not yet render column headers or tabular item rows.
