@@ -262,6 +262,10 @@ public class WclListView : WclControl
     public WclListViewItemData? SelectedItem =>
         SelectedIndex >= 0 && SelectedIndex < _items.Count ? _items[SelectedIndex] : null;
 
+    /// <summary>Gets the original ItemsSource object at the selected index, or the static item when no source is active.</summary>
+    public object? SelectedSourceItem =>
+        SelectedIndex >= 0 && SelectedIndex < _sourceItems.Count ? _sourceItems[SelectedIndex] : null;
+
     /// <summary>Replaces all static items while retaining a valid selected index.</summary>
     public void SetItems(IEnumerable<WclListViewItemData> items)
     {
