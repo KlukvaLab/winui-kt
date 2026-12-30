@@ -96,7 +96,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 - [x] Add a bounded Button.Flyout subset with static MenuFlyoutItem, ToggleMenuFlyoutItem, RadioMenuFlyoutItem, MenuFlyoutSubItem and MenuFlyoutSeparator entries. Literal Text, optional glyph Icon and IsEnabled, literal Boolean IsChecked, radio GroupName exclusivity, displayed key gesture metadata, actual `KeyboardAccelerator` dispatch, and explicit Click handler resolution are supported. Literal `KeyboardAccelerators` property elements accept `Key` and `Modifiers`; the Window routes matching key-down events to enabled menu items, and duplicate gestures within one Window are rejected. Avalonia native Flyout/MenuItem provide popup and checkable menu interaction; recursive submenus are limited to eight levels and dynamic collections remain deferred. Runtime builder only.
 - [ ] Expand controls incrementally: NavigationView based on demand.
 - [x] Add a keyboard/accessibility bridge: WCL dependency properties for Focusable, TabIndex and AutomationProperties Name/HelpText/AutomationId, supporting literals, OneWay/OneTime Binding and Style setters with local-over-style precedence. Native Avalonia controls retain keyboard/focus behavior; these properties are not TwoWay targets. Keep visible WCL focus indicators for Button and CheckBox.
-- [ ] Verify Tab / Shift+Tab traversal and assistive-technology exposure on supported desktop platforms; implement the remaining WinUI-specific focus/accessibility semantics.
+- [ ] Verify assistive-technology exposure on supported desktop platforms and implement the remaining WinUI-specific focus/accessibility semantics. Native Tab / Shift+Tab traversal order is now covered by a shown-window headless integration test, including non-sequential TabIndex values.
 - [ ] Keep control semantics in WCL and rendering details in the backend.
 
 ### Phase 6 — Binding and application integration
@@ -121,6 +121,15 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 **Exit criteria:** documented feature matrix, reproducible CI, and clear compatibility claims.
 
+## Deferred issue: lower content clipped in responsive layout
+
+- **Status:** open; investigate after the current unrelated runtime/control work. Do not mark the responsive-layout milestone complete yet.
+- **Observed:** in the desktop `ResponsiveLayout.xaml` preview, narrowing the window now allows the upper paragraph to wrap correctly, but the lower content is still visibly cut off to a thin horizontal strip. The issue is therefore not resolved by the nested-presenter measure ownership fix in `11813d6`.
+- **Current evidence:** earlier headless geometry assertions passed while the user's screenshot still showed clipping. A subsequent Skia-enabled diagnostic run found a lower `TextBlock` with zero native `Bounds.Height` / `DesiredSize` at a short viewport even though its containing lower `Border` and WCL Grid row had positive geometry. This is a lead, not yet a proven root cause.
+- **Required investigation:** capture deterministic Skia frames at the original and narrow sizes; inspect lower `Border`, child `TextBlock`, WCL `LayoutSlot` / `ArrangedRect`, native `Bounds`, coordinate transforms and effective clip regions. Determine whether the lost content comes from measure, arrange, child ownership, clipping, or render invalidation.
+- **Acceptance criteria:** a regression test must demonstrate visible lower-content pixels in the rendered frame at the reproducing size and verify that clipping occurs only where the intended viewport / element clip requires it. Also retain geometry assertions and manually recheck the Preview Host on desktop.
+- **Product impact:** severity is not yet established. The current sample proves a visible defect, but it does not yet show whether common application layouts will encounter it. Keep this item separate from general Grid support and do not infer broad usability from headless geometry tests alone.
+
 ## Engineering rules
 
 1. `Wcl.IR` and `Wcl.Runtime` must not reference Avalonia or WinUI assemblies.
@@ -133,9 +142,9 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 
 ## Current execution queue
 
-1. Finish responsive layout hardening: Grid Auto/Pixel/Star edge cases now cover zero/infinite constraints, spacing-adjusted Star allocation, spans, empty axes, collapsed children, Min/Max behavior, and width-sensitive Auto-row remeasurement. Continue with per-element clipping semantics and the `ResponsiveLayout.xaml` manual desktop regression case.
+1. Continue general responsive layout hardening, but defer the specific lower-content clipping defect to the investigation recorded above. Preserve it as an open release blocker for responsive-layout confidence; do not let unrelated Grid tests close it.
 2. Extend WCL-owned templates beyond Button. CheckBox now accepts the same bounded one-root ControlTemplate path and TemplateBinding subset, and its CommonStates / FocusStates / three-value CheckStates update from native input and runtime state. TemplateBinding now also carries focus order and UI Automation metadata to template visuals. Template resources, selectors, and full WinUI lifecycle semantics remain deferred. TextBox now has WCL base, pointer-over, focus and disabled visual styling over Avalonia's native editing template; a fully independent template remains deferred until the complete editing interaction contract can be preserved and tested.
-3. Validate Tab / Shift+Tab and assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping now exists; full WinUI focus and accessibility parity remains open.
+3. Validate assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping exists, and native Tab / Shift+Tab traversal order is covered by a shown-window integration test; full WinUI focus and accessibility parity remains open.
 4. Extend Binding validation and target coverage beyond the current OneWay/OneTime/TwoWay subset. OneTime snapshots, transactional initialization and subscription/disposal cleanup are already regression-tested.
 
 ## Verification commands

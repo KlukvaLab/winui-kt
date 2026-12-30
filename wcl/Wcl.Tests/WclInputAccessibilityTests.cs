@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Wcl.Avalonia;
 using Wcl.IR;
 using Wcl.Parser;
@@ -64,6 +66,48 @@ public sealed class WclInputAccessibilityTests
         Assert.True(textBlock.Focusable);
         Assert.Equal(3, textBlock.TabIndex);
         Assert.Equal("Status label", AutomationProperties.GetName(textBlock));
+    }
+
+    [Fact]
+    public void RuntimeControlsFollowNativeTabAndReverseTabOrderInShownWindow()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel>
+                    <Button Content="Second" TabIndex="2" />
+                    <Button Content="First" TabIndex="0" />
+                    <Button Content="Third" TabIndex="1" />
+                    <Button Content="Disabled" TabIndex="-1" IsEnabled="False" />
+                    <Button Content="Not focusable" TabIndex="-2" Focusable="False" />
+                </StackPanel>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var second = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[0]);
+        var first = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[1]);
+        var third = Assert.IsType<Wcl.Controls.WclButton>(presenter.Children[2]);
+
+        window.Show();
+        try
+        {
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(first.IsFocused);
+
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(third.IsFocused);
+
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(second.IsFocused);
+
+            window.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, null);
+            Assert.True(third.IsFocused);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [Fact]
