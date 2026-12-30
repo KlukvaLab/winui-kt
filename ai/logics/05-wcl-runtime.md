@@ -212,3 +212,12 @@ Changing a local `IsEnabled` value sends `StateChanged` notifications through th
 Added Runtime tests for nested ancestors, local disabled values, add/remove/reparent, replacement of old/new branches, and a non-FrameworkElement wrapper. Updated `Wcl.Runtime/README.md` and the outstanding Phase 3 focus/enabled/padding/clipping/transform note in `PLAN.md`. This is a focused enabled-state inheritance contract, not implementation of general inherited dependency-property value sources. Runtime-owned focus navigation, full focus/input parity, FrameworkElement-wide Padding semantics, transform bindings/resources/styles and animation remain open.
 
 Verification on 2026-12-31: `dotnet restore Wcl.sln`; `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 522/522; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `9345043` (`feat(runtime): model effective enabled state inheritance`).
+
+
+### IsHitTestVisible Style and DynamicResource integration (2026-12-31)
+
+Completed the remaining Style/DynamicResource materialization for `FrameworkElement.IsHitTestVisible`. XAML Style setters now parse Boolean literals and apply them through the Runtime dependency-property Style value source, preserving local-value precedence and `ClearValue` behavior. `BuildRuntimeWindow` now binds `{DynamicResource ...}` to `IsHitTestVisible` using typed Boolean expressions, and the parser/resource builder narrowly allow-list `x:Boolean` primitives as keyed resources. The Boolean resource parser rejects non-XAML namespace elements, child/property content, unsupported attributes and malformed values; it does not activate arbitrary CLR types. The existing DynamicResource path for `ClipToBounds` can also consume the same Boolean resource primitive.
+
+Added headless regressions proving Style values synchronize to native controls and are overridden/revealed by local values, and that an `x:Boolean` DynamicResource updates both Runtime and native `IsHitTestVisible` when its resource dictionary changes. Updated the WCL README and Phase 3 status in `wcl/PLAN.md`.
+
+Verification on 2026-12-31: `dotnet restore Wcl.sln`; `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 524/524; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `76d6fe6` (`feat(runtime): support hit-test visibility styles and resources`).
