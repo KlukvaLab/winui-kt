@@ -185,7 +185,7 @@ dotnet run --project Wcl.PreviewHost
 
 ### Shared list-source model (implemented)
 
-`Wcl.Runtime.WclItemsSourceView` now centralizes `ItemsSource` snapshots, `INotifyCollectionChanged` subscription lifecycle, source replacement, static-item snapshots, and dotted `DisplayMemberPath` projection. `ItemsControl`, `ListView`, and `ComboBox` consume this model while keeping control-specific item records, templates, and selection behavior. Selection in `ListView` and `ComboBox` is reconciled against previous/current source snapshots: reference-type items retain selection through insertion and move operations, while removal of the selected object clears selection. UI-thread dispatch for collection and item-property notifications remains deferred.
+`Wcl.Runtime.WclItemsSourceView` now centralizes `ItemsSource` snapshots, `INotifyCollectionChanged` subscription lifecycle, source replacement, static-item snapshots, and dotted `DisplayMemberPath` projection. `ItemsControl`, `ListView`, and `ComboBox` consume this model while keeping control-specific item records, templates, and selection behavior. Selection in `ListView` and `ComboBox` is reconciled against previous/current source snapshots: reference-type items retain selection through insertion and move operations, while removal of the selected object clears selection. native UI-thread dispatch for collection and item-property notifications exists in the Avalonia adapter; Runtime snapshots and notifications remain thread-affine and are not synchronized.
 
 
 ### ListView GridView
@@ -196,12 +196,12 @@ dotnet run --project Wcl.PreviewHost
 - [ ] Connect GridView columns to Wcl.Runtime and render actual column headers/rows in Avalonia.
 - [ ] Verify sizing, clipping, horizontal scrolling, and dynamic ItemsSource updates in headless and desktop rendering.
 
-- [x] Marshal native `ListView`, `ComboBox`, and `ItemsControl` synchronization through Avalonia's UI dispatcher when item-source or item-property notifications arrive from a worker thread. Runtime collection mutation/snapshot creation is still not generally thread-safe; callers must serialize source writes. Automated tests cover existing collection and selection behavior, but a dedicated worker-thread dispatcher regression test remains desirable.
+- [x] Marshal native `ListView`, `ComboBox`, and `ItemsControl` synchronization through Avalonia's UI dispatcher when item-source or item-property notifications arrive from a worker thread. Runtime collection mutation/snapshot creation is still not generally thread-safe; callers must serialize source writes on the owning UI thread. A dedicated worker-thread dispatcher regression test remains open.
 
 
 ## Security and robustness audit
 
-- [ ] Make `Wcl.Runtime` collection snapshots, subscriptions, and control state transitions thread-safe or explicitly enforce a single-threaded contract; Avalonia dispatcher marshaling alone does not make runtime mutation safe. Add deterministic concurrent-notification tests.
+- [ ] Enforce the single-thread ownership contract across `Wcl.Runtime` (currently documented, not runtime-checked). Audit collection snapshots, subscriptions, dependency-property stores, visual-tree links, routed events, and binding lifecycle; Avalonia dispatcher marshaling protects native controls only. Add deterministic worker-thread dispatch tests and decide whether Runtime should gain an explicit backend-neutral dispatcher/affinity guard.
 - [x] Add XAML XML nesting-depth (128) and node-count (100,000) limits in a secure preflight pass; retain DTD/entity prohibition and document/file size caps. Continue auditing file loading and recursive conversion paths.
 - [x] Add an opt-in `[WclBindingAccessible]` property allowlist for bindings created by `BuildUntrustedRuntimeWindow`; denied getters are not invoked and denied TwoWay setters are not called. Trusted builders retain existing public-property behavior. This is a capability filter, not an OS sandbox.
 - [ ] Finish binding/property reflection audit. Binding paths are capped at 32 segments / 2,048 characters; `DisplayMemberPath` rejects indexers, invalid depth, and contains throwing getters as empty display values. Untrusted documents cannot install `DisplayMemberPath`, because its native Avalonia template would bypass the binding allowlist. Access-policy exceptions fail closed, and binding segments are checked before property-change subscriptions are attached. TwoWay binding setter/getter failure semantics still need a deliberate diagnostic policy.

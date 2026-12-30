@@ -135,9 +135,16 @@ Trusted `BuildRuntimeWindow` bindings retain the normal public-property
 behavior. If data must be shown, use a dedicated data-only projection with side-effect-free
 getters and mark only the intended properties; never pass service containers,
 filesystem/network clients, or other capability-bearing objects as DataContext.
-Observable source collections and model notifications must be mutated on the UI
-thread; WCL Runtime does not provide cross-thread collection serialization. XML
-escaping is not a security boundary and does not replace these capability restrictions.
+The WCL Runtime object graph is thread-affine, not thread-safe: dependency-property
+stores, visual-tree links, routed-event registrations, binding subscriptions, resource
+scopes, and item-source snapshots are mutable without cross-thread synchronization.
+Create and mutate a runtime tree, its DataContext objects, and observable source
+collections on one owning UI thread. Avalonia adapters post native-control synchronization
+to `Dispatcher.UIThread`, but this protects only native Avalonia controls; it does not
+serialize Runtime mutations or make concurrent source writes safe. If background work
+produces data, marshal the completed update to the owning UI thread before changing a
+bound model or collection. XML escaping is not a security boundary and does not replace
+these capability restrictions.
 
 `BuildRuntimeWindow` accepts an optional `applicationTheme` argument (Light by default) to select the initial WCL theme inherited by the runtime visual tree. The runtime root's `RequestedTheme` can be changed later; theme-aware DynamicResource expressions refresh from the matching theme dictionaries. This selects WCL resource variants and does not change Avalonia's native application theme. The parser preserves keyed entries inside element-level `Resources` property elements as IR data and represents the narrow `StaticResource` and `DynamicResource` reference syntaxes as typed IR values. The runtime builder resolves StaticResource values at build time and materializes DynamicResource as live typed expressions for Background, Foreground, Padding, Margin, Width, Height and Opacity; expressions are attached after the complete visual/resource scope is assembled and are disposed when the Window closes. The runtime Avalonia builder currently materializes only `SolidColorBrush`, `Thickness` and `x:Double` resources and resolves references for `Background`, `Foreground`, `Padding`, `Margin`, `Width`, `Height` and `Opacity` within element and parent scopes. `WclAvaloniaBuilder` can also receive an application-level `WclResourceDictionary`; it is a fallback scope below Window resources and remains observable by programmatic DynamicResource expressions. The parser keeps the original source text and source coordinates, but it is not yet a lossless editing syntax tree. The Designer should continue to edit its authoritative
 xaml-core model; a future bridge can exchange document text/diagnostics and explicit
@@ -233,7 +240,7 @@ The parser and backend-neutral IR recognize a restricted `ListView.View` / `Grid
 
 ### UI-thread synchronization for dynamic item controls
 
-`ListView`, `ComboBox`, and `ItemsControl` marshal native Avalonia synchronization to `Dispatcher.UIThread` when their runtime state changes off the UI thread. This protects Avalonia control mutation from collection/property notifications raised by worker threads. The backend-neutral `Wcl.Runtime` model itself does not impose a dispatcher or make arbitrary concurrent mutations thread-safe; applications should still serialize changes to a shared source collection and avoid concurrent writes while WCL is taking a snapshot.
+`ListView`, `ComboBox`, and `ItemsControl` marshal native Avalonia synchronization to `Dispatcher.UIThread` when their runtime state changes off the UI thread. This protects native Avalonia control mutation, but the notification has already reached the backend-neutral Runtime model: its snapshot, selection, and binding state are not protected by a dispatcher or locks. The supported contract is single-thread ownership of the complete Runtime object graph. Do not mutate a source collection or a bound model from a worker thread merely because the Avalonia adapter posts its native update; marshal the mutation itself to the owning UI thread.
 
 
 ### IR materialization limits

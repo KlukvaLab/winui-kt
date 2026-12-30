@@ -9,7 +9,11 @@ public sealed class WclDataContextChangedEventArgs(object? oldValue, object? new
     public object? NewValue { get; } = newValue;
 }
 
-/// <summary>Base object for elements that participate in the WCL visual tree.</summary>
+/// <summary>
+/// Base object for elements that participate in the WCL visual tree. Visual-tree mutation,
+/// routed-event registration, and event delivery are thread-affine and must occur on the
+/// owning UI thread; this runtime type does not provide cross-thread synchronization.
+/// </summary>
 public class UIElement : DependencyObject
 {
     private readonly List<UIElement> _visualChildren = new();

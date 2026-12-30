@@ -94,7 +94,8 @@ public static class DependencyPropertyRegistry
 /// <summary>
 /// Base for WCL runtime objects. Effective values currently resolve in this order:
 /// visual-state overlays, local values, style values, then the metadata default. Inherited,
-/// binding, and animation sources are not implemented yet.
+/// binding, and animation sources are not implemented yet. Instances are thread-affine:
+/// callers must serialize all reads and writes on the owning UI thread.
 /// </summary>
 public class DependencyObject
 {

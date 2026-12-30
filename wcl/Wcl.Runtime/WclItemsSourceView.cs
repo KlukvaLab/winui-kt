@@ -16,6 +16,9 @@ public sealed class WclItemsSourceViewChangedEventArgs(
 /// <summary>
 /// Backend-neutral snapshot and display projection for controls backed by ItemsSource.
 /// Selection and control-specific item wrappers remain the responsibility of each control.
+/// The view is thread-affine: source replacement, collection notifications, item notifications,
+/// and snapshot reads must be serialized by the owning UI thread. Backend dispatch protects
+/// native controls only and does not make this model safe for concurrent access.
 /// </summary>
 public sealed class WclItemsSourceView
 {
