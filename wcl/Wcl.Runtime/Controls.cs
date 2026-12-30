@@ -211,7 +211,7 @@ public class WclListView : WclControl
 
     public WclListView() => _itemsView.Changed += OnItemsViewChanged;
 
-    private void OnItemsViewChanged(object? sender, EventArgs args) => RefreshItemsSource();
+    private void OnItemsViewChanged(object? sender, WclItemsSourceViewChangedEventArgs args) => RefreshItemsSource(args);
 
     private IReadOnlyList<WclListViewItemData> _items = Array.AsReadOnly(Array.Empty<WclListViewItemData>());
     private readonly WclItemsSourceView _itemsView = new();
@@ -273,13 +273,35 @@ public class WclListView : WclControl
         NotifyStateChanged();
     }
 
-    private void RefreshItemsSource()
+    private void RefreshItemsSource(WclItemsSourceViewChangedEventArgs args)
     {
+        var selected = SelectedIndex >= 0 && SelectedIndex < args.PreviousItems.Count
+            ? args.PreviousItems[SelectedIndex] : null;
         var replacement = _itemsView.DisplayValues
             .Select((value, index) => new WclListViewItemData(value, _itemsView.SourceItems[index] is not null)).ToArray();
-        if (SelectedIndex >= replacement.Length) SelectedIndex = -1;
         _items = Array.AsReadOnly(replacement);
+        var nextIndex = FindSelectionIndex(args.CurrentItems, selected);
+        if (SelectedIndex != nextIndex) SelectedIndex = nextIndex;
         NotifyStateChanged();
+    }
+
+    private static int FindSelectionIndex(IReadOnlyList<object?> items, object? selected)
+    {
+        if (selected is null) return -1;
+        for (var i = 0; i < items.Count; i++)
+            if (ReferenceEquals(items[i], selected)) return i;
+        if (selected.GetType().IsValueType || selected is string)
+        {
+            var match = -1;
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (!Equals(items[i], selected)) continue;
+                if (match >= 0) return -1;
+                match = i;
+            }
+            return match;
+        }
+        return -1;
     }
 
     private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)
@@ -454,13 +476,35 @@ public class WclComboBox : WclControl
         NotifyStateChanged();
     }
 
-    private void OnItemsViewChanged(object? sender, EventArgs args)
+    private void OnItemsViewChanged(object? sender, WclItemsSourceViewChangedEventArgs args)
     {
+        var selected = SelectedIndex >= 0 && SelectedIndex < args.PreviousItems.Count
+            ? args.PreviousItems[SelectedIndex] : null;
         var replacement = _itemsView.DisplayValues
             .Select((value, index) => new WclComboBoxItemData(value, _itemsView.SourceItems[index] is not null)).ToArray();
-        if (SelectedIndex >= replacement.Length) SelectedIndex = -1;
         _items = Array.AsReadOnly(replacement);
+        var nextIndex = FindSelectionIndex(args.CurrentItems, selected);
+        if (SelectedIndex != nextIndex) SelectedIndex = nextIndex;
         NotifyStateChanged();
+    }
+
+    private static int FindSelectionIndex(IReadOnlyList<object?> items, object? selected)
+    {
+        if (selected is null) return -1;
+        for (var i = 0; i < items.Count; i++)
+            if (ReferenceEquals(items[i], selected)) return i;
+        if (selected.GetType().IsValueType || selected is string)
+        {
+            var match = -1;
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (!Equals(items[i], selected)) continue;
+                if (match >= 0) return -1;
+                match = i;
+            }
+            return match;
+        }
+        return -1;
     }
 
     private static void OnSelectedIndexChanged(DependencyObject target, int oldValue, int newValue)

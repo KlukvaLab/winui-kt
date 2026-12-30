@@ -6,6 +6,13 @@ using System.Reflection;
 
 namespace Wcl.Runtime;
 
+public sealed class WclItemsSourceViewChangedEventArgs(
+    IReadOnlyList<object?> previousItems, IReadOnlyList<object?> currentItems) : EventArgs
+{
+    public IReadOnlyList<object?> PreviousItems { get; } = previousItems;
+    public IReadOnlyList<object?> CurrentItems { get; } = currentItems;
+}
+
 /// <summary>
 /// Backend-neutral snapshot and display projection for controls backed by ItemsSource.
 /// Selection and control-specific item wrappers remain the responsibility of each control.
@@ -19,7 +26,7 @@ public sealed class WclItemsSourceView
     private IReadOnlyList<string> _displayValues = Array.Empty<string>();
     private string _displayMemberPath = string.Empty;
 
-    public event EventHandler? Changed;
+    public event EventHandler<WclItemsSourceViewChangedEventArgs>? Changed;
 
     public IEnumerable? ItemsSource
     {
@@ -77,9 +84,10 @@ public sealed class WclItemsSourceView
                 item.PropertyChanged += OnItemPropertyChanged;
         }
 
+        var previous = _sourceItems;
         _sourceItems = Array.AsReadOnly(source);
         _displayValues = Array.AsReadOnly(source.Select(ResolveDisplayValue).ToArray());
-        Changed?.Invoke(this, EventArgs.Empty);
+        Changed?.Invoke(this, new WclItemsSourceViewChangedEventArgs(previous, _sourceItems));
     }
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs args) => Refresh();

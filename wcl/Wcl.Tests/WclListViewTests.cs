@@ -43,6 +43,21 @@ public sealed class WclListViewTests
         Assert.Equal(0, runtime.SelectedIndex);
         Assert.Same(model.Entries[0], runtime.SelectedSourceItem);
 
+        var selectedSourceItem = runtime.SelectedSourceItem;
+        model.Entries.Insert(0, new ListViewPerson("Inserted"));
+        Assert.Equal(1, runtime.SelectedIndex);
+        Assert.Same(selectedSourceItem, runtime.SelectedSourceItem);
+        Assert.Equal(1, native.SelectedIndex);
+
+        model.Entries.Move(1, 0);
+        Assert.Equal(0, runtime.SelectedIndex);
+        Assert.Same(selectedSourceItem, runtime.SelectedSourceItem);
+        Assert.Equal(0, native.SelectedIndex);
+
+        model.Entries.RemoveAt(0);
+        Assert.Equal(-1, runtime.SelectedIndex);
+        Assert.Equal(-1, native.SelectedIndex);
+
         model.Entries.Add(new ListViewPerson("Linus"));
         Assert.Equal(3, runtime.Items.Count);
         Assert.Equal(3, native.Items.Count);

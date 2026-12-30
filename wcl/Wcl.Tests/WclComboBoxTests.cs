@@ -43,6 +43,21 @@ public sealed class WclComboBoxTests
         Assert.Equal(0, runtime.SelectedIndex);
         Assert.Same(model.Entries[0], runtime.SelectedSourceItem);
 
+        var selectedSourceItem = runtime.SelectedSourceItem;
+        model.Entries.Insert(0, new ComboBoxPerson("Inserted"));
+        Assert.Equal(1, runtime.SelectedIndex);
+        Assert.Same(selectedSourceItem, runtime.SelectedSourceItem);
+        Assert.Equal(1, native.SelectedIndex);
+
+        model.Entries.Move(1, 0);
+        Assert.Equal(0, runtime.SelectedIndex);
+        Assert.Same(selectedSourceItem, runtime.SelectedSourceItem);
+        Assert.Equal(0, native.SelectedIndex);
+
+        model.Entries.RemoveAt(0);
+        Assert.Equal(-1, runtime.SelectedIndex);
+        Assert.Equal(-1, native.SelectedIndex);
+
         model.Entries.Add(new ComboBoxPerson("Linus"));
         Assert.Equal(3, runtime.Items.Count);
         Assert.Equal("Linus", runtime.Items[2].Content);
