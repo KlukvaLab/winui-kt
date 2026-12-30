@@ -1062,6 +1062,50 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeGridMeasuresAutoRowStarColumnTextAtAvailableWidth()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Vertical" Spacing="8" Margin="16">
+                        <TextBlock Text="Responsive layout" />
+                        <TextBlock TextWrapping="Wrap"
+                            Text="Resize the window to a narrow width. This paragraph should reflow inside the available Grid column instead of continuing beyond the right edge. The WCL layout tree is measured again when the host size changes." />
+                    </StackPanel>
+                    <Border Grid.Row="1" Margin="16" Padding="12">
+                        <TextBlock TextWrapping="Wrap"
+                            Text="The lower region occupies the remaining star-sized row. Its text also wraps to the current available width." />
+                    </Border>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var grid = Assert.IsType<WclGrid>(presenter.RuntimeRoot);
+        var header = Assert.IsType<WclStackPanel>(grid.VisualChildren[0]);
+        var paragraph = Assert.IsAssignableFrom<WclTextBlock>(header.VisualChildren[1]);
+
+        presenter.Measure(new Size(640, 360));
+        presenter.Arrange(new Rect(0, 0, 640, 360));
+        var wideHeight = grid.RowDefinitions[0].ActualHeight;
+        Assert.True(wideHeight > 0);
+
+        presenter.Measure(new Size(240, 360));
+        presenter.Arrange(new Rect(0, 0, 240, 360));
+        var narrowHeight = grid.RowDefinitions[0].ActualHeight;
+
+        Assert.True(narrowHeight > wideHeight,
+            $"Expected the Auto row to grow when text wraps: wide={wideHeight}, narrow={narrowHeight}.");
+        Assert.True(paragraph.DesiredSize.Height > 0);
+        Assert.Equal(240, grid.LayoutSlot.Width);
+    }
+
+    [Fact]
     public void RuntimeLayoutInvalidationSchedulesAvaloniaMeasureAgain()
     {
         const string xaml = """

@@ -87,9 +87,13 @@ public sealed class WclGrid : WclPanel
         }
         else
         {
-            ResolveStars(rows, availableSize.Height - RowSpacing * Math.Max(0, rows.Count - 1));
-            MeasureGroup(group2, rows, columns);
+            // Group 2 contains Auto-row / Star-column children. Resolve the Star
+            // columns first so width-sensitive content (for example wrapped text)
+            // is measured against the actual viewport width and can contribute its
+            // correct height to the Auto row. Group 3 then sees the resolved rows.
             ResolveStars(columns, availableSize.Width - ColumnSpacing * Math.Max(0, columns.Count - 1));
+            MeasureGroup(group2, rows, columns);
+            ResolveStars(rows, availableSize.Height - RowSpacing * Math.Max(0, rows.Count - 1));
             MeasureGroup(group3, rows, columns);
         }
 

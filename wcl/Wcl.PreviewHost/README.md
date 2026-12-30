@@ -30,9 +30,11 @@ The current implementation wires Avalonia pointer and focus events for Button pr
 `Samples/ResponsiveLayout.xaml` demonstrates a resizable Window with Auto and Star
 Grid rows, a vertical StackPanel, and TextBlocks that explicitly set
 `TextWrapping="Wrap"`. Resize the preview window to check that text reflows within
-the available width and that the Star row uses the remaining height. TextBlock
-retains WinUI's `NoWrap` default; wrapping must be requested explicitly. The
-runtime layout tests also cover a narrow 80px viewport where a Grid column's
+the available width and that the Star row uses the remaining height. The runtime
+now resolves Star columns before measuring Auto-row content, so wrapped text is
+measured at the actual viewport width and the Auto row grows accordingly.
+TextBlock retains WinUI's `NoWrap` default; wrapping must be requested explicitly.
+The runtime layout tests also cover a narrow 80px viewport where a Grid column's
 `MinWidth="120"` intentionally overflows its viewport: the track keeps its
 minimum width and the root presenter clips the rendered content to the window.
 
