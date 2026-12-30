@@ -221,3 +221,12 @@ Completed the remaining Style/DynamicResource materialization for `FrameworkElem
 Added headless regressions proving Style values synchronize to native controls and are overridden/revealed by local values, and that an `x:Boolean` DynamicResource updates both Runtime and native `IsHitTestVisible` when its resource dictionary changes. Updated the WCL README and Phase 3 status in `wcl/PLAN.md`.
 
 Verification on 2026-12-31: `dotnet restore Wcl.sln`; `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 524/524; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `76d6fe6` (`feat(runtime): support hit-test visibility styles and resources`).
+
+
+### Runtime focus-state mirror (2026-12-31)
+
+Added read-only `FrameworkElement.IsFocused` as a Runtime snapshot of the state reported by the presentation host. Host adapters update it through `SetFocusStateFromPlatform`; changes run on the Runtime owner thread and raise `StateChanged`. Avalonia `GotFocus` / `LostFocus` subscriptions now cover the Runtime root presenter and all native control proxies, including TextBlock, Border, ContentPresenter, TextBox, ScrollViewer, ComboBox, ItemsControl and ListView. Button and CheckBox visual-state logic now consumes the same Runtime `IsFocused` value rather than maintaining a second private copy.
+
+Focus events are routed and bubble, so handlers compare `NewFocusedElement` / `OldFocusedElement` against the native control before updating the corresponding Runtime element. This prevents a parent panel from being marked focused when one of its descendants receives focus. All subscriptions use the existing Runtime lifetime registry and are removed during teardown. Headless regressions extend native Tab / Shift+Tab tests for Buttons, TextBox, ComboBox and ListView to assert Runtime focus state, prove that the root remains unfocused when a child is focused, verify only the newly focused element is marked, and check that focus is cleared on Window close.
+
+This change mirrors platform focus state; Avalonia still owns focus traversal and tab navigation. A backend-neutral Runtime FocusManager and full WinUI focus/input parity remain open. Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 524/524; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `54ea2de` (`feat(runtime): mirror native focus state into runtime`).
