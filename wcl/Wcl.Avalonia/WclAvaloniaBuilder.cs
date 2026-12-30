@@ -258,7 +258,11 @@ public sealed class WclAvaloniaBuilder
                 throw new WclException("CheckBox can contain at most one content element.", element.Source);
             if (element.Children.Count == 1 && element.FindProperty("Content") is not null)
                 throw new WclException("CheckBox Content cannot be set both as an attribute and as a child element.", element.Source);
+            var controlTemplate = CreateRuntimeControlTemplate(element);
+            if (controlTemplate is not null && element.Children.Count == 1)
+                throw new WclException("CheckBox cannot combine a visual child with a ControlTemplate in this WCL subset.", element.Source);
             ApplyRuntimeLeafProperties(runtimeCheckBox, element);
+            if (controlTemplate is not null) runtimeCheckBox.Template = controlTemplate;
             if (element.Children.Count == 1)
             {
                 var runtimeChild = BuildRuntimeChild(element.Children[0], out var nativeChild);

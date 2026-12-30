@@ -1663,6 +1663,60 @@ public sealed class AvaloniaBuilderTests
     }
 
     [Fact]
+    public void RuntimeCheckBoxAppliesControlTemplateAndTemplateBinding()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <CheckBox Content="Accept" IsChecked="True">
+                        <CheckBox.Template>
+                            <ControlTemplate>
+                                <Border Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </Border>
+                            </ControlTemplate>
+                        </CheckBox.Template>
+                    </CheckBox>
+                </Grid>
+            </Window>
+            """;
+
+        var window = new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml));
+        var presenter = Assert.IsType<WclAvaloniaPresenter>(window.Content);
+        var checkBox = Assert.IsAssignableFrom<Wcl.Runtime.WclCheckBox>(presenter.RuntimeRoot.VisualChildren[0]);
+        var nativeCheckBox = Assert.IsType<Wcl.Controls.WclCheckBox>(presenter.Children[0]);
+        var templateRoot = Assert.IsType<Border>(nativeCheckBox.Content);
+        var contentHost = Assert.IsType<Border>(templateRoot.Child);
+
+        Assert.True(checkBox.IsChecked);
+        Assert.Equal("Accept", Assert.IsType<TextBlock>(contentHost.Child).Text);
+        checkBox.Content = "Updated";
+        Assert.Same(templateRoot, nativeCheckBox.Content);
+        Assert.Equal("Updated", Assert.IsType<TextBlock>(contentHost.Child).Text);
+    }
+
+    [Fact]
+    public void RuntimeCheckBoxRejectsVisualChildAlongsideControlTemplate()
+    {
+        const string xaml = """
+            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <Grid>
+                    <CheckBox>
+                        <CheckBox.Template>
+                            <ControlTemplate><Border /></ControlTemplate>
+                        </CheckBox.Template>
+                        <TextBlock Text="Child" />
+                    </CheckBox>
+                </Grid>
+            </Window>
+            """;
+
+        var exception = Assert.Throws<WclException>(() =>
+            new WclAvaloniaBuilder().BuildRuntimeWindow(WclXamlParser.Parse(xaml)));
+        Assert.Contains("cannot combine a visual child", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void RuntimeButtonTemplateBindsCommonPropertiesAndUpdatesWithoutRebuilding()
     {
         const string xaml = """

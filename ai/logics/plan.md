@@ -134,7 +134,7 @@ The runtime model must not depend on Avalonia. Avalonia-specific objects belong 
 ## Current execution queue
 
 1. Finish responsive layout hardening: Grid Auto/Pixel/Star edge cases now cover zero/infinite constraints, spacing-adjusted Star allocation, spans, empty axes, collapsed children and Min/Max behavior. Continue with narrow-window clipping/overflow and the `ResponsiveLayout.xaml` manual regression case.
-2. Extend WCL-owned templates beyond Button. TextBox now has a WCL visual layer over Avalonia's native editing template; a fully independent template remains deferred until the complete editing interaction contract can be preserved and tested.
+2. Extend WCL-owned templates beyond Button. CheckBox now accepts the same bounded one-root ControlTemplate path and TemplateBinding subset; template resources, selectors, and full WinUI lifecycle semantics remain deferred. TextBox still has a WCL visual layer over Avalonia's native editing template; a fully independent template remains deferred until the complete editing interaction contract can be preserved and tested.
 3. Validate Tab / Shift+Tab and assistive-technology exposure in real desktop sessions. Basic Focusable, TabIndex and AutomationProperties mapping now exists; full WinUI focus and accessibility parity remains open.
 4. Extend Binding validation and target coverage beyond the current OneWay/OneTime/TwoWay subset. OneTime snapshots, transactional initialization and subscription/disposal cleanup are already regression-tested.
 

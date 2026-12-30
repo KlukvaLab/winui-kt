@@ -241,12 +241,12 @@ public static class WclXamlParser
                 }
                 else if (propertyName == "Template")
                 {
-                    if (ownerType != "Button")
+                    if (ownerType is not ("Button" or "CheckBox"))
                         throw new WclException($"ControlTemplate is not supported on '{ownerType}' in this WCL subset.", GetLocation(child));
                     var templateElements = child.Elements().ToArray();
                     if (templateElements.Length != 1 || templateElements[0].Name.LocalName != "ControlTemplate" ||
                         templateElements[0].Name.NamespaceName != PresentationNamespace)
-                        throw new WclException("Button.Template must contain exactly one ControlTemplate element.", GetLocation(child));
+                        throw new WclException($"{ownerType}.Template must contain exactly one ControlTemplate element.", GetLocation(child));
                     var parsedTemplate = ParseElement(templateElements[0]);
                     if (parsedTemplate.Properties.Count != 0 || parsedTemplate.PropertyElements.Count != 0 ||
                         parsedTemplate.Events.Count != 0 || parsedTemplate.Name is not null || parsedTemplate.ResourceKey is not null)

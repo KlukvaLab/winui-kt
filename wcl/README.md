@@ -68,9 +68,11 @@ controls. Button pointer, pressed, capture-loss, focus and enabled-state changes
 drive the supported CommonStates / FocusStates visual-state groups. CheckBox state
 and Click / Checked / Unchecked events synchronize through the WCL runtime model.
 
-ControlTemplate supports a single visual root, per-instance namescopes, template-part
-validation, TemplateBinding for the documented common properties, and a bounded
-VisualStateManager subset. XAML visual states support literal Setter targets from
+ControlTemplate supports a single visual root on Button and CheckBox, per-instance
+namescopes, template-part validation, TemplateBinding for the documented common
+properties, and a bounded VisualStateManager subset. A CheckBox template can bind
+Content and common surface properties; a visual child cannot be combined with an
+explicit ControlTemplate. XAML visual states support literal Setter targets from
 an explicit property allow-list. Button interaction automatically updates
 CommonStates and FocusStates. A bounded `VisualTransition` supports one
 `VisualTransition` per group with `GeneratedDuration` from zero to one minute;
