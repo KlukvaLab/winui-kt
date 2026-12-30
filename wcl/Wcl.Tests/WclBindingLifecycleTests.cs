@@ -160,6 +160,27 @@ public sealed class WclBindingLifecycleTests
     }
 
     [Fact]
+    public void ReusingSamePresentedVisualKeepsItsBindingsAlive()
+    {
+        var source = new ObservableValue("before");
+        var visual = new WclTextBlock { DataContext = source };
+        var presenter = new WclContentPresenter
+        {
+            ContentTemplate = new WclDataTemplate(_ => visual)
+        };
+        _ = WclBindingExpression.Bind(visual, "Value",
+            value => visual.Text = value?.ToString() ?? string.Empty);
+
+        Assert.Equal(1, source.ActiveSubscriptions);
+        presenter.Content = new object();
+
+        Assert.Same(visual, presenter.PresentedContent);
+        Assert.Equal(1, source.ActiveSubscriptions);
+        source.Value = "after-reuse";
+        Assert.Equal("after-reuse", visual.Text);
+    }
+
+    [Fact]
     public void ReplacingDataTemplateContentDisposesBindingsFromPreviousVisual()
     {
         var template = new WclDataTemplate(item =>

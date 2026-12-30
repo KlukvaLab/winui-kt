@@ -120,7 +120,7 @@ public class WclContentPresenter : FrameworkElement
         // those failures must leave the currently presented subtree fully functional.
         ReplaceVisualChild(previous, next);
         _presentedContent = next;
-        if (previous is FrameworkElement previousContent)
+        if (!ReferenceEquals(previous, next) && previous is FrameworkElement previousContent)
             previousContent.DisposeBindingsRecursively();
         InvalidateMeasure();
         NotifyStateChanged();
