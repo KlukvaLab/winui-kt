@@ -649,3 +649,12 @@ Added `WclListViewSelectionMode.None` without changing the existing enum numeric
 Avalonia's `ListBox.SelectionMode` has no `None` value, so the native WCL ListView remains enabled in native `Single` mode while an adapter-level guard immediately clears selection changes. This preserves the control's focusability and keyboard navigation rather than disabling the entire control. Added Runtime, Runtime/native adapter, and legacy builder regressions.
 
 Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 713/713 and `Wcl.SkiaTests` passed 21/21; WCL and parent `git diff --check` passed. WCL implementation committed and pushed as `01e4009` (`feat(listview): support no-selection mode`). Local verification only; GitHub-hosted Actions was not checked.
+
+
+### ListView Extended selection mode (2026-12-31)
+
+Added `WclListViewSelectionMode.Extended` while preserving the existing numeric values of `Single`, `Multiple` and `None`. Runtime now accepts multi-index snapshots for both `Multiple` and `Extended`, and changing back to `Single` retains the first selected index. Both the Runtime and legacy XAML builders accept `SelectionMode="Extended"`.
+
+The Avalonia adapter maps WinUI-style `Multiple` to `SelectionMode.Multiple | SelectionMode.Toggle`, which toggles items on unmodified activation. It maps `Extended` to `SelectionMode.Multiple`, whose native interaction model provides single-item selection without modifiers, Ctrl toggles and Shift ranges. Runtime/native synchronization now treats both modes as multi-selection. Regression coverage verifies mode flags and range operations, Runtime-to-native snapshots, selection-mode transitions, and direct-builder parsing. This relies on Avalonia's native input/selection handling; this suite does not synthesize physical keyboard or pointer input.
+
+Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 716/716 and `Wcl.SkiaTests` passed 21/21; WCL and parent `git diff --check` passed. Implementation committed and pushed in WCL as `8fa6bf0` (`feat(listview): support extended selection mode`). Local verification only; GitHub-hosted Actions was not checked.
