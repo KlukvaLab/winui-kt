@@ -728,3 +728,12 @@ Found a re-entrancy defect in `WclContentPresenter`: a content-template factory 
 Regression coverage: re-entrant Content update from a new root's DataContext callback; re-entrant ContentTemplate update from a direct visual root's callback; ControlTemplate replacement inside a ContentTemplate factory, including disposal of the abandoned root's Binding subscription; and failed replacement by an already-parented visual, verifying the DP rolls back and the old visual/namescope remain intact.
 
 Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 740/740 and `Wcl.SkiaTests` passed 21/21; WCL diff checks passed. WCL implementation committed and pushed as `de8c93b` (`fix(runtime): serialize generated visual lifecycle`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.
+
+
+### XAML ContentTemplate coverage for Border and ScrollViewer (2026-12-31)
+
+Extended the parser and compatibility registry to accept typed `ContentTemplate` DataTemplates on `Border` and `ScrollViewer`, in addition to the previously supported Button / ContentPresenter path. The Avalonia builder uses the existing scoped runtime DataTemplate materializer for both owners, preserving each generated root's content DataContext, inherited outer resource scopes, Binding lifecycle and synchronization through the native Border / ScrollViewer proxies. Border's dedicated property path now also accepts literal or StaticResource `Content`. As before, a direct visual child and ContentTemplate cannot be declared together; unsupported owners such as TextBlock remain rejected.
+
+Regression coverage: parser test verifies the typed DataTemplate and Binding path for both owners; runtime integration test verifies generated WCL visuals, PropertyChanged-driven Binding updates and corresponding updates to native `Border.Child` / `ScrollViewer.Content`.
+
+Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 742/742 and `Wcl.SkiaTests` passed 21/21; WCL diff checks passed. WCL implementation committed and pushed as `6574cd2` (`feat(templates): add ContentTemplate for Border and ScrollViewer`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.
