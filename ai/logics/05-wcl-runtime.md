@@ -564,3 +564,9 @@ Regression coverage verifies nested requests from `CurrentStateChanging` are rej
 Added cross-layer regressions for two VisualState groups targeting the same DependencyProperty on the same element. They establish the current deterministic WCL policy across group boundaries: the last-applied overlay wins; transitioning one group promotes its source; clearing the winning group reveals the still-active overlay from the other group; clearing the remaining overlay reveals the local value. Also locked down post-commit notification semantics: if a `CurrentStateChanged` listener throws, `GoToState` propagates that exception but the already-committed `CurrentState` and overlay remain consistent, and a later transition can clear them normally.
 
 Verification: Release solution build with 0 warnings / 0 errors; `Wcl.Tests` 692/692; `Wcl.SkiaTests` 21/21; WCL and parent diff checks pass. Local verification only; GitHub-hosted Actions was not checked.
+
+### DependencyProperty callback rollback boundary and inherited DataContext rebind (2026-12-31)
+
+Confirmed and documented the rollback boundary for cascading `PropertyChanged` callbacks: a successful mutation of a different property is its own operation and remains committed even if the outer property's callback later throws; only the outer source mutation is rolled back. Added a regression to prevent this behavior from changing implicitly. Added inherited-DataContext binding coverage for parent context replacement, subtree reparenting, notifications from detached old parents, a second parent context replacement, and disposal. The binding tracks only the current inherited source.
+
+Verification: Release solution build with 0 warnings / 0 errors; `Wcl.Tests` 694/694; `Wcl.SkiaTests` 21/21; WCL and parent diff checks pass. Local verification only; GitHub-hosted Actions was not checked.
