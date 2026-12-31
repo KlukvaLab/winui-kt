@@ -293,8 +293,3 @@ Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed w
 ### Access-key navigation (2026-12-31)
 
 Initial access-key support includes the attached `AccessKeyManager.AccessKey` property, routed `UIElement.AccessKeyInvoked` notification, and Avalonia Alt+key routing after Runtime KeyDown handlers. Lookup is scoped to the active logical focus scope and follows visual order. Buttons raise Click; check boxes toggle and raise Click; other matching tab stops receive programmatic focus. The current XAML subset accepts a literal single Unicode text element. Duplicate-key cycling, visible underline/display modes, configurable access-key scopes, localized key mapping and binding/style support remain open.
-
-
-### Access-key navigation (2026-12-31)
-
-Initial access-key support now includes the attached `AccessKeyManager.AccessKey` property, routed `UIElement.AccessKeyInvoked` notification, and Avalonia Alt+key routing after Runtime KeyDown handlers. Lookup is scoped to the active logical focus scope and follows visual order. Buttons raise Click; check boxes toggle and raise Click; other matching tab stops receive programmatic focus. The current XAML subset accepts a literal single Unicode text element. Duplicate-key cycling, visible underline/display modes, configurable access-key scopes, localized key mapping and binding/style support remain open.
