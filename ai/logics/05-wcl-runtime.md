@@ -667,3 +667,8 @@ Added Runtime/legacy `GroupMemberPath` support backed by a native, non-selectabl
 Limitations: grouping currently does not provide sort, collapse/expand, custom group templates or group-level virtualization settings; it is a native visual projection and relies on Avalonia public-property reflection. `GroupMemberPath` errors on missing/inaccessible public property are reported as `ArgumentException` from the projection.
 
 Verification: Release solution build with 0 warnings / 0 errors; `Wcl.Tests` 720/720; `Wcl.SkiaTests` 21/21; WCL and parent `git diff --check` pass. WCL implementation committed and pushed as `4b9b764` (`feat(listview): add grouping and virtualization`). Local verification only; GitHub-hosted Actions was not checked.
+
+
+### Grouped ListView restricted-builder boundary and documentation (2026-12-31)
+
+Added a trust-boundary regression confirming that `BuildUntrustedRuntimeWindow` ignores a document-supplied `GroupMemberPath`; untrusted XAML therefore cannot install reflective grouping getters. Updated the WCL overview and Runtime README to describe the actual ListView selection/grouping/virtualization scope, GridView rendering status, and the explicit limitation that item-level group-key `PropertyChanged` alone does not regroup until the source snapshot or path is refreshed. Verification after the test addition: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 721/721 and `Wcl.SkiaTests` passed 21/21; WCL diff checks pass. The documentation/test follow-up is committed and pushed as WCL `da22532` (`docs(security): document grouped ListView boundary`). Local verification only; GitHub-hosted Actions was not checked.
