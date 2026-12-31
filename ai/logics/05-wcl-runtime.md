@@ -456,3 +456,8 @@ Regression coverage verifies direct StaticResource / DynamicResource values, Sty
 ### ContentPresenter content resources (2026-12-31)
 
 Extended the Avalonia Runtime `ContentPresenter.Content` path to resolve arbitrary non-null StaticResource values and observe live DynamicResource values. A dynamic replacement updates the Runtime content and its projected Avalonia visual; the resource subscription is owned by the Runtime visual lifetime and is detached on Window close. Existing Binding and TemplateBinding paths remain unchanged. The resource-reference allow-list is intentionally narrow: this addition applies to the Runtime ContentPresenter, not arbitrary controls' Content properties. Regression coverage verifies initial StaticResource and DynamicResource values, native visual projection, live replacement and post-close detachment. Verification: solution build with 0 warnings / 0 errors; Wcl.Tests 631/631; Wcl.SkiaTests 21/21; `git diff --check` passes.
+
+
+### Focus-scope resource support (2026-12-31)
+
+Extended the attached `FocusManager.IsFocusScope` property to accept Boolean `StaticResource` and live `DynamicResource` values. Resource-backed Style setters support both static and dynamic references. Dynamic updates immediately change the effective focus-scope metadata, and subscriptions are detached when the Runtime visual tree closes. Binding and literal behavior remain unchanged. The parser resource-reference allow-list was extended only for this attached property. Regression coverage verifies direct static/dynamic references, dynamic Style setters, live updates and post-close detachment. Verification: solution build with 0 warnings / 0 errors; Wcl.Tests 632/632; Wcl.SkiaTests 21/21; `git diff --check` passes.
