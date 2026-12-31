@@ -1,7 +1,7 @@
 # 01 — Module boundaries
 
-- **Status:** implemented architecture with a proposed WCL runtime expansion
-- **Last reviewed:** 2026-12-29
+- **Status:** implemented module boundaries; WCL runtime prototype is active and remains separate from the Kotlin Designer
+- **Last reviewed:** 2026-12-30
 
 ## Context
 
@@ -54,8 +54,9 @@ WCL is a side-by-side .NET solution under `wcl/`; it does not currently replace 
 - `Wcl.IR` — data-only parsed element/property/event model and source coordinates.
 - `Wcl.Parser` — XML/XAML subset parser that produces the WCL IR.
 - `Wcl.Compat` — explicit supported-type and compatibility metadata registry.
-- `Wcl.Controls` — current Avalonia-backed control extension points (`WclButton`, `WclTextBox`).
-- `Wcl.Avalonia` — maps the current WCL IR subset into Avalonia controls.
+- `Wcl.Runtime` — backend-neutral dependency properties, visual tree, layout, resources, binding, routed events, templates and visual states.
+- `Wcl.Controls` — Avalonia-backed controls and extension points (`WclButton`, `WclTextBox`, menu flyout item variants).
+- `Wcl.Avalonia` — maps the current WCL IR subset into Avalonia controls and hosts window-level input dispatch.
 - `Wcl.Theme` — WCL light/dark resource tokens and theme setup.
 - `Wcl.PreviewHost` — standalone desktop preview executable.
 - `Wcl.Tests` — parser and Avalonia headless tests.
@@ -64,7 +65,7 @@ Current project references:
 
 - `Wcl.PreviewHost` -> `Wcl.Parser`, `Wcl.Avalonia`, `Wcl.Theme`.
 - `Wcl.Parser` -> `Wcl.IR`.
-- `Wcl.Avalonia` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`.
+- `Wcl.Avalonia` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`, `Wcl.Runtime`.
 - `Wcl.Compat` -> `Wcl.IR`.
 - `Wcl.Controls` -> Avalonia.
 - `Wcl.Theme` -> Avalonia, `Wcl.Controls`.

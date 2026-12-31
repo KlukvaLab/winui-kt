@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AssemblyName>Wcl.Parser</AssemblyName>
-    <RootNamespace>Wcl.Parser</RootNamespace>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../Wcl.IR/Wcl.IR.csproj" />
-  </ItemGroup>
-</Project>

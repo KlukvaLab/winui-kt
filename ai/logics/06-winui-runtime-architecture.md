@@ -1,7 +1,7 @@
 # 06 — WinUI compatibility runtime on Avalonia
 
 - **Status:** accepted target architecture; Runtime foundation and a narrow Avalonia preview path implemented
-- **Last reviewed:** 2026-12-29
+- **Last reviewed:** 2026-12-30
 
 ## Context
 
@@ -143,7 +143,7 @@ Each milestone should add behavior tests against a written compatibility rule an
 
 ## Current implementation boundary
 
-As of 2026-12-29, WCL has a working standalone PreviewHost. `Wcl.Runtime` provides typed DependencyProperty registration/storage, local and visual-state value sources, a backend-neutral visual tree, framework properties, measure/arrange contracts, StackPanel and Grid algorithms, resource dictionaries, DataContext and basic Binding, ControlTemplate/DataTemplate foundations, namescopes, template-part validation, routed events, and visual-state groups/setters. The Avalonia backend materializes the supported XAML subset and maps Button pointer/focus events to CommonStates and FocusStates. This is not full WinUI parity: styles, full property-value precedence, broad binding syntax, visual transitions, triggers, storyboards, keyboard/accessibility semantics, and Designer IPC remain incomplete. Property-changed callback exceptions roll back the individual DependencyObject value-source mutation; external callback side effects and multi-property group transitions are not transactional. See `ai/logics/plan.md` for the live milestone checklist.
+As of 2026-12-30, WCL has a working standalone PreviewHost. `Wcl.Runtime` provides typed DependencyProperty registration/storage, local/style/visual-state value sources, a backend-neutral visual tree, framework properties, measure/arrange contracts, StackPanel and Grid algorithms, resource dictionaries, DataContext and constrained Binding, ControlTemplate/DataTemplate foundations, namescopes, template-part validation, routed events, and visual-state groups/setters. The Avalonia backend materializes the supported XAML subset, maps Button pointer/focus events to CommonStates and FocusStates, and dispatches a bounded set of literal `KeyboardAccelerator` declarations from the owning Window to menu items. This is not full WinUI parity: broad style/template behavior, complete binding syntax, full keyboard navigation/accessibility semantics, triggers, storyboards, and Designer IPC remain incomplete. Property-changed callback exceptions roll back the individual DependencyObject value-source mutation; external callback side effects and multi-property group transitions are not transactional. See `ai/logics/plan.md` for the live milestone checklist.
 
 ## References
 
