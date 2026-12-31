@@ -409,3 +409,10 @@ The native Window itself remains outside the namescope. Consequently Window.Titl
 Added the backend-neutral `WclTextBox.IsReadOnly` dependency property and synchronized it from Runtime state to Avalonia's native `TextBox.IsReadOnly`. The compatibility registry accepts the property on TextBox in both XAML validation paths. Runtime XAML construction supports literal values and OneWay / OneTime Binding; the property is also a literal TextBox Style Setter target. TwoWay Binding is intentionally rejected because the read-only flag is not an editable target.
 
 Regression coverage verifies live DataContext Binding updates through the Runtime property into the native control, literal local-value precedence over a Style Setter, Style application, and TwoWay rejection. Verification on 2026-12-31: `dotnet build Wcl.sln --no-restore -m:1` completed with 0 warnings / 0 errors; `Wcl.Tests` 618/618; `Wcl.SkiaTests` 21/21; `git diff --check` passes.
+
+
+### TextBox.MaxLength Runtime property and Binding target (2026-12-31)
+
+Added the backend-neutral `WclTextBox.MaxLength` dependency property with a default of zero (unlimited) and a non-negative value invariant. The Avalonia TextBox proxy synchronizes the Runtime property to the native `TextBox.MaxLength`; the compatibility registry accepts the XAML property. Runtime construction supports literal values, OneWay / OneTime Binding, and literal TextBox Style setters. Binding conversion uses invariant integer parsing; invalid or negative values produce a source-aware `WclException` rather than silently selecting a fallback. TwoWay Binding is rejected. The legacy native `BuildWindow` path also applies the property directly to Avalonia TextBox.
+
+Regression coverage verifies live OneWay DataContext changes through the Runtime/native pair, OneTime snapshot semantics, style application and local-value precedence, the zero/unlimited default, negative literal and Binding rejection, and TwoWay rejection. Verification on 2026-12-31: `dotnet build Wcl.sln --no-restore -m:1` completed with 0 warnings / 0 errors; `Wcl.Tests` 622/622; `Wcl.SkiaTests` 21/21; `git diff --check` passes.
