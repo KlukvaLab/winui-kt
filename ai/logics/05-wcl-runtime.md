@@ -737,3 +737,10 @@ Extended the parser and compatibility registry to accept typed `ContentTemplate`
 Regression coverage: parser test verifies the typed DataTemplate and Binding path for both owners; runtime integration test verifies generated WCL visuals, PropertyChanged-driven Binding updates and corresponding updates to native `Border.Child` / `ScrollViewer.Content`.
 
 Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 742/742 and `Wcl.SkiaTests` passed 21/21; WCL diff checks passed. WCL implementation committed and pushed as `6574cd2` (`feat(templates): add ContentTemplate for Border and ScrollViewer`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.
+
+
+### XAML DataTemplate.Resources (2026-12-31)
+
+Extended the typed `WclDataTemplateDefinition` with resource entries and allowed exactly one `DataTemplate.Resources` property element. Template attributes, events and other unsupported property elements remain rejected. The Avalonia builder materializes the template resource dictionary once per template, layers it above inherited outer resource scopes during visual construction, and attaches it as a merged dictionary to each generated root so Runtime `TryFindResource` / DynamicResource lookup can reach it. Element-local dictionaries retain higher precedence. StaticResource values resolve during template construction; DynamicResource expressions observe subsequent template-dictionary mutations. Added parser coverage, duplicate declaration rejection, and an Avalonia integration test covering static lookup, live dynamic updates and local resource precedence.
+
+Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 745/745 and `Wcl.SkiaTests` passed 21/21; WCL diff checks passed. WCL implementation and Runtime documentation committed and pushed as `3f0393a` (`feat(templates): support DataTemplate resources`) to `logic/listview-gridview-runtime`. Parent submodule pointer and this log entry are included in the accompanying parent commit. Local verification only; GitHub-hosted Actions was not checked.
