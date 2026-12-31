@@ -461,3 +461,8 @@ Extended the Avalonia Runtime `ContentPresenter.Content` path to resolve arbitra
 ### Focus-scope resource support (2026-12-31)
 
 Extended the attached `FocusManager.IsFocusScope` property to accept Boolean `StaticResource` and live `DynamicResource` values. Resource-backed Style setters support both static and dynamic references. Dynamic updates immediately change the effective focus-scope metadata, and subscriptions are detached when the Runtime visual tree closes. Binding and literal behavior remain unchanged. The parser resource-reference allow-list was extended only for this attached property. Regression coverage verifies direct static/dynamic references, dynamic Style setters, live updates and post-close detachment. Verification: solution build with 0 warnings / 0 errors; Wcl.Tests 632/632; Wcl.SkiaTests 21/21; `git diff --check` passes.
+
+
+### Spatial-navigation occluder Binding (2026-12-31)
+
+Extended the attached `FocusManager.IsSpatialNavigationOccluder` property from Boolean literals to OneWay / OneTime Binding. Source changes update the Runtime focus-navigation metadata through the existing strict Boolean conversion path; Binding lifecycle remains owned by the Runtime visual tree and is disposed when the Window closes. TwoWay is not supported because this is declarative navigation metadata, not an editable target. Regression coverage verifies initial state, live source updates and post-close detachment. Verification: solution build completed with 0 warnings / 0 errors; Wcl.Tests 633/633; Wcl.SkiaTests 21/21; `git diff --check` passes.
