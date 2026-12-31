@@ -620,3 +620,11 @@ Found that `WclItemsSourceView.SetSnapshot` protected synchronous notifications 
 Moved the item-subscription update guard around the complete detach/attach phase. Owner-thread notifications raised synchronously by either custom accessor are now subsumed by the snapshot being rebuilt; worker-origin notifications retain the dispatcher path. Renamed the private flag to `_updatingItemSubscriptions` and documented the lifecycle rule.
 
 Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 704/704 and `Wcl.SkiaTests` passed 21/21; WCL and parent `git diff --check` passed. The new reentrant-removal regression passed after being reproduced against the old implementation. Local verification only; GitHub-hosted Actions was not checked.
+
+### Binding stale event delegates after rejected removal (2026-12-31)
+
+Found that `SourceSubscription.Dispose()` correctly marked a token disposed before invoking a custom `INotifyPropertyChanged.remove` accessor, but `OnPropertyChanged` did not consult that state. If the accessor threw and retained the delegate, the stale delegate continued to invoke its path callback while the overall binding remained active. After replacing an intermediate object, a notification from the old object therefore caused an unnecessary read of the new path and a duplicate target apply. Added a regression that deliberately rejects removal and checks that stale notifications do not read or apply, while notifications from the replacement continue to work. The test failed before the fix (the new path getter was read again).
+
+`OnPropertyChanged` now checks `_subscriptionDisposed` under `_lifecycleGate` before invoking the callback. Physical removal can still be impossible when user event accessors reject it, but a disposed attachment token is logically inert. Updated Runtime README and plan.
+
+Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 705/705 and `Wcl.SkiaTests` passed 21/21; WCL and parent `git diff --check` passed. The stale-notification regression failed before the fix (the replacement path was read again) and passes after it; the replacement subscription still delivers live updates. Local verification only; GitHub-hosted Actions was not checked.
