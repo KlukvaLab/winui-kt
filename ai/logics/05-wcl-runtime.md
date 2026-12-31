@@ -702,3 +702,9 @@ Found two lifecycle gaps where application-controlled diagnostics could re-enter
 `WclDynamicResourceExpression.Refresh()` had a related path: on a type mismatch, its diagnostic sink could dispose the expression, after which the pending fallback still ran. `ApplyValue` now checks `_disposed` before invoking the target callback. Added a regression using a resource type mismatch whose diagnostic sink disposes the expression; the fallback is no longer applied.
 
 Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 732/732 and `Wcl.SkiaTests` passed 21/21; WCL diff checks passed. WCL implementation committed and pushed as `3dfb647` (`fix(runtime): stop disposed one-time and resource applies`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.
+
+### TwoWay Binding disposal during user-defined equality (2026-12-31)
+
+Found a final re-entrancy gap in TwoWay write-back. After resolving and converting the model value, `WriteTargetValueToSource` compared the existing source value with the candidate using `object.Equals`. A model can override `Equals` and run arbitrary application code; if it called `DisposeBindings()`, the old code still invoked the source setter after the Binding had been disposed. The write-back path now captures the comparison result, checks the dispatch generation again, and only then calls the setter. Added a regression with a custom equality implementation that disposes the target's bindings and confirms that the source setter is never entered.
+
+Verification: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 733/733 and `Wcl.SkiaTests` passed 21/21; WCL diff checks passed. WCL implementation committed and pushed as `85cf80b` (`fix(binding): recheck after custom equality`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.
