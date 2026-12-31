@@ -287,7 +287,7 @@ Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed w
 
 ### Directional spatial navigation (2026-12-31)
 
-`WclFocusNavigationDirection` now includes Up, Down, Left and Right. `WclFocusManager.MoveFocus` searches eligible arranged tab stops in the requested direction, prioritizes perpendicular-axis beam overlap and then nearest center distance, and does not wrap. The Avalonia presenter routes unmodified arrow keys through Runtime after routed KeyDown handlers. If no candidate is found, it leaves the native event unhandled. The current backend-neutral geometry accumulates `ArrangedRect` offsets; RenderTransform, clipping, occlusion/z-order and WinUI XYFocus overrides are not yet represented. Regression tests cover vertical movement, reverse movement, no-wrap and beam preference.
+`WclFocusNavigationDirection` now includes Up, Down, Left and Right. `WclFocusManager.MoveFocus` searches eligible arranged tab stops in the requested direction, prioritizes perpendicular-axis beam overlap and then nearest center distance, and does not wrap. The Avalonia presenter routes unmodified arrow keys through Runtime after routed KeyDown handlers. If no candidate is found, it leaves the native event unhandled. Directional geometry now maps RenderTransform / RenderTransformOrigin through nested ancestors (including TransformGroups) and intersects candidate polygons with transformed ClipToBounds ancestor polygons. Occlusion/z-order ranking and WinUI XYFocus overrides remain open; the former needs an explicit Runtime visual stacking / ZIndex contract before implementation. Regression tests cover vertical movement, reverse movement, no-wrap and beam preference.
 
 
 ### Access-key navigation (2026-12-31)
