@@ -288,3 +288,13 @@ Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed w
 ### Directional spatial navigation (2026-12-31)
 
 `WclFocusNavigationDirection` now includes Up, Down, Left and Right. `WclFocusManager.MoveFocus` searches eligible arranged tab stops in the requested direction, prioritizes perpendicular-axis beam overlap and then nearest center distance, and does not wrap. The Avalonia presenter routes unmodified arrow keys through Runtime after routed KeyDown handlers. If no candidate is found, it leaves the native event unhandled. The current backend-neutral geometry accumulates `ArrangedRect` offsets; RenderTransform, clipping, occlusion/z-order and WinUI XYFocus overrides are not yet represented. Regression tests cover vertical movement, reverse movement, no-wrap and beam preference.
+
+
+### Access-key navigation (2026-12-31)
+
+Initial access-key support includes the attached `AccessKeyManager.AccessKey` property, routed `UIElement.AccessKeyInvoked` notification, and Avalonia Alt+key routing after Runtime KeyDown handlers. Lookup is scoped to the active logical focus scope and follows visual order. Buttons raise Click; check boxes toggle and raise Click; other matching tab stops receive programmatic focus. The current XAML subset accepts a literal single Unicode text element. Duplicate-key cycling, visible underline/display modes, configurable access-key scopes, localized key mapping and binding/style support remain open.
+
+
+### Access-key navigation (2026-12-31)
+
+Initial access-key support now includes the attached `AccessKeyManager.AccessKey` property, routed `UIElement.AccessKeyInvoked` notification, and Avalonia Alt+key routing after Runtime KeyDown handlers. Lookup is scoped to the active logical focus scope and follows visual order. Buttons raise Click; check boxes toggle and raise Click; other matching tab stops receive programmatic focus. The current XAML subset accepts a literal single Unicode text element. Duplicate-key cycling, visible underline/display modes, configurable access-key scopes, localized key mapping and binding/style support remain open.
