@@ -466,3 +466,8 @@ Extended the attached `FocusManager.IsFocusScope` property to accept Boolean `St
 ### Spatial-navigation occluder Binding (2026-12-31)
 
 Extended the attached `FocusManager.IsSpatialNavigationOccluder` property from Boolean literals to OneWay / OneTime Binding. Source changes update the Runtime focus-navigation metadata through the existing strict Boolean conversion path; Binding lifecycle remains owned by the Runtime visual tree and is disposed when the Window closes. TwoWay is not supported because this is declarative navigation metadata, not an editable target. Regression coverage verifies initial state, live source updates and post-close detachment. Verification: solution build completed with 0 warnings / 0 errors; Wcl.Tests 633/633; Wcl.SkiaTests 21/21; `git diff --check` passes.
+
+
+### `x:Bind` compiler boundary audit (2026-12-31)
+
+Audited the current Kotlin XAML model, .NET WCL parser/IR/runtime and build graphs. The repository has no existing compile-time XAML generator or MSBuild integration; `xaml-core` preserves XML attributes as strings, while `Wcl.Parser` builds the runtime-oriented IR consumed by `Wcl.Avalonia`. Documented a separate .NET/Roslyn compiler pipeline and a deliberately narrow first slice in `ai/logics/07-xbind-compiler-design.md`. This is an architecture milestone, not an `x:Bind` implementation. The audit also identified literal-only transform component values inside transform property elements as a separate remaining runtime Binding gap; immutable transform records mean live support needs a replacement/observable model rather than mutation.
