@@ -1,7 +1,7 @@
 # 05 — WCL Avalonia runtime prototype
 
 - **Status:** working Avalonia preview prototype; runtime, templates, theme-aware resources and a bounded visual-state subset are implemented
-- **Last reviewed:** 2026-12-30
+- **Last reviewed:** 2026-12-31
 
 ## Context
 
@@ -293,3 +293,13 @@ Verification on 2026-12-31: `dotnet build Wcl.sln -m:1 --no-restore` completed w
 ### Access-key navigation (2026-12-31)
 
 Initial access-key support includes the attached `AccessKeyManager.AccessKey` property, routed `UIElement.AccessKeyInvoked` notification, and Avalonia Alt+key routing after Runtime KeyDown handlers. Lookup is scoped to the active logical focus scope and follows visual order. Buttons raise Click; check boxes toggle and raise Click; other matching tab stops receive programmatic focus. The current XAML subset accepts a literal single Unicode text element. Duplicate-key cycling, visible underline/display modes, configurable access-key scopes, localized key mapping and binding/style support remain open.
+
+### Z-order-aware directional focus navigation (2026-12-31)
+
+Added the Runtime attached integer `WclPanel.ZIndex`, exposed to XAML as `WclPanel.ZIndex`. Higher values are rendered in front; equal values preserve the later-sibling-on-top ordering. The Avalonia adapter maps the value to native `Visual.ZIndex` and observes Runtime state changes so programmatic updates are reflected without rebuilding controls. The property does not reorder Runtime `VisualChildren` or tab traversal.
+
+Added `WclFocusManager.IsSpatialNavigationOccluderProperty`, exposed as `FocusManager.IsSpatialNavigationOccluder`. This is an explicit opt-in contract: the caller guarantees the element paints its complete arranged rectangle fully opaque. Directional navigation now ignores a candidate only when one such element is in front and its transformed, clipped polygon fully covers the candidate's transformed, clipped polygon. Partial coverage remains eligible, and an ancestor with opacity below 1 prevents its descendant from acting as an opaque occluder. WCL does not guess whether a Background or control template paints an opaque surface.
+
+Remaining limitations: the union of multiple occluders is not combined, partial-visible-area scoring is not implemented, only rectangular arranged coverage is representable, and native shape/alpha coverage plus platform-specific XYFocus overrides remain open. Pointer hit testing still has its separately documented z-order / transform / clipping limitations; this work only completes the directional focus geometry slice.
+
+Regression coverage verifies transformed complete occlusion, partial overlap, transparent ancestors, equal-Z sibling order, ZIndex precedence, XAML materialization, live Runtime-to-Avalonia updates and unchanged tab order. Verification on 2026-12-31: `dotnet build wcl/Wcl.sln -m:1 --no-restore` completed with 0 warnings / 0 errors; `Wcl.Tests` 566/566; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `f4ac1b5` (`feat(runtime): account for z-order occlusion in spatial focus`).
