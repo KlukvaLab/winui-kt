@@ -981,3 +981,11 @@ Added typed `WclGrid.RowDefinitions` and `WclGrid.ColumnDefinitions` properties 
 Added `Wcl.PreviewHost/Samples/ResponsiveReflow.xaml`, an independently previewable page that moves two sections between stacked rows and adjacent columns at 641 epx without rebuilding its visual tree. The existing ThemeGallery was intentionally left unchanged because its current gutter behavior already looks acceptable. Regression coverage opens the sample in an Avalonia headless Window, resizes it through both states, verifies attached placement/spans, restores original Min/Max tracks, verifies direct collection mutation snapshots, and checks malformed setter values and target forms.
 
 Verification on 2027-01-01: `Wcl.Tests` passed 861/861; `Wcl.SkiaTests` passed 21/21; Release solution build completed with 0 warnings / 0 errors; `git diff --check` passed. This is local headless validation only: no real Cinnamon/GNOME screenshot or DPI acceptance pass and no GitHub-hosted Actions run are claimed. The Microsoft Large breakpoint at 1008 epx, applying reflow to the production ThemeGallery, and nested responsive scopes remain outstanding.
+
+### Large adaptive width class (2027-01-01)
+
+Completed the 1008 epx Large breakpoint in the page-root adaptive layout. `ResponsiveReflow.xaml` now demonstrates three actual layouts: Compact stacks three sections in one column; Medium places two sections side by side and spans the third across both columns; Large gives each section its own column. The headless Window regression resizes through 500, 900 and 1100 epx and back, checking track counts, attached placement, spans and layout slots.
+
+ThemeGallery now has a third `Spacious` state at 1008 epx. Its left gutter is 32 epx and its right padding is 48 epx (including the existing scrollbar reserve); Medium remains 24/40 and Compact 12/28. Regression resizes 360 → 720 → 1100 → 720 → 500 epx and checks state and exact padding. The gallery's content layout itself remains unchanged at Large.
+
+Verification: `Wcl.Tests` 861/861; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. Tests are headless; no real desktop DPI/screenshot acceptance run is claimed. WCL implementation and tests were committed and pushed as `021f7bb` (`feat(layout): add large adaptive breakpoint layouts`).
