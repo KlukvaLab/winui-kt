@@ -906,3 +906,16 @@ Increased WCL primary Button baseline geometry from 64×32 to 80×36 and padding
 Fixed the inner input insets rather than relying solely on outer control Padding. Avalonia Fluent's ComboBox selected-value display is a separate `ContentControl` named `ContentPresenter`; WCL now applies the 10×6 input padding directly to it and keeps its display left/center aligned. The native TextBox template's `ScrollViewer` named `PART_ScrollViewer` also receives the shared 10×6 input inset, so the editable content, caret and selection area no longer sit flush with the border. Native Fluent popup and text-editing templates remain intact.
 
 Headless regression tests now add a real FluentTheme for ComboBox and TextBox template checks. Added assertions for button geometry/alignment, CheckBox mark centering, the selected-value ContentPresenter padding and the TextBox inner ScrollViewer padding. Verification on 2027-01-01: `Wcl.Tests` 825/825; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. This remains headless template validation, not a real desktop screenshot/interaction pass. GitHub-hosted Actions were not checked.
+
+
+### Responsive ThemeGallery, ScrollViewer extent and Segoe UI Variable (2027-01-01)
+
+Raised the shared TextBox/ComboBox inner content inset to 12×8 and applied it to the actual Fluent template parts (`PART_ScrollViewer` and the selected-value `ContentPresenter`). Reduced the CheckBox mark to 12×12 with a 1.75 px stroke, centered in its existing 18×18 indicator. The primary Button remains 80×36 with 16×8 padding and centered content.
+
+Added the theme typography preference `Segoe UI Variable, Segoe UI, sans-serif`, publishing the chosen family as `Wcl.FontFamily` and a 14 px Regular TextBlock baseline as `Wcl.BodyFontSize`. XAML-local font size/weight settings continue to override the theme baseline. No font files are bundled; Linux systems without Segoe UI fonts use their available fallback.
+
+Reworked ThemeGallery for a 360 px minimum width. Its ComboBox, TextBoxes and ListView stretch with the viewport instead of using fixed field widths; horizontal scrolling is disabled and vertical scrolling remains available. A regression resizes the gallery 360→720 px, verifies no horizontal extent overflow, scrolls to its bottom Flyout trigger and checks that the trigger becomes reachable.
+
+The regression exposed a general measurement bug: the Window client-size substitution in `WclRenderPresenter.MeasureOverride` was also applied to presenters nested inside ScrollViewer, truncating the content extent while lower controls were arranged far outside the viewport. The fallback is now scoped to the Window's actual content root, so nested scroll content preserves the infinite axis and reports its full height. `WclAvaloniaScrollViewerProxy` measures the WCL content before its native ScrollViewer host.
+
+Verification on 2027-01-01: `Wcl.Tests` 826/826; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. Verification is local and headless; no real desktop screenshot/interaction pass or GitHub-hosted Actions run is claimed. WCL source changes are committed alongside this log and the parent submodule pointer.
