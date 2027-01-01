@@ -103,6 +103,62 @@ object XamlTreeEditor {
         parent.copy(children = updatedChildren)
     }.let { document.copy(root = it) }
 
+    /**
+     * Moves an element subtree without changing any node identities. The
+     * destination index is measured in the destination parent's children after
+     * the source node has been removed. The destination path is resolved before
+     * the move and follows its parent by identity if the source removal shifts it.
+     */
+    fun moveElement(
+        document: XamlDocument,
+        sourcePath: XamlElementPath,
+        destinationParentPath: XamlElementPath,
+        destinationIndex: Int,
+    ): XamlDocument {
+        require(sourcePath.indices.isNotEmpty()) { "The document root cannot be moved" }
+
+        val source = elementAt(document, sourcePath)
+        val destinationParentId = elementAt(document, destinationParentPath).id
+        require(findElementById(source, destinationParentId) == null) {
+            "An element cannot be moved into its own subtree"
+        }
+
+        val sourceParentPath = XamlElementPath(sourcePath.indices.dropLast(1))
+        val withoutSource = removeElement(
+            document,
+            sourceParentPath,
+            sourcePath.indices.last(),
+        )
+        val updatedDestinationPath = pathOf(withoutSource, destinationParentId)
+            ?: error("The destination parent disappeared while moving an element")
+        return insertElement(withoutSource, updatedDestinationPath, destinationIndex, source)
+    }
+
+    /**
+     * Replaces the element at [path] while retaining the replaced node's ID.
+     * Descendant IDs supplied by [replacement] are retained, but may not collide
+     * with nodes outside the replaced subtree or repeat inside the replacement.
+     */
+    fun replaceElement(
+        document: XamlDocument,
+        path: XamlElementPath,
+        replacement: XamlElement,
+    ): XamlDocument {
+        val existing = elementAt(document, path)
+        val removedIds = collectElementIds(existing)
+        val documentIds = collectElementIds(document.root)
+        val remainingIds = documentIds - removedIds
+        val normalizedReplacement = replacement.copy(id = existing.id)
+        val replacementIds = collectElementIds(normalizedReplacement)
+        require(remainingIds.none(replacementIds::contains)) {
+            "The replacement subtree reuses an XAML element identity outside the replaced subtree"
+        }
+
+        return updateElement(document.root, path.indices, depth = 0) {
+            normalizedReplacement
+        }.let { document.copy(root = it) }
+    }
+
     private fun findElementById(current: XamlElement, id: XamlElementId): XamlElement? {
         if (current.id == id) return current
         current.children.filterIsInstance<XamlElement>().forEach { child ->

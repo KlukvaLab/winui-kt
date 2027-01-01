@@ -143,6 +143,112 @@ class XamlTreeEditorTest {
     }
 
     @Test
+    fun movesSubtreesBetweenParentsAndPreservesEveryIdentity() {
+        val document = XamlParser.parse(
+            """<Window><Grid><StackPanel><Button><TextBlock /></Button></StackPanel><Border /></Grid></Window>""",
+        )
+        val sourcePath = XamlElementPath(listOf(0, 0, 0))
+        val source = XamlTreeEditor.elementAt(document, sourcePath)
+        val nested = source.children.filterIsInstance<XamlElement>().single()
+        val destinationPath = XamlElementPath(listOf(0, 1))
+
+        val moved = XamlTreeEditor.moveElement(document, sourcePath, destinationPath, 0)
+
+        assertEquals(XamlElementPath(listOf(0, 1, 0)), XamlTreeEditor.pathOf(moved, source.id))
+        assertEquals(source.id, XamlTreeEditor.elementById(moved, source.id)?.id)
+        assertEquals(nested.id, XamlTreeEditor.elementById(moved, nested.id)?.id)
+        assertEquals("StackPanel", XamlTreeEditor.elementAt(moved, XamlElementPath(listOf(0, 0))).name.localName)
+        assertEquals("Button", XamlTreeEditor.elementAt(moved, XamlElementPath(listOf(0, 1, 0))).name.localName)
+        assertEquals(source.id, XamlTreeEditor.elementAt(document, sourcePath).id)
+    }
+
+    @Test
+    fun movingWithinOneParentUsesThePostRemovalDestinationIndex() {
+        val document = XamlParser.parse("<Grid><Button /><TextBlock /><Border /></Grid>")
+        val buttonId = XamlTreeEditor.elementAt(document, XamlElementPath(listOf(0))).id
+
+        val moved = XamlTreeEditor.moveElement(
+            document,
+            XamlElementPath(listOf(0)),
+            XamlElementPath(),
+            destinationIndex = 2,
+        )
+
+        assertEquals(
+            listOf("TextBlock", "Border", "Button"),
+            moved.root.children.filterIsInstance<XamlElement>().map { it.name.localName },
+        )
+        assertEquals(XamlElementPath(listOf(2)), XamlTreeEditor.pathOf(moved, buttonId))
+    }
+
+    @Test
+    fun moveResolvesDestinationParentByIdentityWhenItsPathShifts() {
+        val document = XamlParser.parse("<Window><Grid><Button /></Grid><StackPanel /></Window>")
+        val sourcePath = XamlElementPath(listOf(0))
+        val destinationPath = XamlElementPath(listOf(1))
+        val destinationId = XamlTreeEditor.elementAt(document, destinationPath).id
+        val sourceId = XamlTreeEditor.elementAt(document, sourcePath).id
+
+        val moved = XamlTreeEditor.moveElement(document, sourcePath, destinationPath, 0)
+
+        assertEquals(XamlElementPath(listOf(0)), XamlTreeEditor.pathOf(moved, destinationId))
+        assertEquals(XamlElementPath(listOf(0, 0)), XamlTreeEditor.pathOf(moved, sourceId))
+        assertEquals("Grid", XamlTreeEditor.elementAt(moved, XamlElementPath(listOf(0, 0))).name.localName)
+    }
+
+    @Test
+    fun movingRootOrMovingIntoOwnDescendantIsRejected() {
+        val document = XamlParser.parse("<Window><Grid><StackPanel><Button /></StackPanel></Grid></Window>")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            XamlTreeEditor.moveElement(document, XamlElementPath(), XamlElementPath(listOf(0)), 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            XamlTreeEditor.moveElement(
+                document,
+                XamlElementPath(listOf(0, 0)),
+                XamlElementPath(listOf(0, 0, 0)),
+                0,
+            )
+        }
+    }
+
+    @Test
+    fun replacementRetainsTheReplacedRootIdentityAndAllowsRetainedDescendants() {
+        val document = XamlParser.parse("<Grid><StackPanel><TextBlock /></StackPanel><Button /></Grid>")
+        val path = XamlElementPath(listOf(0))
+        val existing = XamlTreeEditor.elementAt(document, path)
+        val existingChild = existing.children.filterIsInstance<XamlElement>().single()
+        val replacement = XamlElement(
+            XamlName("Border"),
+            children = listOf(existingChild.copy(name = XamlName("Button"))),
+        )
+
+        val replaced = XamlTreeEditor.replaceElement(document, path, replacement)
+
+        assertEquals(existing.id, XamlTreeEditor.elementAt(replaced, path).id)
+        assertEquals("Border", XamlTreeEditor.elementAt(replaced, path).name.localName)
+        assertEquals(existingChild.id, XamlTreeEditor.elementById(replaced, existingChild.id)?.id)
+        assertEquals("StackPanel", existing.name.localName)
+    }
+
+    @Test
+    fun replacementRejectsAnIdentityOwnedOutsideTheReplacedSubtree() {
+        val document = XamlParser.parse("<Grid><StackPanel><TextBlock /></StackPanel><Button /></Grid>")
+        val externalId = XamlTreeEditor.elementAt(document, XamlElementPath(listOf(1))).id
+        val replacement = XamlElement(
+            XamlName("Border"),
+            children = listOf(XamlElement(XamlName("TextBlock"), id = externalId)),
+        )
+
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            XamlTreeEditor.replaceElement(document, XamlElementPath(listOf(0)), replacement)
+        }
+
+        assertTrue(exception.message.orEmpty().contains("outside the replaced subtree"))
+    }
+
+    @Test
     fun parsedElementsReceiveDistinctStableIdentities() {
         val document = XamlParser.parse(
             """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Grid><Button /><TextBlock /></Grid></Window>""",

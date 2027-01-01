@@ -10,7 +10,7 @@ A Kotlin-based visual designer for WinUI 3 XAML.
 | --- | --- | --- |
 | `:xaml-core` | Multiplatform XAML model, secure parser, canonical serializer and immutable tree editor | Linux / Windows (JVM + MinGW cross-compilation) |
 | `:designer-core` | Multiplatform editor session, selection, component insertion and property editing | Linux / Windows (JVM + MinGW cross-compilation) |
-| `:designer-app` | WinUI 3 shell, palette, Visual Tree, property inspector and XAML output | Windows |
+| `:designer-app` | WinUI 3 shell, palette, Visual Tree, property inspector, sibling reordering, undo/redo and XAML output | Windows |
 | `:designer-ui` | Future canvas and richer editing controls | Planned |
 | `:preview-engine` | Future integrated Designer preview and diagnostics | Planned |
 | `wcl/` | Separate .NET XAML subset parser, backend-neutral runtime, Avalonia renderer and Preview Host | .NET 10; Linux desktop preview |
@@ -22,9 +22,9 @@ The WinUI application uses [Kotlin/WinRT](https://github.com/compose-fluent/kotl
 - Namespace-aware XAML document model preserving attributes, text, comments and CDATA.
 - Secure XML parsing with DOCTYPE and external entity access disabled. The JVM target uses the platform XML parser; the Native target uses a dependency-free Kotlin parser with built-in and numeric entities only.
 - Deterministic XAML serialization with canonical attribute ordering.
-- Immutable tree operations for reading, inserting and removing visual children and editing attributes.
-- Multiplatform `DesignerSession` with component insertion, selection, property editing and deletion.
-- First WinUI 3 shell with component palette, clickable Visual Tree, property inspector and generated XAML view.
+- Immutable tree operations for reading, inserting, removing, moving and replacing visual children, with stable identity validation.
+- Multiplatform `DesignerSession` with component insertion, stable-ID selection, property editing, deletion, movement, replacement and 100-step undo/redo.
+- First WinUI 3 shell with component palette, clickable Visual Tree, sibling reordering, undo/redo controls, property inspector and generated XAML view.
 
 The first shell supports `Window`, `Grid`, `StackPanel`, `Border`, `TextBlock` and `Button`. The app creates its UI programmatically; it edits a XAML document model rather than compiling each edited document into the running designer window.
 

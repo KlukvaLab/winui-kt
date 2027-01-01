@@ -18,7 +18,7 @@ Owns the XAML document representation and structural operations:
 - XML declaration metadata;
 - platform-specific parser behind a common API;
 - deterministic serializer;
-- immutable element lookup, insertion, removal, and attribute editing.
+- immutable element lookup, insertion, removal, movement, replacement, and attribute editing with identity validation.
 
 This module must not depend on WinUI, Avalonia, or Designer UI state.
 
@@ -27,9 +27,10 @@ This module must not depend on WinUI, Avalonia, or Designer UI state.
 Owns DesignerSession and the platform-independent editing workflow:
 
 - current XamlDocument;
-- current selection (XamlElementPath);
+- current selection by stable `XamlElementId` with a derived positional path;
 - component palette metadata;
-- adding/removing elements;
+- adding, deleting, moving, and replacing elements;
+- bounded (100-step) undo/redo history with selection restoration;
 - reading and applying the currently supported properties;
 - loading and serializing XAML.
 

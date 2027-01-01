@@ -1,5 +1,8 @@
 package io.github.klukvalab.winui.designer
 
+import io.github.klukvalab.winui.xaml.XamlElement
+import io.github.klukvalab.winui.xaml.XamlElementPath
+import io.github.klukvalab.winui.xaml.XamlTreeEditor
 import microsoft.ui.xaml.RoutedEventHandler
 import microsoft.ui.xaml.Thickness
 import microsoft.ui.xaml.UIElement
@@ -41,6 +44,27 @@ class DesignerShell(
         root.children.add(TextBlock().apply {
             text = "WinUI 3 visual XAML designer — early preview"
             fontSize = 14.0
+        })
+
+        root.children.add(StackPanel().apply {
+            orientation = Orientation.Horizontal
+            spacing = 8.0
+            children.add(Button().apply {
+                content = "Undo"
+                isEnabled = session.canUndo
+                click.add(RoutedEventHandler { _, _ ->
+                    session.undo()
+                    rebuild(clearSourceDraft = true)
+                })
+            })
+            children.add(Button().apply {
+                content = "Redo"
+                isEnabled = session.canRedo
+                click.add(RoutedEventHandler { _, _ ->
+                    session.redo()
+                    rebuild(clearSourceDraft = true)
+                })
+            })
         })
 
         val workspace = StackPanel().apply {
@@ -113,8 +137,37 @@ class DesignerShell(
 
     private fun buildInspectorPanel(): StackPanel {
         val selected = session.selectedElement
+        val selectedPath = session.selectedPath
+        val parentPath = selectedPath.indices.dropLast(1).let(::XamlElementPath)
+        val parent = if (selectedPath.indices.isEmpty()) null
+            else XamlTreeEditor.elementAt(session.document, parentPath)
+        val siblingIndex = selectedPath.indices.lastOrNull()
+        val siblingCount = parent?.children?.count { it is XamlElement } ?: 0
+
         return createPanel("Properties", 250.0).apply {
             children.add(TextBlock().apply { text = "Element: ${selected.name.localName}" })
+            if (parent != null && siblingIndex != null) {
+                children.add(StackPanel().apply {
+                    orientation = Orientation.Horizontal
+                    spacing = 8.0
+                    children.add(Button().apply {
+                        content = "Move up"
+                        isEnabled = siblingIndex > 0
+                        click.add(RoutedEventHandler { _, _ ->
+                            session.moveSelected(parent.id, siblingIndex - 1)
+                            rebuild(clearSourceDraft = true)
+                        })
+                    })
+                    children.add(Button().apply {
+                        content = "Move down"
+                        isEnabled = siblingIndex < siblingCount - 1
+                        click.add(RoutedEventHandler { _, _ ->
+                            session.moveSelected(parent.id, siblingIndex + 1)
+                            rebuild(clearSourceDraft = true)
+                        })
+                    })
+                })
+            }
             children.add(TextBlock().apply { text = "x:Name" })
 
             val nameInput = TextBox().apply {

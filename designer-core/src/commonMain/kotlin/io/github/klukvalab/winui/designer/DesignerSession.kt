@@ -31,6 +31,18 @@ data class DesignerTreeEntry(
 
 /** Platform-independent editor state. All document edits use XamlTreeEditor. */
 class DesignerSession {
+    private data class Snapshot(
+        val document: XamlDocument,
+        val selectedNodeId: XamlElementId,
+    )
+
+    private data class HistoryEntry(
+        val before: Snapshot,
+        val after: Snapshot,
+    )
+
+    private val undoHistory = mutableListOf<HistoryEntry>()
+    private val redoHistory = mutableListOf<HistoryEntry>()
     private var currentDocument: XamlDocument = XamlParser.parse(STARTER_XAML)
     private var nextGeneratedName = 1
     private var selectedNodeIdValue: XamlElementId =
@@ -43,6 +55,12 @@ class DesignerSession {
 
     val selectedNodeId: XamlElementId
         get() = selectedNodeIdValue
+
+    val canUndo: Boolean
+        get() = undoHistory.isNotEmpty()
+
+    val canRedo: Boolean
+        get() = redoHistory.isNotEmpty()
 
     val document: XamlDocument
         get() = currentDocument
@@ -79,6 +97,7 @@ class DesignerSession {
         currentDocument = parsed
         selectedNodeIdValue = parsed.root.children.filterIsInstance<XamlElement>().firstOrNull()?.id
             ?: parsed.root.id
+        clearHistory()
     }
 
     fun selectedName(): String =
@@ -87,7 +106,7 @@ class DesignerSession {
     fun selectedValue(): String =
         selectedElement.attribute(valuePropertyName)?.value.orEmpty()
 
-    fun addElement(localName: String) {
+    fun addElement(localName: String) = edit {
         require(localName in DESIGNER_COMPONENTS && localName != "Window") {
             "Unsupported child component: $localName"
         }
@@ -119,13 +138,15 @@ class DesignerSession {
     }
 
     fun createNewWindow() {
-        currentDocument = XamlParser.parse(
+        val parsed = XamlParser.parse(
             """<Window xmlns="$PRESENTATION_NAMESPACE" xmlns:x="$XAML_NAMESPACE" Title="Untitled - winui-kt"><Grid /></Window>""",
         )
+        currentDocument = parsed
         selectedNodeIdValue = currentDocument.root.children.filterIsInstance<XamlElement>().first().id
+        clearHistory()
     }
 
-    fun applyProperties(name: String, value: String) {
+    fun applyProperties(name: String, value: String) = edit {
         val xamlPrefix = ensureNamespacePrefix(XAML_NAMESPACE, "x", allowDefault = false)
         val xamlName = XamlName("Name", XAML_NAMESPACE, xamlPrefix)
         val cleanName = name.trim()
@@ -150,12 +171,58 @@ class DesignerSession {
     fun deleteSelected(): Boolean {
         val currentPath = selectedPath
         if (currentPath.indices.isEmpty()) return false
-        val parentPath = XamlElementPath(currentPath.indices.dropLast(1))
-        val parentId = XamlTreeEditor.elementAt(currentDocument, parentPath).id
-        currentDocument = XamlTreeEditor.removeElement(
-            currentDocument, parentPath, currentPath.indices.last(),
+        edit {
+            val parentPath = XamlElementPath(currentPath.indices.dropLast(1))
+            val parentId = XamlTreeEditor.elementAt(currentDocument, parentPath).id
+            currentDocument = XamlTreeEditor.removeElement(
+                currentDocument, parentPath, currentPath.indices.last(),
+            )
+            selectedNodeIdValue = parentId
+        }
+        return true
+    }
+
+    /** Moves the selected subtree under another element; selection follows its ID. */
+    fun moveSelected(destinationParentId: XamlElementId, destinationIndex: Int) = edit {
+        val destinationPath = XamlTreeEditor.pathOf(currentDocument, destinationParentId)
+            ?: throw IllegalArgumentException("No destination element exists with identity $destinationParentId")
+        val movedDocument = XamlTreeEditor.moveElement(
+            currentDocument,
+            selectedPath,
+            destinationPath,
+            destinationIndex,
         )
-        selectedNodeIdValue = parentId
+        val destination = XamlTreeEditor.elementById(movedDocument, destinationParentId)
+            ?: error("The destination element disappeared after moving the selected node")
+        require(isContainer(destination)) {
+            "${destination.name.localName} cannot contain child elements."
+        }
+        require(destination.name.localName != "Border" ||
+            destination.children.filterIsInstance<XamlElement>().size <= 1
+        ) {
+            "A Border can contain only one child element."
+        }
+        currentDocument = movedDocument
+    }
+
+    /** Replaces the selected node while retaining its identity and selection. */
+    fun replaceSelected(replacement: XamlElement) = edit {
+        currentDocument = XamlTreeEditor.replaceElement(currentDocument, selectedPath, replacement)
+    }
+
+    fun undo(): Boolean {
+        if (undoHistory.isEmpty()) return false
+        val entry = undoHistory.removeAt(undoHistory.lastIndex)
+        redoHistory += entry
+        restore(entry.before)
+        return true
+    }
+
+    fun redo(): Boolean {
+        if (redoHistory.isEmpty()) return false
+        val entry = redoHistory.removeAt(redoHistory.lastIndex)
+        undoHistory += entry
+        restore(entry.after)
         return true
     }
 
@@ -170,6 +237,37 @@ class DesignerSession {
     }
 
     fun toXaml(): String = XamlSerializer.serialize(currentDocument)
+
+    private fun snapshot() = Snapshot(currentDocument, selectedNodeIdValue)
+
+    private fun restore(snapshot: Snapshot) {
+        currentDocument = snapshot.document
+        selectedNodeIdValue = snapshot.selectedNodeId
+    }
+
+    private fun clearHistory() {
+        undoHistory.clear()
+        redoHistory.clear()
+    }
+
+    private inline fun edit(block: () -> Unit) {
+        val before = snapshot()
+        try {
+            block()
+        } catch (failure: Throwable) {
+            restore(before)
+            throw failure
+        }
+
+        val after = snapshot()
+        if (after != before) {
+            undoHistory += HistoryEntry(before, after)
+            if (undoHistory.size > MAX_HISTORY_SIZE) {
+                undoHistory.removeAt(0)
+            }
+            redoHistory.clear()
+        }
+    }
 
     private fun createElement(localName: String): XamlElement {
         val xamlPrefix = ensureNamespacePrefix(XAML_NAMESPACE, "x", allowDefault = false)
@@ -238,6 +336,8 @@ class DesignerSession {
         element.name.localName in setOf("Window", "Grid", "StackPanel", "Border")
 
     private companion object {
+        const val MAX_HISTORY_SIZE = 100
+
         const val STARTER_XAML = """
             <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

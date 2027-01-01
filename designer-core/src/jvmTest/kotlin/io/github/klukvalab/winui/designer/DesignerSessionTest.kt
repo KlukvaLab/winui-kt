@@ -1,6 +1,8 @@
 package io.github.klukvalab.winui.designer
 
+import io.github.klukvalab.winui.xaml.XamlElement
 import io.github.klukvalab.winui.xaml.XamlElementPath
+import io.github.klukvalab.winui.xaml.XamlName
 import io.github.klukvalab.winui.xaml.XamlTreeEditor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -110,6 +112,138 @@ class DesignerSessionTest {
         session.createNewWindow()
         assertEquals(listOf("Window", "Grid"), session.treeEntries().map { it.localName })
         assertEquals("Grid", session.selectedType)
+    }
+
+    @Test
+    fun undoAndRedoRestoreDocumentAndSelectionSnapshots() {
+        val session = DesignerSession()
+        session.select(XamlElementPath(listOf(0, 0, 0)))
+        val headingId = session.selectedNodeId
+        val before = session.toXaml()
+
+        session.applyProperties("Greeting", "Welcome")
+        val after = session.toXaml()
+        assertTrue(session.canUndo)
+        assertFalse(session.canRedo)
+
+        // Selection changes are not edits; redo must still restore the selection
+        // that existed immediately after the property change.
+        session.select(XamlElementPath(listOf(0, 0, 1)))
+        assertTrue(session.undo())
+        assertEquals(before, session.toXaml())
+        assertEquals(headingId, session.selectedNodeId)
+        assertTrue(session.canRedo)
+        assertFalse(session.canUndo)
+
+        assertTrue(session.redo())
+        assertEquals(after, session.toXaml())
+        assertEquals(headingId, session.selectedNodeId)
+        assertEquals("Greeting", session.selectedName())
+    }
+
+    @Test
+    fun moveAndReplaceAreUndoableAndKeepTheSelectedIdentity() {
+        val session = DesignerSession()
+        session.select(XamlElementPath(listOf(0, 0, 0)))
+        val selectedId = session.selectedNodeId
+        val destination = session.treeEntries().first { it.localName == "Grid" && it.depth == 1 }
+        val destinationId = destination.nodeId
+
+        session.moveSelected(destinationId, 1)
+        assertEquals(selectedId, session.selectedNodeId)
+        assertEquals(XamlElementPath(listOf(0, 1)), session.selectedPath)
+        assertTrue(session.undo())
+        assertEquals(XamlElementPath(listOf(0, 0, 0)), session.selectedPath)
+        assertEquals("TextBlock", session.selectedType)
+
+        session.select(XamlElementPath(listOf(0, 0, 0)))
+        session.replaceSelected(XamlElement(XamlName("Button")))
+        assertEquals(selectedId, session.selectedNodeId)
+        assertEquals("Button", session.selectedType)
+        assertTrue(session.undo())
+        assertEquals("TextBlock", session.selectedType)
+        assertEquals(selectedId, session.selectedNodeId)
+    }
+
+    @Test
+    fun movesIntoNonContainersAndMultiChildBordersAreRejectedTransactionally() {
+        val session = DesignerSession()
+        val before = session.toXaml()
+        session.select(XamlElementPath(listOf(0, 0, 1)))
+        val leafId = session.treeEntries().first { it.localName == "TextBlock" && it.depth == 3 }.nodeId
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.moveSelected(leafId, 0)
+        }
+        assertEquals(before, session.toXaml())
+        assertFalse(session.canUndo)
+
+        session.loadXaml("<Window><Grid><Border><TextBlock /></Border><Button /></Grid></Window>")
+        val borderId = session.treeEntries().first { it.localName == "Border" }.nodeId
+        session.select(XamlElementPath(listOf(0, 1)))
+        val beforeBorderMove = session.toXaml()
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.moveSelected(borderId, 1)
+        }
+        assertEquals(beforeBorderMove, session.toXaml())
+        assertFalse(session.canUndo)
+    }
+
+    @Test
+    fun aNewEditAfterUndoClearsRedoHistory() {
+        val session = DesignerSession()
+        session.select(XamlElementPath(listOf(0, 0, 0)))
+        session.applyProperties("First", "One")
+        assertTrue(session.undo())
+        assertTrue(session.canRedo)
+
+        session.applyProperties("Second", "Two")
+
+        assertFalse(session.canRedo)
+        assertFalse(session.redo())
+        assertEquals("Second", session.selectedName())
+    }
+
+    @Test
+    fun undoHistoryIsBoundedToOneHundredEdits() {
+        val session = DesignerSession()
+        session.select(XamlElementPath(listOf(0, 0, 0)))
+        repeat(105) { index -> session.applyProperties("Heading$index", "Value$index") }
+
+        repeat(100) { assertTrue(session.undo()) }
+        assertFalse(session.undo())
+        assertEquals("Heading4", session.selectedName())
+    }
+
+    @Test
+    fun loadingAnotherDocumentClearsUndoAndRedoHistory() {
+        val session = DesignerSession()
+        session.applyProperties("Edited", "Value")
+        assertTrue(session.canUndo)
+
+        session.loadXaml("<Window><Grid /></Window>")
+
+        assertFalse(session.canUndo)
+        assertFalse(session.canRedo)
+        assertFalse(session.undo())
+        assertEquals("Grid", session.selectedType)
+    }
+
+    @Test
+    fun failedTreeEditLeavesDocumentAndHistoryUnchanged() {
+        val session = DesignerSession()
+        val before = session.toXaml()
+        val selectedId = session.selectedNodeId
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.moveSelected(selectedId, 0)
+        }
+
+        assertEquals(before, session.toXaml())
+        assertEquals(selectedId, session.selectedNodeId)
+        assertFalse(session.canUndo)
+        assertFalse(session.canRedo)
     }
 
     @Test
