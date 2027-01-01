@@ -930,3 +930,10 @@ Expanded the preferred font chain to `Segoe UI Variable, Segoe UI, Noto Sans, sa
 Added tests for the overlay geometry resource, FlyoutPresenter accent border/background/radius/inset and body font, plus an integration assertion that the Runtime builder applies the presenter class to the actual ThemeGallery Flyout.
 
 Verification on 2027-01-01: focused theme tests 26/26; `Wcl.Tests` 827/827; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. Verification is local and headless; no live graphical popup screenshot or GitHub-hosted Actions run is claimed.
+
+
+### Cross-platform font-family fallback chain (2027-01-01)
+
+Expanded the single shared font family sequence to `Segoe UI Variable, Segoe UI, Source Sans 3, Open Sans, Noto Sans, Inter, IBM Plex Sans, sans-serif`. The same resource is consumed by TextBlock, WCL templated controls, input controls, list/combo items, menu entries and FlyoutPresenter, avoiding different typefaces across the visual system. Source Sans 3 and Open Sans are the first non-Segoe UI candidates; Noto Sans remains the neutral established fallback, with Inter and IBM Plex Sans after it.
+
+The application only names system-installed fonts; it does not bundle them or install system packages. Linux Mint/Ubuntu packages available in the development host's configured apt sources: `fonts-adobe-sourcesans3`, `fonts-open-sans`, `fonts-inter`, `fonts-ibm-plex`. Added exact `FontFamily.FamilyNames` sequence assertions for Button and FlyoutPresenter. Avalonia's comma-separated family list is the supported unavailable-family fallback mechanism; per-codepoint missing-glyph fallback is a separate concern. Verification: focused theme tests 26/26; `Wcl.Tests` 827/827; `Wcl.SkiaTests` 21/21; Release build 0 warnings / 0 errors; `git diff --check` passed. No font packages were installed on the host as part of this code change.
