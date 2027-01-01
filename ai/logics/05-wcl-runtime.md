@@ -919,3 +919,14 @@ Reworked ThemeGallery for a 360 px minimum width. Its ComboBox, TextBoxes and Li
 The regression exposed a general measurement bug: the Window client-size substitution in `WclRenderPresenter.MeasureOverride` was also applied to presenters nested inside ScrollViewer, truncating the content extent while lower controls were arranged far outside the viewport. The fallback is now scoped to the Window's actual content root, so nested scroll content preserves the infinite axis and reports its full height. `WclAvaloniaScrollViewerProxy` measures the WCL content before its native ScrollViewer host.
 
 Verification on 2027-01-01: `Wcl.Tests` 826/826; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. Verification is local and headless; no real desktop screenshot/interaction pass or GitHub-hosted Actions run is claimed. WCL source changes are committed alongside this log and the parent submodule pointer.
+
+
+### Accent-framed Flyout and improved WCL body typography (2027-01-01)
+
+Added `WclMetrics.OverlayCornerRadius = 8` as a separate token from the standard 4 px control radius. The Runtime builder assigns `wcl-flyout-presenter` to the Avalonia `FlyoutPresenter` created for each WCL `Button.Flyout`. WCL styles that presenter with the live system accent as its 1 px border, the current WCL surface and foreground, a 4 px inner inset, and the 8 px overlay radius. Menu entry backgrounds, padding and interaction states remain independent from the popup frame.
+
+Expanded the preferred font chain to `Segoe UI Variable, Segoe UI, Noto Sans, sans-serif`. TextBlock and the specific WCL TemplatedControl styles now use a 14 px Regular baseline; explicit page/section titles remain unchanged. ListView group headings and GridView column headings were increased from 12 to 14 px Semibold. On the active Linux host, Segoe names resolve to the installed Noto Sans fallback; no fonts are bundled.
+
+Added tests for the overlay geometry resource, FlyoutPresenter accent border/background/radius/inset and body font, plus an integration assertion that the Runtime builder applies the presenter class to the actual ThemeGallery Flyout.
+
+Verification on 2027-01-01: focused theme tests 26/26; `Wcl.Tests` 827/827; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. Verification is local and headless; no live graphical popup screenshot or GitHub-hosted Actions run is claimed.
