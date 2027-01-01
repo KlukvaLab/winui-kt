@@ -989,3 +989,12 @@ Completed the 1008 epx Large breakpoint in the page-root adaptive layout. `Respo
 ThemeGallery now has a third `Spacious` state at 1008 epx. Its left gutter is 32 epx and its right padding is 48 epx (including the existing scrollbar reserve); Medium remains 24/40 and Compact 12/28. Regression resizes 360 → 720 → 1100 → 720 → 500 epx and checks state and exact padding. The gallery's content layout itself remains unchanged at Large.
 
 Verification: `Wcl.Tests` 861/861; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. Tests are headless; no real desktop DPI/screenshot acceptance run is claimed. WCL implementation and tests were committed and pushed as `021f7bb` (`feat(layout): add large adaptive breakpoint layouts`).
+
+
+### Stable Runtime arranged-size notifications (2027-01-01)
+
+Added `FrameworkElement.ArrangedSizeChanged` and `WclArrangedSizeChangedEventArgs` to the backend-neutral layout contract. The event reports old/new `ArrangedRect` dimensions only after a stable Arrange pass and after the element leaves its arrange phase. Position-only changes are ignored; a collapsed element reports zero size. Event access and delivery preserve the Runtime's UI-thread affinity. A handler can invalidate measure/arrange so a responsive state can be applied on the next pass.
+
+The implementation tracks the last stable arranged size rather than the last attempted pass. This matters when an `ArrangeOverride` or child invalidates layout after provisional geometry was computed: the next stable pass still reports the transition correctly. Added regressions for initial size, resizing, position-only changes, collapse, invalidated-pass suppression/recovery, and callback-driven invalidation.
+
+Verification on 2027-01-01: focused `RuntimeVisualTreeTests` 42/42; full `Wcl.Tests` 865/865; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. This is a Runtime lifecycle foundation only. Nested AdaptiveTrigger registration, per-container threshold evaluation, template/data-template instance mapping and cleanup are still deferred. No real desktop screenshot/interaction pass or GitHub-hosted Actions run is claimed.
