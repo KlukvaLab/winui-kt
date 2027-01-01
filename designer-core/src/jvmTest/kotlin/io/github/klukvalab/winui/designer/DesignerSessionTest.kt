@@ -166,6 +166,130 @@ class DesignerSessionTest {
     }
 
     @Test
+    fun canMoveNodeIntoListsOnlyValidContainersAndMovePreservesIdentity() {
+        val session = DesignerSession()
+        val source = session.treeEntries().first { it.localName == "TextBlock" && it.depth == 3 }
+        val grid = session.treeEntries().first { it.localName == "Grid" && it.depth == 1 }
+        val button = session.treeEntries().first { it.localName == "Button" && it.depth == 3 }
+
+        val stackPanel = session.treeEntries().first { it.localName == "StackPanel" && it.depth == 2 }
+        assertTrue(session.canMoveNodeInto(source.nodeId, grid.nodeId))
+        assertFalse(session.canMoveNodeInto(source.nodeId, button.nodeId))
+        assertFalse(session.canMoveNodeInto(source.nodeId, source.nodeId))
+        assertFalse(session.canMoveNodeInto(source.nodeId, stackPanel.nodeId))
+
+        session.select(source.nodeId)
+        session.moveNodeInto(source.nodeId, grid.nodeId)
+        assertEquals(source.nodeId, session.selectedNodeId)
+        assertEquals(XamlElementPath(listOf(0, 1)), session.selectedPath)
+        assertEquals("TextBlock", session.selectedType)
+        assertTrue(session.undo())
+        assertEquals(XamlElementPath(listOf(0, 0, 0)), session.selectedPath)
+        assertTrue(session.redo())
+        assertEquals(XamlElementPath(listOf(0, 1)), session.selectedPath)
+    }
+
+    @Test
+    fun emptyBorderAcceptsOneMovedChildAndUndoRestoresIt() {
+        val session = DesignerSession()
+        session.loadXaml("<Window><Grid><Border /><Button /></Grid></Window>")
+        val border = session.treeEntries().first { it.localName == "Border" }
+        val button = session.treeEntries().first { it.localName == "Button" }
+        session.select(button.nodeId)
+
+        assertTrue(session.canMoveNodeInto(button.nodeId, border.nodeId))
+        session.moveNodeInto(button.nodeId, border.nodeId)
+        assertEquals(XamlElementPath(listOf(0, 0, 0)), session.selectedPath)
+        assertTrue(session.undo())
+        assertEquals(XamlElementPath(listOf(0, 1)), session.selectedPath)
+        assertTrue(session.canMoveNodeInto(button.nodeId, border.nodeId))
+    }
+
+    @Test
+    fun moveRejectsInvalidStructuresInsideTheMovedSubtree() {
+        val session = DesignerSession()
+        session.loadXaml(
+            "<Window><Grid><StackPanel><Button><TextBlock /></Button></StackPanel><Border /></Grid></Window>",
+        )
+        val stackPanel = session.treeEntries().first { it.localName == "StackPanel" }
+        val border = session.treeEntries().first { it.localName == "Border" }
+
+        assertFalse(session.canMoveNodeInto(stackPanel.nodeId, border.nodeId))
+        session.select(stackPanel.nodeId)
+        val before = session.toXaml()
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.moveNodeInto(stackPanel.nodeId, border.nodeId)
+        }
+        assertEquals(before, session.toXaml())
+        assertFalse(session.canUndo)
+    }
+
+    @Test
+    fun moveTargetMustBeAnActualRootOrSupportedContainer() {
+        val session = DesignerSession()
+        session.loadXaml("<Window><Grid><StackPanel><Button /></StackPanel></Grid><StackPanel><Window /></StackPanel></Window>")
+        val button = session.treeEntries().first { it.localName == "Button" }
+        val nestedWindow = session.treeEntries().first { it.localName == "Window" && it.depth > 0 }
+        val grid = session.treeEntries().first { it.localName == "Grid" }
+
+        assertFalse(session.canMoveNodeInto(button.nodeId, nestedWindow.nodeId))
+        assertTrue(session.canMoveNodeInto(button.nodeId, grid.nodeId))
+
+        session.select(button.nodeId)
+        val before = session.toXaml()
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.moveSelected(nestedWindow.nodeId, 0)
+        }
+        assertEquals(before, session.toXaml())
+        assertFalse(session.canUndo)
+    }
+
+    @Test
+    fun replacementRejectsInvalidRootLeafAndBorderStructures() {
+        val session = DesignerSession()
+        val before = session.toXaml()
+        session.select(XamlElementPath(listOf(0, 0, 0)))
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.replaceSelected(
+                XamlElement(XamlName("Button"), children = listOf(XamlElement(XamlName("TextBlock")))),
+            )
+        }
+        assertEquals(before, session.toXaml())
+        assertFalse(session.canUndo)
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.replaceSelected(XamlElement(XamlName("Window")))
+        }
+        assertEquals(before, session.toXaml())
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.replaceSelected(
+                XamlElement(
+                    XamlName("Border"),
+                    children = listOf(XamlElement(XamlName("Button")), XamlElement(XamlName("TextBlock"))),
+                ),
+            )
+        }
+        assertEquals(before, session.toXaml())
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            session.replaceSelected(
+                XamlElement(
+                    XamlName("Grid"),
+                    children = listOf(
+                        XamlElement(
+                            XamlName("StackPanel"),
+                            children = listOf(XamlElement(XamlName("Window"))),
+                        ),
+                    ),
+                ),
+            )
+        }
+        assertEquals(before, session.toXaml())
+        assertFalse(session.canUndo)
+    }
+
+    @Test
     fun movesIntoNonContainersAndMultiChildBordersAreRejectedTransactionally() {
         val session = DesignerSession()
         val before = session.toXaml()
@@ -182,6 +306,7 @@ class DesignerSessionTest {
         val borderId = session.treeEntries().first { it.localName == "Border" }.nodeId
         session.select(XamlElementPath(listOf(0, 1)))
         val beforeBorderMove = session.toXaml()
+        assertFalse(session.canMoveNodeInto(session.selectedNodeId, borderId))
 
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
             session.moveSelected(borderId, 1)

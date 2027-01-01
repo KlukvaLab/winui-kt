@@ -182,32 +182,131 @@ class DesignerSession {
         return true
     }
 
-    /** Moves the selected subtree under another element; selection follows its ID. */
+    /** Moves the selected subtree to an explicit child index of another container. */
     fun moveSelected(destinationParentId: XamlElementId, destinationIndex: Int) = edit {
+        moveNode(selectedNodeIdValue, destinationParentId, destinationIndex)
+    }
+
+    /** Whether [sourceNodeId] can be appended to [destinationParentId]. */
+    fun canMoveNodeInto(sourceNodeId: XamlElementId, destinationParentId: XamlElementId): Boolean {
+        val sourcePath = XamlTreeEditor.pathOf(currentDocument, sourceNodeId) ?: return false
+        if (sourcePath.indices.isEmpty()) return false
+        val source = XamlTreeEditor.elementAt(currentDocument, sourcePath)
+        if (source.name.localName == "Window") return false
+
+        val destinationPath = XamlTreeEditor.pathOf(currentDocument, destinationParentId) ?: return false
+        val destination = XamlTreeEditor.elementAt(currentDocument, destinationPath)
+        if (!isContainer(destination)) return false
+        if (destination.name.localName == "Window" && destinationPath.indices.isNotEmpty()) return false
+
+        val sourceParentPath = XamlElementPath(sourcePath.indices.dropLast(1))
+        val sourceParentId = XamlTreeEditor.elementAt(currentDocument, sourceParentPath).id
+        if (sourceParentId == destinationParentId) return false
+        val destinationChildCount = destination.children.filterIsInstance<XamlElement>().size
+        if (destination.name.localName == "Border" && destinationChildCount >= 1) return false
+
+        return try {
+            validateKnownStructure(source, isRoot = false)
+            val movedDocument = XamlTreeEditor.moveElement(
+                currentDocument,
+                sourcePath,
+                destinationPath,
+                destinationChildCount,
+            )
+            val movedSource = XamlTreeEditor.elementById(movedDocument, sourceNodeId)
+                ?: error("The moved source element disappeared")
+            validateKnownStructure(movedSource, isRoot = false)
+            val movedDestination = XamlTreeEditor.elementById(movedDocument, destinationParentId)
+                ?: error("The destination element disappeared")
+            validateKnownStructure(movedDestination, isRoot = destinationPath.indices.isEmpty())
+            true
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    /** Appends a node to another container and selects the moved node. */
+    fun moveNodeInto(sourceNodeId: XamlElementId, destinationParentId: XamlElementId) = edit {
+        require(canMoveNodeInto(sourceNodeId, destinationParentId)) {
+            "The selected element cannot be moved into that container."
+        }
+        val sourcePath = XamlTreeEditor.pathOf(currentDocument, sourceNodeId)
+            ?: throw IllegalArgumentException("No source element exists with identity $sourceNodeId")
         val destinationPath = XamlTreeEditor.pathOf(currentDocument, destinationParentId)
             ?: throw IllegalArgumentException("No destination element exists with identity $destinationParentId")
+        val destination = XamlTreeEditor.elementAt(currentDocument, destinationPath)
+        val destinationIndex = destination.children.filterIsInstance<XamlElement>().size
+
+        moveNode(sourceNodeId, destinationParentId, destinationIndex)
+    }
+
+    /** Replaces the selected node while retaining its identity and selection. */
+    fun replaceSelected(replacement: XamlElement) = edit {
+        validateReplacement(selectedPath, replacement)
+        currentDocument = XamlTreeEditor.replaceElement(currentDocument, selectedPath, replacement)
+    }
+
+    private fun moveNode(
+        sourceNodeId: XamlElementId,
+        destinationParentId: XamlElementId,
+        destinationIndex: Int,
+    ) {
+        val sourcePath = XamlTreeEditor.pathOf(currentDocument, sourceNodeId)
+            ?: throw IllegalArgumentException("No source element exists with identity $sourceNodeId")
+        require(sourcePath.indices.isNotEmpty()) { "The document root cannot be moved" }
+        val source = XamlTreeEditor.elementAt(currentDocument, sourcePath)
+        require(source.name.localName != "Window") { "A Window must remain the document root" }
+        val destinationPath = XamlTreeEditor.pathOf(currentDocument, destinationParentId)
+            ?: throw IllegalArgumentException("No destination element exists with identity $destinationParentId")
+        val destinationBeforeMove = XamlTreeEditor.elementAt(currentDocument, destinationPath)
+        require(isContainer(destinationBeforeMove)) {
+            "${destinationBeforeMove.name.localName} cannot contain child elements."
+        }
         val movedDocument = XamlTreeEditor.moveElement(
             currentDocument,
-            selectedPath,
+            sourcePath,
             destinationPath,
             destinationIndex,
         )
         val destination = XamlTreeEditor.elementById(movedDocument, destinationParentId)
             ?: error("The destination element disappeared after moving the selected node")
-        require(isContainer(destination)) {
-            "${destination.name.localName} cannot contain child elements."
-        }
-        require(destination.name.localName != "Border" ||
-            destination.children.filterIsInstance<XamlElement>().size <= 1
-        ) {
-            "A Border can contain only one child element."
-        }
+        validateKnownStructure(source, isRoot = false)
+        validateKnownStructure(destination, isRoot = destinationPath.indices.isEmpty())
         currentDocument = movedDocument
+        selectedNodeIdValue = sourceNodeId
     }
 
-    /** Replaces the selected node while retaining its identity and selection. */
-    fun replaceSelected(replacement: XamlElement) = edit {
-        currentDocument = XamlTreeEditor.replaceElement(currentDocument, selectedPath, replacement)
+    private fun validateReplacement(path: XamlElementPath, replacement: XamlElement) {
+        val isRoot = path.indices.isEmpty()
+        require(if (isRoot) replacement.name.localName == "Window" else
+            replacement.name.localName in DESIGNER_COMPONENTS && replacement.name.localName != "Window"
+        ) {
+            "Replacement element ${replacement.name.localName} is not valid at this location."
+        }
+        validateKnownStructure(replacement, isRoot)
+    }
+
+    private fun validateKnownStructure(element: XamlElement, isRoot: Boolean) {
+        validateContainer(element, isRoot)
+        if (element.name.localName in LEAF_COMPONENTS) {
+            require(element.children.none { it is XamlElement }) {
+                "${element.name.localName} cannot contain child elements."
+            }
+        }
+        element.children.filterIsInstance<XamlElement>().forEach { child ->
+            validateKnownStructure(child, isRoot = false)
+        }
+    }
+
+    private fun validateContainer(element: XamlElement, isRoot: Boolean) {
+        if (element.name.localName == "Window") {
+            require(isRoot) { "A Window must remain the document root." }
+        }
+        if (element.name.localName == "Border") {
+            require(element.children.count { it is XamlElement } <= 1) {
+                "A Border can contain only one child element."
+            }
+        }
     }
 
     fun undo(): Boolean {
@@ -333,9 +432,11 @@ class DesignerSession {
     }
 
     private fun isContainer(element: XamlElement): Boolean =
-        element.name.localName in setOf("Window", "Grid", "StackPanel", "Border")
+        element.name.localName in CONTAINER_COMPONENTS
 
     private companion object {
+        val CONTAINER_COMPONENTS = setOf("Window", "Grid", "StackPanel", "Border")
+        val LEAF_COMPONENTS = setOf("TextBlock", "Button")
         const val MAX_HISTORY_SIZE = 100
 
         const val STARTER_XAML = """

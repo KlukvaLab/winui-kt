@@ -9,8 +9,8 @@ A Kotlin-based visual designer for WinUI 3 XAML.
 | Module | Responsibility | Build host |
 | --- | --- | --- |
 | `:xaml-core` | Multiplatform XAML model, secure parser, canonical serializer and immutable tree editor | Linux / Windows (JVM + MinGW cross-compilation) |
-| `:designer-core` | Multiplatform editor session, selection, component insertion and property editing | Linux / Windows (JVM + MinGW cross-compilation) |
-| `:designer-app` | WinUI 3 shell, palette, Visual Tree, property inspector, sibling reordering, undo/redo and XAML output | Windows |
+| `:designer-core` | Multiplatform editor session, stable selection, component insertion, reparenting, validation and undo/redo | Linux / Windows (JVM + MinGW cross-compilation) |
+| `:designer-app` | WinUI 3 shell, palette, Visual Tree, property inspector, node reparenting, sibling reordering, undo/redo and XAML output | Windows |
 | `:designer-ui` | Future canvas and richer editing controls | Planned |
 | `:preview-engine` | Future integrated Designer preview and diagnostics | Planned |
 | `wcl/` | Separate .NET XAML subset parser, backend-neutral runtime, Avalonia renderer and Preview Host | .NET 10; Linux desktop preview |
@@ -24,7 +24,7 @@ The WinUI application uses [Kotlin/WinRT](https://github.com/compose-fluent/kotl
 - Deterministic XAML serialization with canonical attribute ordering.
 - Immutable tree operations for reading, inserting, removing, moving and replacing visual children, with stable identity validation.
 - Multiplatform `DesignerSession` with component insertion, stable-ID selection, property editing, deletion, movement, replacement and 100-step undo/redo.
-- First WinUI 3 shell with component palette, clickable Visual Tree, sibling reordering, undo/redo controls, property inspector and generated XAML view.
+- First WinUI 3 shell with component palette, clickable Visual Tree, same-parent reordering, cross-container reparenting, undo/redo controls, property inspector and generated XAML view.
 
 The first shell supports `Window`, `Grid`, `StackPanel`, `Border`, `TextBlock` and `Button`. The app creates its UI programmatically; it edits a XAML document model rather than compiling each edited document into the running designer window.
 

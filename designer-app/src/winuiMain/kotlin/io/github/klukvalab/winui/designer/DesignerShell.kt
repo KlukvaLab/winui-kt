@@ -1,6 +1,7 @@
 package io.github.klukvalab.winui.designer
 
 import io.github.klukvalab.winui.xaml.XamlElement
+import io.github.klukvalab.winui.xaml.XamlElementId
 import io.github.klukvalab.winui.xaml.XamlElementPath
 import io.github.klukvalab.winui.xaml.XamlTreeEditor
 import microsoft.ui.xaml.RoutedEventHandler
@@ -19,6 +20,7 @@ class DesignerShell(
     private val session = DesignerSession()
     private var sourceDraft: String? = null
     private var sourceFeedback: String = ""
+    private var moveSourceNodeId: XamlElementId? = null
 
     fun createContent(): UIElement = buildShell()
 
@@ -26,6 +28,7 @@ class DesignerShell(
         if (clearSourceDraft) {
             sourceDraft = null
             sourceFeedback = ""
+            moveSourceNodeId = null
         }
         setWindowContent(buildShell())
     }
@@ -95,6 +98,7 @@ class DesignerShell(
                 try {
                     session.loadXaml(submitted)
                     sourceDraft = null
+                    moveSourceNodeId = null
                     sourceFeedback = "XAML parsed and applied"
                 } catch (error: IllegalArgumentException) {
                     sourceDraft = submitted
@@ -122,14 +126,38 @@ class DesignerShell(
         }
     }
 
-    private fun buildTreePanel(): StackPanel = createPanel("Visual Tree", 210.0).apply {
-        session.treeEntries().forEach { entry ->
+    private fun buildTreePanel(): StackPanel = createPanel("Visual Tree", 250.0).apply {
+        val moveSource = moveSourceNodeId
+        if (moveSource != null) {
+            children.add(TextBlock().apply { text = "Choose a highlighted destination" })
             children.add(Button().apply {
-                content = "${"  ".repeat(entry.depth)}${entry.localName}" +
-                    if (entry.isSelected) "  •" else ""
+                content = "Cancel move"
                 click.add(RoutedEventHandler { _, _ ->
-                    session.select(entry.nodeId)
+                    moveSourceNodeId = null
                     rebuild()
+                })
+            })
+        }
+
+        session.treeEntries().forEach { entry ->
+            val canReceiveMove = moveSource?.let {
+                session.canMoveNodeInto(it, entry.nodeId)
+            } ?: false
+            children.add(Button().apply {
+                isEnabled = moveSource == null || canReceiveMove
+                content = "${"  ".repeat(entry.depth)}${entry.localName}" +
+                    if (moveSource != null) {
+                        if (canReceiveMove) "  ← Move here" else "  (not a target)"
+                    } else if (entry.isSelected) "  •" else ""
+                click.add(RoutedEventHandler { _, _ ->
+                    if (moveSource != null) {
+                        session.moveNodeInto(moveSource, entry.nodeId)
+                        moveSourceNodeId = null
+                        rebuild(clearSourceDraft = true)
+                    } else {
+                        session.select(entry.nodeId)
+                        rebuild()
+                    }
                 })
             })
         }
@@ -143,16 +171,33 @@ class DesignerShell(
             else XamlTreeEditor.elementAt(session.document, parentPath)
         val siblingIndex = selectedPath.indices.lastOrNull()
         val siblingCount = parent?.children?.count { it is XamlElement } ?: 0
+        val supportsReordering = parent != null && (
+            parent.name.localName in setOf("Grid", "StackPanel") ||
+                (parent.name.localName == "Window" && parentPath.indices.isEmpty()) ||
+                (parent.name.localName == "Border" && siblingCount <= 1)
+            )
 
         return createPanel("Properties", 250.0).apply {
             children.add(TextBlock().apply { text = "Element: ${selected.name.localName}" })
+            if (selectedPath.indices.isNotEmpty() && selected.name.localName != "Window") {
+                children.add(Button().apply {
+                    content = "Move into container…"
+                    isEnabled = session.treeEntries().any { entry ->
+                        session.canMoveNodeInto(selected.id, entry.nodeId)
+                    }
+                    click.add(RoutedEventHandler { _, _ ->
+                        moveSourceNodeId = selected.id
+                        rebuild()
+                    })
+                })
+            }
             if (parent != null && siblingIndex != null) {
                 children.add(StackPanel().apply {
                     orientation = Orientation.Horizontal
                     spacing = 8.0
                     children.add(Button().apply {
                         content = "Move up"
-                        isEnabled = siblingIndex > 0
+                        isEnabled = supportsReordering && siblingIndex > 0
                         click.add(RoutedEventHandler { _, _ ->
                             session.moveSelected(parent.id, siblingIndex - 1)
                             rebuild(clearSourceDraft = true)
@@ -160,7 +205,7 @@ class DesignerShell(
                     })
                     children.add(Button().apply {
                         content = "Move down"
-                        isEnabled = siblingIndex < siblingCount - 1
+                        isEnabled = supportsReordering && siblingIndex < siblingCount - 1
                         click.add(RoutedEventHandler { _, _ ->
                             session.moveSelected(parent.id, siblingIndex + 1)
                             rebuild(clearSourceDraft = true)
