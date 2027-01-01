@@ -1055,3 +1055,11 @@ Changed WCL control focus visuals to use `:focus-visible` rather than generic `:
 Corrected the earlier CheckBox geometry implementation: the 4 epx horizontal inset now belongs to the actual `PART_Surface` Border (`WclMetrics.CheckBoxOutlineInset`), not to the CheckBox's outer layout Margin. The outlined/hovered/focused surface is inset 4 epx from both horizontal edges. `CheckBoxMargin` remains a separate zero-by-default outer gap; Runtime no longer injects the old 4 epx Margin, and caller-supplied XAML Margin remains independent. Inner content Padding remains 8×4. Added a shown-window Runtime regression that checks actual native bounds and the rendered surface geometry for default and explicitly margined CheckBoxes.
 
 Verification: `Wcl.Tests` 887/887; `Wcl.SkiaTests` 21/21; Release solution build 0 warnings / 0 errors; `git diff --check` passed. Tests are headless; no GNOME/Cinnamon screenshot, physical-DPI or assistive-technology acceptance run is claimed. WCL implementation and tests were committed and pushed as `75a29c4` (`feat(theme): improve contrast and focus visibility`); the parent submodule pointer now targets that commit.
+
+### Keyboard-only focus rings across core WCL controls (2027-01-01)
+
+Fixed a mismatch in the WCL CheckBox template: its indicator previously thickened its border for every `GotFocus`, bypassing the `:focus-visible` state. The template now reads Avalonia `FocusChangedEventArgs.NavigationMethod`; only Tab and directional keyboard navigation activate the 2 epx indicator ring. Check-state changes while keyboard-focused preserve the ring, while pointer focus stays at the normal 1 epx border.
+
+Added explicit pointer-versus-Tab acceptance tests for CheckBox, ComboBox, ListViewItem and TextBox. Existing Button coverage already checks real Tab traversal and pointer focus. Each tested control retains its normal border after pointer focus and gets the WCL 2 epx ring after keyboard focus. Flyout/menu and a broader native focus audit remain open.
+
+Verification: `Wcl.Tests` 891/891; `Wcl.SkiaTests` 21/21; Release `Wcl.sln` build 0 warnings / 0 errors; `git diff --check` passed. Tests are headless. WCL implementation and tests were committed and pushed as `0002de2` (`fix(theme): limit focus rings to keyboard navigation`).
