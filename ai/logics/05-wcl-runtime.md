@@ -835,3 +835,21 @@ WCL's product target is Linux desktop only. The WinUI relationship is a delibera
 `WclXamlParser` now rejects a second property-element declaration for the same owner/property pair, while allowing different properties on the same owner. The generic guard does not replace the specialized validation paths for `VisualStateManager.VisualStateGroups` and `DataTemplate.Resources`. The diagnostic identifies the second declaration's source location. Added regressions for duplicate `Grid.RowDefinitions`, `Button.ContentTemplate`, and `Window.Resources`, plus a positive case for distinct Grid row/column definitions.
 
 Verification on 2027-01-01: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 779/779 and `Wcl.SkiaTests` passed 21/21; `git diff --check` passed. WCL implementation, parser tests, README and PLAN committed and pushed as `465458902250588ec2013e409e01df149b9654a9` (`fix(parser): reject duplicate property elements`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.
+
+### Runtime audit fixes: ItemsSource, Binding and DynamicResource (2027-01-01)
+
+Closed the nine findings from the January 1 Runtime audit:
+
+- `ComboBox.SelectedIndex` and `ListView.SelectedIndex` now retain a non-negative pending request while the current `ItemsSource` snapshot does not contain that index. The request survives empty and partial observable snapshots and is applied once the item appears. Binding initialization no longer clamps an out-of-range value to `-1`, and the Avalonia proxies keep native selection empty while a request is pending.
+- `WclItemsSourceView` reports an oversized snapshot (`WCLITM001`) or an enumeration failure (`WCLITM002`) through `IWclRuntimeDiagnosticSink`, retaining the last known-good snapshot. The Render builder supplies the originating element source location to the view-backed controls.
+- Added `WclReflectionPropertyResolver`, which resolves public instance properties from the most-derived declaring type toward base types. Binding path reads/writes and `DisplayMemberPath` use it, so hidden `new` properties no longer cause `AmbiguousMatchException`.
+- TwoWay bindings may end in a public write-only property. Initial target state uses `FallbackValue` (or null); platform-origin writes invoke the setter without trying to read the old value.
+- Style DynamicResource validation is aligned with the actual `ApplyStyleSetter` implementation. The parser reports an explicit source-aware error for unsupported setters, and the Render builder independently validates programmatically constructed IR before materialization.
+- Legacy `BuildWindow` now throws a source-aware `WclException` instead of silently ignoring Binding / DynamicResource values. In the Runtime path, root `Window` Binding remains limited to `Title`; other root bindings fail explicitly.
+- Removed unreachable duplicate `IsChecked` and `SelectedIndex` cases from `TryQueueDynamicResource`.
+- `WclComboBox.SetItems` captures selection before replacing its source, preserves a valid index, and raises a correct old/new selection event when the shorter replacement clears selection.
+- Corrected the documented parser nesting limit from 512 to 128, matching `WclXamlParser` and `WclBuildTreeValidator`.
+
+Regression coverage includes both XAML property orders, empty and initially partial observable item sources for ComboBox and ListView, valid/invalid static SetItems selection, hidden properties in Binding and DisplayMemberPath, write-only TwoWay setters, ItemsSource diagnostics with source coordinates, parser and programmatic-IR DynamicResource rejection, and explicit legacy/root Window binding failures.
+
+Verification on 2027-01-01: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 796/796 and `Wcl.SkiaTests` passed 21/21; `git diff --check` passed. WCL implementation and documentation committed and pushed as `745ae3a` (`fix(runtime): resolve audited binding and items issues`) to `logic/listview-gridview-runtime`. The parent submodule pointer and this log entry are included in the accompanying parent commit. Local verification only; GitHub-hosted Actions was not checked.
