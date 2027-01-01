@@ -1063,3 +1063,9 @@ Fixed a mismatch in the WCL CheckBox template: its indicator previously thickene
 Added explicit pointer-versus-Tab acceptance tests for CheckBox, ComboBox, ListViewItem and TextBox. Existing Button coverage already checks real Tab traversal and pointer focus. Each tested control retains its normal border after pointer focus and gets the WCL 2 epx ring after keyboard focus. Flyout/menu and a broader native focus audit remain open.
 
 Verification: `Wcl.Tests` 891/891; `Wcl.SkiaTests` 21/21; Release `Wcl.sln` build 0 warnings / 0 errors; `git diff --check` passed. Tests are headless. WCL implementation and tests were committed and pushed as `0002de2` (`fix(theme): limit focus rings to keyboard navigation`).
+
+### Focus-visible coverage for ComboBox items and Flyout menu entries (2027-01-01)
+
+Added the remaining core menu-entry focus checks: ComboBoxItem and WCL Flyout MenuItem now both retain the normal 1 epx border under pointer focus and receive the 2 epx accent border under Tab focus. The MenuItem test applies the WCL menu-entry style inside an actual Avalonia Menu. This complements the existing Button, CheckBox, ComboBox, ListViewItem and TextBox tests. Actual Flyout popup open/close traversal, submenus and assistive-technology behavior are still not claimed as tested.
+
+Verification: `Wcl.Tests` 892/892; `Wcl.SkiaTests` 21/21; Release `Wcl.sln` build 0 warnings / 0 errors; `git diff --check` passed. Tests are headless. WCL tests/docs were committed and pushed as `361c2be` (`test(theme): verify focus visibility on menu items`).
