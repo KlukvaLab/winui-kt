@@ -8,7 +8,7 @@ The existing WCL binding path is deliberately runtime-oriented:
 
 1. `WclXamlParser` parses XAML into `WclDocument` / `WclElement` / `WclProperty` and records markup-extension references in `Wcl.IR`.
 2. `WclBuildTreeValidator` checks the supported runtime subset.
-3. `WclAvaloniaBuilder` resolves paths and materializes `INotifyPropertyChanged` subscriptions at runtime.
+3. `WclRenderBuilder` resolves paths and materializes `INotifyPropertyChanged` subscriptions at runtime.
 
 `x:Bind` has different semantics: its path is compiled against a known type, generated code references members directly, and errors should be reported by the host language compiler. Treating `{x:Bind ...}` as another `WclBindingReference` and evaluating it through reflection would erase the main compile-time guarantees and would not implement the feature correctly.
 
@@ -72,7 +72,7 @@ A .NET compiler project should first expose a deterministic API that accepts sou
 4. Verify generated source is deterministic and that normal C# compiler errors identify inaccessible/missing members.
 5. Add negative tests for unknown path segments, unsupported methods/indexers, invalid modes, and incompatible target types.
 
-Do not wire generation into `Wcl.Avalonia` runtime builds: that project must continue to consume already-compiled runtime IR and should not depend on application-specific Roslyn compilation.
+Do not wire generation into `Wcl.Render` runtime builds: that project must continue to consume already-compiled runtime IR and should not depend on application-specific Roslyn compilation.
 
 ## Required design decisions before implementation
 

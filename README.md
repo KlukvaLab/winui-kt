@@ -2,7 +2,7 @@
 
 A Kotlin-based visual designer for WinUI 3 XAML.
 
-> **Status: early development.** The Kotlin XAML foundation and first native WinUI 3 designer shell are implemented. A separate .NET WCL prototype previews a documented WinUI-shaped XAML subset through Avalonia on Linux. WCL is not full WinUI API or binary compatibility.
+> **Status: early development.** The Kotlin XAML foundation and first native WinUI 3 designer shell are implemented. A separate .NET WCL runtime targets Linux desktop and renders a documented WinUI-shaped XAML subset through Avalonia. WCL is Linux-only and is not full WinUI API or binary compatibility; Windows and macOS are outside its product scope.
 
 ## Project structure
 
@@ -28,9 +28,9 @@ The WinUI application uses [Kotlin/WinRT](https://github.com/compose-fluent/kotl
 
 The first shell supports `Window`, `Grid`, `StackPanel`, `Border`, `TextBlock` and `Button`. The app creates its UI programmatically; it edits a XAML document model rather than compiling each edited document into the running designer window.
 
-### WCL Avalonia preview
+### WCL Linux runtime
 
-WCL is developed in its own repository, [KlukvaLab/WCL](https://github.com/KlukvaLab/WCL), checked out here as the `wcl` submodule for local development. It includes secure XAML parsing and an explicit compatibility registry, an Avalonia-independent runtime model (dependency properties, visual tree, layout, resources, templates, routed events and an initial VisualStateManager subset), an Avalonia backend, and a standalone Preview Host.
+WCL is developed in its own repository, [KlukvaLab/WCL](https://github.com/KlukvaLab/WCL), checked out here as the `wcl` submodule for local development. It includes secure XAML parsing and an explicit compatibility registry, an Avalonia-independent core Runtime (dependency properties, visual tree, layout, resources, templates, routed events and an initial VisualStateManager subset), a `Wcl.Render` integration project backed by the third-party Avalonia toolkit, and a Linux desktop Preview Host.
 
 The current preview subset includes `Window`, `Grid`, `StackPanel`, `Border`, `ContentPresenter`, `TextBlock`, `Button`, `CheckBox`, `TextBox`, `ComboBox`, `ItemsControl`, `ListView`, `ScrollViewer`, and a bounded `Button.Flyout` menu subset. Binding supports documented OneWay, OneTime, and constrained TwoWay targets, nested paths, `ElementName`, and `RelativeSource FindAncestor`; templates, styles, resources, and visual states also have deliberately limited coverage. See the [WCL implementation guide](https://github.com/KlukvaLab/WCL/blob/main/README.md) for the exact supported properties and limitations. Run its tests and the interactive visual-state sample with:
 
@@ -40,7 +40,7 @@ dotnet test wcl/Wcl.Tests/Wcl.Tests.csproj
 dotnet run --project wcl/Wcl.PreviewHost -- --xaml wcl/Wcl.PreviewHost/Samples/VisualStates.xaml
 ```
 
-WCL does not load WinUI assemblies, execute arbitrary XAML code, or claim source/API or binary compatibility with WinUI. The Kotlin Designer's `xaml-core` remains the authoritative editable document model. The Kotlin-facing API and Designer ↔ WCL preview protocol are specified in the WCL repository; the runtime bridge is not implemented yet.
+WCL targets Linux desktop only. Windows and macOS are outside its scope. It does not load WinUI assemblies, execute arbitrary XAML code, or claim source/API or binary compatibility with WinUI. The Kotlin Designer's `xaml-core` remains the authoritative editable document model. The Kotlin-facing API and Designer ↔ WCL preview protocol are specified in the WCL repository; the runtime bridge is not implemented yet.
 
 ## Build
 
@@ -73,7 +73,7 @@ The Windows-specific app uses Windows SDK 10.0.26100.0 and Windows App SDK 2.5.1
 
 ## Releases
 
-Version tags matching `v*` run the Windows build and publish a GitHub pre-release with a `winui-kt-windows-x64.zip` test package and SHA-256 checksum. The archive is a raw Kotlin/Native debug build, not an installer or a self-contained MSIX package. It has not been runtime-tested on a clean Windows installation; see `RELEASE-INFO.txt` inside the archive.
+Version tags matching `v*` run the Windows build and publish a GitHub pre-release with a `winui-kt-windows-x64.zip` test package and SHA-256 checksum. The archive is a raw Kotlin/Native debug build, not an installer or a self-contained MSIX package. It has not been runtime-tested on a clean Windows installation; see `RELEASE-INFO.txt` inside the archive. This is the Kotlin Designer release workflow, not a WCL platform target.
 
 ## Next milestones
 

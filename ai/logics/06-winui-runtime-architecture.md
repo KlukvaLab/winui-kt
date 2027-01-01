@@ -1,7 +1,15 @@
-# 06 — WinUI compatibility runtime on Avalonia
+# 06 — Linux-first WCL XAML runtime architecture
 
-- **Status:** accepted target architecture; Runtime foundation and a narrow Avalonia preview path implemented
-- **Last reviewed:** 2026-12-30
+- **Status:** current Linux-only product decision; the original broad WinUI runtime proposal below is superseded
+- **Last reviewed:** 2027-01-01
+
+## Current product decision (2027-01-01)
+
+WCL targets Linux desktop only. It accepts a deliberately limited WinUI-shaped XAML dialect and implements a useful subset of its framework semantics; it is not WinUI 3, does not load `Microsoft.UI.Xaml`, and does not provide WinUI source/API or binary compatibility. Windows and macOS are outside the product scope, not deferred targets.
+
+`Wcl.Render` is the renderer integration module and currently uses Avalonia as a third-party Linux desktop toolkit. The module name does not imply that Avalonia is WCL-authored or WCL-owned. `Wcl.Controls` and `Wcl.Theme` also depend on Avalonia directly today. `Wcl.Runtime`, `Wcl.IR`, and `Wcl.Parser` remain independent of Avalonia where practical. The current CI target is Ubuntu 24.04; graphical-session verification on real Linux desktop environments remains separate from headless/Skia CI.
+
+The original WinUI-oriented architecture exploration below explains which framework semantics WCL borrows as a compatibility reference. Any suggestion of a Windows runtime, Windows CI, or a full WinUI-compatible runtime is superseded by this decision.
 
 ## Context
 
@@ -13,9 +21,9 @@ Avalonia already provides its own control, layout, styling, windowing, and rende
 
 The architectural opportunity is therefore not to port the WinUI graphics renderer. It is to reproduce the WinUI-facing framework semantics that applications depend on, then use Avalonia as the platform and drawing backend.
 
-## Decision proposed
+## Original architecture proposal (scope superseded)
 
-**WCL should be a WinUI-compatible UI runtime whose Avalonia backend owns native windows, input integration, composition primitives, and drawing.** WCL owns the compatibility contract: object model, property semantics, layout behavior, controls, resources, templates, bindings, routed events, and supported visual states.
+**The initial proposal was to build a WinUI-compatible UI runtime with Avalonia responsible for native windows, input integration, composition primitives, and drawing. This was narrowed to a Linux-only WinUI-shaped XAML runtime.** WCL owns the supported-subset contract: object model, property semantics, layout behavior, controls, resources, templates, bindings, routed events, and supported visual states.
 
 Do not start by implementing DirectX, DComposition, or a replacement for the WinUI renderer. Do not assume that mapping a WinUI control name to an Avalonia control makes their appearance or behavior identical.
 
@@ -35,7 +43,7 @@ The intended runtime path is:
               WCL control library
                        |
                        v
-              Avalonia backend adapter
+              Wcl.Render (Avalonia integration)
                        |
                        v
              Avalonia visual / control tree
@@ -44,7 +52,7 @@ The intended runtime path is:
              Avalonia compositor / renderer
                        |
                        v
-                 Linux / Windows
+                  Linux desktop
 
 The WCL runtime model and parser/IR should stay independent of Avalonia wherever practical. Avalonia-specific objects should be created or updated behind a backend boundary.
 
@@ -87,17 +95,17 @@ Build compatibility services above the backend:
 
 Where Avalonia already has equivalent behavior, WCL can adapt to it. Where behavior differs, WCL must preserve the supported WinUI contract instead of silently inheriting Avalonia defaults.
 
-### 4. WinUI-compatible controls and themes
+### 4. WinUI-shaped controls and themes
 
-Build controls around their observable contract, not just their names. A Button, for example, includes content, command/event behavior, focus and keyboard interaction, enabled/disabled states, pointer states, automation semantics, and a visual template.
+Build the supported WinUI-shaped controls around their observable contract, not just their names. A Button, for example, includes content, command/event behavior, focus and keyboard interaction, enabled/disabled states, pointer states, automation semantics, and a visual template.
 
-WCL-owned templates/themes should provide the intended WinUI look on top of Avalonia's templating and drawing facilities. Avalonia's default Fluent theme is a useful development fallback, but it is not a substitute for WinUI's templates or pixel/behavior parity.
+WCL-owned templates/themes should provide the intended familiar visual language on top of Avalonia's templating and drawing facilities. Avalonia's default Fluent theme is a useful development fallback, but it is not a substitute for WinUI's templates or pixel/behavior parity.
 
 Use Avalonia templated controls and control themes where practical. Use custom drawing only where a template cannot express the required visual behavior or performance characteristics.
 
-### 5. Avalonia backend
+### 5. Linux renderer integration (`Wcl.Render`)
 
-The backend should be responsible for:
+The renderer integration should be responsible for:
 
 - creating and managing Avalonia top-level windows;
 - mapping WCL visual nodes to Avalonia controls or custom visuals;
@@ -106,7 +114,7 @@ The backend should be responsible for:
 - implementing supported WCL transforms/animations with Avalonia facilities;
 - exposing diagnostics when a WinUI semantic cannot be represented faithfully.
 
-The backend should not become the owner of the XAML document model or of WinUI property semantics.
+The renderer integration should not become the owner of the XAML document model or of WinUI property semantics.
 
 ## Compatibility levels: define the promise
 
@@ -116,7 +124,7 @@ There are materially different goals. They must not be conflated:
 2. **Source API compatibility** — let application source code compile against WCL-provided APIs shaped like `Microsoft.UI.Xaml.*`. This requires compatible public types, inheritance, members, events, properties, and signatures, and is a substantially larger project.
 3. **Binary/ABI compatibility** — load existing WinUI binaries and generated artifacts without recompilation. This would additionally involve Windows Runtime/COM ABI, metadata, generated XAML artifacts, and Windows-specific dependencies. It is not a current project goal and must not be implied by the XAML preview milestone.
 
-The first practical target should be a documented XAML subset plus an explicit WCL application API. Source-level namespace compatibility can be evaluated after the object model stabilizes. Binary compatibility is out of scope unless a separate feasibility study justifies it.
+The practical target is a documented Linux XAML subset plus an explicit WCL application API. Source-level namespace compatibility can be evaluated after the object model stabilizes. Binary compatibility is out of scope unless a separate feasibility study justifies it.
 
 ## Suggested implementation sequence
 
@@ -153,3 +161,8 @@ As of 2026-12-30, WCL has a working standalone PreviewHost. `Wcl.Runtime` provid
 - [Microsoft: Visual layer overview](https://learn.microsoft.com/en-us/windows/apps/develop/composition/visual-layer)
 - [Avalonia: Templated controls](https://docs.avaloniaui.net/docs/custom-controls/templated-controls)
 - [Avalonia: Control themes](https://docs.avaloniaui.net/docs/styling/control-themes)
+
+
+## Platform non-goals
+
+No Windows or macOS backend, CI matrix, native window integration, WinUI ABI implementation, or cross-platform release promise is planned. The existing WinUI concepts are a source of XAML shape and observable framework semantics, not an instruction to reproduce Windows internals. Linux desktop correctness is the product acceptance target.

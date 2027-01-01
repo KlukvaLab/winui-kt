@@ -1,11 +1,11 @@
 # 01 — Module boundaries
 
-- **Status:** implemented module boundaries; WCL runtime prototype is active and remains separate from the Kotlin Designer
-- **Last reviewed:** 2026-12-30
+- **Status:** current module boundaries; WCL is a Linux-only runtime and remains separate from the Kotlin Designer
+- **Last reviewed:** 2027-01-01
 
 ## Context
 
-The Designer needs a reusable XAML editing model, editing operations that can be tested without a UI, and a Windows-native application surface. WCL adds a separate Linux-capable preview/runtime track. Keeping these responsibilities separate allows the document core to remain portable while WinUI remains the native Windows frontend and Avalonia supplies a cross-platform rendering backend for WCL.
+The Designer needs a reusable XAML editing model, editing operations that can be tested without a UI, and a Windows-native application surface. WCL adds a separate Linux-only preview/runtime track. Keeping these responsibilities separate allows the document core to remain portable, WinUI to remain the Designer's Windows frontend, and WCL to remain a Linux-only runtime. WCL uses the third-party Avalonia toolkit for Linux windowing and rendering; it does not target Windows or macOS.
 
 ## Current Kotlin structure
 
@@ -56,21 +56,21 @@ WCL is a side-by-side .NET solution under `wcl/`; it does not currently replace 
 - `Wcl.Compat` — explicit supported-type and compatibility metadata registry.
 - `Wcl.Runtime` — backend-neutral dependency properties, visual tree, layout, resources, binding, routed events, templates and visual states.
 - `Wcl.Controls` — Avalonia-backed controls and extension points (`WclButton`, `WclTextBox`, menu flyout item variants).
-- `Wcl.Avalonia` — maps the current WCL IR subset into Avalonia controls and hosts window-level input dispatch.
+- `Wcl.Render` — integrates the current WCL IR and Runtime with the Linux rendering stack; its current implementation uses the third-party Avalonia toolkit.
 - `Wcl.Theme` — WCL light/dark resource tokens and theme setup.
-- `Wcl.PreviewHost` — standalone desktop preview executable.
-- `Wcl.Tests` — parser and Avalonia headless tests.
+- `Wcl.PreviewHost` — standalone Linux desktop preview executable.
+- `Wcl.Tests` — parser, Runtime, renderer and Preview Host headless tests.
 
 Current project references:
 
-- `Wcl.PreviewHost` -> `Wcl.Parser`, `Wcl.Avalonia`, `Wcl.Theme`.
+- `Wcl.PreviewHost` -> `Wcl.Parser`, `Wcl.Render`, `Wcl.Theme`.
 - `Wcl.Parser` -> `Wcl.IR`.
-- `Wcl.Avalonia` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`, `Wcl.Runtime`.
+- `Wcl.Render` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`, `Wcl.Runtime`.
 - `Wcl.Compat` -> `Wcl.IR`.
 - `Wcl.Controls` -> Avalonia.
 - `Wcl.Theme` -> Avalonia, `Wcl.Controls`.
 
-`Wcl.Tests` references the parser and Avalonia backend. Keep the parser and IR free of Avalonia types. `Wcl.Controls` is currently Avalonia-specific; it is not yet the platform-independent WinUI control API envisioned by the target architecture in note 06.
+`Wcl.Tests` references the parser and Linux renderer integration. Keep the parser and IR free of Avalonia types. `Wcl.Controls` currently wraps Avalonia controls; this is intentional for the Linux renderer and is not a platform-independent WinUI control API.
 
 ## Dependency direction and integration boundary
 
@@ -86,6 +86,6 @@ A future Designer-to-WCL connection needs an explicit, versioned request/respons
 
 ## Planned, not implemented
 
-The longer-term WCL architecture is to implement WinUI-facing framework semantics above an Avalonia backend. A clean split between platform-independent WCL runtime contracts and Avalonia-specific controls/backend may require new projects or moving types out of the current `Wcl.Controls` project. Do not create those projects merely to match the architecture note; first establish concrete APIs and tests for a milestone.
+WCL is a Linux-only WinUI-shaped XAML runtime. `Wcl.Runtime`, `Wcl.IR`, and `Wcl.Parser` remain toolkit-independent where practical, while `Wcl.Render`, `Wcl.Controls`, and `Wcl.Theme` currently use Avalonia. This dependency is acknowledged rather than hidden: the `Wcl.Render` name denotes WCL's rendering integration, not ownership of Avalonia. Windows and macOS are not planned targets.
 
 The README mentions `designer-ui` and `preview-engine` as possible future responsibilities. They are not included Gradle modules today.

@@ -1,15 +1,15 @@
-# 05 — WCL Avalonia runtime prototype
+# 05 — WCL Linux runtime
 
-- **Status:** working Avalonia preview prototype; runtime, templates, theme-aware resources and a bounded visual-state subset are implemented
-- **Last reviewed:** 2026-12-31
+- **Status:** working Linux desktop XAML runtime prototype; renderer integration, runtime, templates, theme-aware resources and a bounded visual-state subset are implemented
+- **Last reviewed:** 2027-01-01
 
 ## Context
 
-The Designer's XAML model and editing state are Kotlin Multiplatform code, while the WinUI 3 shell is Windows-specific. A separate .NET runtime provides a Linux desktop preview without porting the WinUI renderer or introducing Avalonia dependencies into the Kotlin document model.
+The Designer's XAML model and editing state are Kotlin Multiplatform code, while the WinUI 3 shell is Windows-specific. A separate .NET runtime provides a Linux desktop preview without porting the WinUI renderer or introducing Avalonia dependencies into the Kotlin document model. Linux desktop is WCL's only supported platform; Windows and macOS are outside its scope.
 
 The first milestone deliberately validates the entire narrow path:
 
-    XAML -> Wcl.Parser -> Wcl.IR -> Wcl.Compat -> Wcl.Avalonia -> Avalonia Window
+    XAML -> Wcl.Parser -> Wcl.IR -> Wcl.Compat -> Wcl.Render -> Linux desktop window (through Avalonia)
 
 It is a proof that a supported XAML subset can become a real interactive Avalonia window. It is not yet a general WinUI runtime.
 
@@ -19,24 +19,24 @@ WCL is a side-by-side .NET solution under `wcl/`:
 
 Project references in the current solution:
 
-- `Wcl.PreviewHost` -> `Wcl.Parser`, `Wcl.Avalonia`, `Wcl.Theme`.
+- `Wcl.PreviewHost` -> `Wcl.Parser`, `Wcl.Render`, `Wcl.Theme`.
 - `Wcl.Parser` -> `Wcl.IR`.
-- `Wcl.Avalonia` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`, `Wcl.Runtime`.
+- `Wcl.Render` -> `Wcl.IR`, `Wcl.Compat`, `Wcl.Controls`, `Wcl.Runtime`.
 - `Wcl.Compat` -> `Wcl.IR`.
 - `Wcl.Controls` -> Avalonia.
 - `Wcl.Theme` -> Avalonia, `Wcl.Controls`.
-- `Wcl.PreviewHost` is a standalone executable; the Kotlin Designer is not yet connected.
+- `Wcl.PreviewHost` is a standalone Linux desktop executable; the Kotlin Designer is not yet connected.
 - `Wcl.IR` owns the data-only document model and source coordinates.
 - `Wcl.Parser` parses the supported XML/XAML subset into IR and rejects DTD/external entity processing.
 - `Wcl.Compat` owns the explicit supported-type/property/event registry.
 - `Wcl.Runtime` provides backend-neutral dependency properties, visual-tree/layout contracts, resources, bindings, routed events, templates and visual states.
 - `Wcl.Controls` provides Avalonia-backed control types and extension points, including Button, TextBox and menu flyout item variants.
-- `Wcl.Avalonia` creates Avalonia controls using public APIs.
+- `Wcl.Render` creates Avalonia controls using public APIs.
 - `Wcl.Theme` sets light/dark theme variants and WCL resource tokens.
-- `Wcl.PreviewHost` is a standalone executable; the Kotlin Designer is not yet connected.
-- `Wcl.Tests` contains parser and headless Avalonia tests.
+- `Wcl.PreviewHost` is a standalone Linux desktop executable; the Kotlin Designer is not yet connected.
+- `Wcl.Tests` contains parser, Runtime and headless Linux renderer tests.
 
-The solution targets `net10.0`; package versions are centrally managed. Avalonia packages are currently pinned to `12.2.2`. Third-party copyright and license notices for Avalonia and the WinUI compatibility reference are in `wcl/THIRD-PARTY-NOTICES.md`; this is not yet a complete transitive dependency inventory.
+The solution targets `net10.0`; the supported runtime target is Linux desktop, with CI pinned to Ubuntu 24.04. Package versions are centrally managed. Avalonia packages are currently pinned to `12.2.2`. Third-party copyright and license notices for Avalonia and the WinUI compatibility reference are in `wcl/THIRD-PARTY-NOTICES.md`; this is not yet a complete transitive dependency inventory.
 
 ## Current subset
 
@@ -68,7 +68,7 @@ The parser is data-only. Event execution is opt-in through an injected resolver;
 
 ## Verification
 
-The Avalonia runtime builder reports fatal `BuildRuntimeWindow` failures to the optional `IWclRuntimeDiagnosticSink` as `WCLBLD001` (error severity), preserving the original exception and available `WclException` source coordinates; sink failures are contained. The builder still rethrows, so callers cannot accidentally treat a partial tree as successful. Parsing occurs before this boundary and continues to return source-aware `WclException` failures directly. PreviewHost catches file-load, parse and build failures during startup and opens a fallback error window. It now creates a per-session UTF-8 log, trying `Logs` beside the application, then the platform user-state directory, then the system temp directory; Linux follows `$XDG_STATE_HOME` (when absolute) or `~/.local/state`, while Windows uses LocalAppData. If all file locations fail, it falls back to stderr. Runtime diagnostics are routed into the log, and Avalonia UI-dispatcher, process-level unhandled and unobserved-task exceptions are recorded. An unhandled UI-dispatcher exception now atomically enters the fatal host state, logs the exception, replaces the preview with a fatal error window and closes the potentially inconsistent preview window. Process-level unhandled exceptions remain log-only because the process may already be terminating.
+The Avalonia runtime builder reports fatal `BuildRuntimeWindow` failures to the optional `IWclRuntimeDiagnosticSink` as `WCLBLD001` (error severity), preserving the original exception and available `WclException` source coordinates; sink failures are contained. The builder still rethrows, so callers cannot accidentally treat a partial tree as successful. Parsing occurs before this boundary and continues to return source-aware `WclException` failures directly. PreviewHost catches file-load, parse and build failures during startup and opens a fallback error window. It now creates a per-session UTF-8 log, trying `Logs` beside the application, then the platform user-state directory, then the system temp directory; Linux follows `$XDG_STATE_HOME` (when absolute) or `~/.local/state`. If all file locations fail, it falls back to stderr. Runtime diagnostics are routed into the log, and Avalonia UI-dispatcher, process-level unhandled and unobserved-task exceptions are recorded. An unhandled UI-dispatcher exception now atomically enters the fatal host state, logs the exception, replaces the preview with a fatal error window and closes the potentially inconsistent preview window. Process-level unhandled exceptions remain log-only because the process may already be terminating.
 
 The current test suite covers parser diagnostics, runtime property/value-source behavior, layout, resources, bindings and cleanup, templates, visual states, control projections, and Avalonia headless interaction. CheckBox supports nullable `IsChecked`, three-state mode, indeterminate visuals, and nullable TwoWay binding. Binding is one-way by default and supports explicit `OneWay`, `OneTime`, and constrained `TwoWay` modes. TwoWay targets are `TextBox.Text`, `CheckBox.IsChecked`, `ComboBox.SelectedIndex`, and `ListView.SelectedIndex`; write-back requires a public source setter. TwoWay conversion to enum source properties accepts case-insensitive declared names and exact declared numeric values; typed numeric values must survive conversion to the enum underlying type and back unchanged, so fractional values that would round to a declared member are rejected. Undefined numeric enum values are also rejected without mutating the source. TextBox scalar write-back uses invariant numeric syntax without thousands separators; changing `CurrentCulture` does not change parsing. Empty/whitespace text maps to null for nullable value types, malformed, overflowing, or underflowing values that would turn non-zero input into zero leave the source unchanged, and non-finite float/double values are rejected. Typed numeric-to-numeric conversions are rejected when a round trip to the original type changes the value. OneTime snapshots after initial tree/namescope/DataContext assembly. Scalar `FallbackValue` and `TargetNullValue` (including `{x:Null}`) are supported. TextBlock/TextBox `Text` bindings also support `StringFormat` using .NET composite formatting and the current culture; formatting runs after fallback/null resolution and follows live source updates. `StringFormat` is rejected for TwoWay because arbitrary formatting has no inverse conversion. Invalid formats and non-textual target usage are rejected. Binding sources include DataContext, namescope-backed `ElementName`, and visual-ancestor `RelativeSource FindAncestor`; current target coverage is documented in `wcl/README.md` and `wcl/Wcl.Runtime/README.md`.
 
@@ -98,9 +98,9 @@ These checks validate the prototype only. They do not prove broad WinUI API comp
 Runtime binding lifecycle: `FrameworkElement.DisposeBindings()` recursively detaches registered binding expressions. The Avalonia runtime builder calls it when its Window closes so long-lived application resource dictionaries do not retain closed runtime trees through DynamicResource subscriptions.
 
 
-Kotlin/Native host direction: the application is a shared library (`.so` on Linux; `.dll` on Windows), loaded by WCL as the process host. The architecture proposal now defines a negotiated Window management Host ABI capability: opaque WCL-owned window handles, title and PNG icon operations, show/hide/close, close lifecycle notifications, and explicit UI-thread dispatch rules. This is a proposal only; no ABI or loader implementation is claimed. See `wcl/docs/architecture/kotlin-application-host.md`.
+Kotlin/Native host direction: the Linux application is a shared library (`.so`), loaded by WCL as the process host. The architecture proposal now defines a negotiated Window management Host ABI capability: opaque WCL-owned window handles, title and PNG icon operations, show/hide/close, close lifecycle notifications, and explicit UI-thread dispatch rules. This is a proposal only; no ABI or loader implementation is claimed. See `wcl/docs/architecture/kotlin-application-host.md`.
 
-Kotlin/Native ABI follow-up: `wcl/docs/abi/wcl-application-abi-v0.h` now records the proposed C table and callback structs, fixed-width status/handle types, length-delimited UTF-8/byte spans, struct-size negotiation, capability bits and window calls. `wcl/docs/abi/poc-linux` builds a Kotlin/Native 2.4.0 `.so`, resolves `wcl_app_start` from a C host with `dlopen`/`dlsym`, and validates struct exchange plus null/undersized/version-mismatch rejection on Linux x86-64. The POC deliberately does not `dlclose`; runtime unload safety and Windows compatibility remain unproven. No WCL loader or runtime ABI integration has been implemented.
+Kotlin/Native ABI follow-up: `wcl/docs/abi/wcl-application-abi-v0.h` now records the proposed C table and callback structs, fixed-width status/handle types, length-delimited UTF-8/byte spans, struct-size negotiation, capability bits and window calls. `wcl/docs/abi/poc-linux` builds a Kotlin/Native 2.4.0 `.so`, resolves `wcl_app_start` from a C host with `dlopen`/`dlsym`, and validates struct exchange plus null/undersized/version-mismatch rejection on Linux x86-64. The POC deliberately does not `dlclose`; runtime unload safety and additional Linux architecture support remain unproven. Windows is outside the WCL product scope. No WCL loader or runtime ABI integration has been implemented.
 
 
 ### IsHitTestVisible initial support (2026-12-30)
@@ -110,7 +110,7 @@ Added the backend-neutral `FrameworkElement.IsHitTestVisible` dependency propert
 
 ### ClipToBounds initial support (2026-12-30)
 
-Added `FrameworkElement.ClipToBounds` as a Runtime dependency property (default `false`) and synchronized it to native Avalonia controls. XAML literals, OneWay/OneTime bindings, TemplateBinding, DynamicResource and Style setters are supported across the current FrameworkElement surface. The root `WclAvaloniaPresenter` remains an always-clipping window viewport; this is intentionally independent from the root Runtime element's own clipping flag. Added a regression test; all 467 Wcl.Tests pass. Pixel-level clipping behavior still needs desktop/Skia verification.
+Added `FrameworkElement.ClipToBounds` as a Runtime dependency property (default `false`) and synchronized it to native Avalonia controls. XAML literals, OneWay/OneTime bindings, TemplateBinding, DynamicResource and Style setters are supported across the current FrameworkElement surface. The root `WclRenderPresenter` remains an always-clipping window viewport; this is intentionally independent from the root Runtime element's own clipping flag. Added a regression test; all 467 Wcl.Tests pass. Pixel-level clipping behavior still needs desktop/Skia verification.
 
 
 ### RenderTransform initial support (2026-12-30)
@@ -399,7 +399,7 @@ Regression coverage exercises native-property synchronization, direct literal/St
 
 ### Window.Title OneWay / OneTime binding (2026-12-31)
 
-Extended the Avalonia `BuildRuntimeWindow` path so `Window.Title` can use a data-only `{Binding ...}` expression. The binding is anchored to the root Runtime visual rather than the native Avalonia Window, allowing it to share the normal Runtime binding lifecycle and be disposed by `DisposeRuntimeTree` on Window close. OneWay (default) supports the root visual's DataContext and ElementName sources; OneTime is deferred until the initial Runtime tree, DataContext and namescope are assembled. Values are converted using the builder's invariant string conversion and null becomes an empty title.
+Extended the Avalonia `BuildRuntimeWindow` path so `Window.Title` can use a data-only `{Binding ...}` expression. The binding is anchored to the root Runtime visual rather than the native Linux desktop window (through Avalonia), allowing it to share the normal Runtime binding lifecycle and be disposed by `DisposeRuntimeTree` on Window close. OneWay (default) supports the root visual's DataContext and ElementName sources; OneTime is deferred until the initial Runtime tree, DataContext and namescope are assembled. Values are converted using the builder's invariant string conversion and null becomes an empty title.
 
 The native Window itself remains outside the namescope. Consequently Window.Title rejects TwoWay, RelativeSource FindAncestor, TemplateBinding, ElementName references to the Window root itself, and usage without a Runtime root visual. Regression coverage verifies initial and live DataContext updates, ElementName updates, OneTime snapshot behavior, teardown after close, and all unsupported cases. Verification on 2026-12-31: `dotnet build Wcl.sln --no-restore -m:1` completed with 0 warnings / 0 errors; `Wcl.Tests` 616/616; `Wcl.SkiaTests` 21/21; `git diff --check` passes. WCL implementation commit: `9d0efb5` (`feat(runtime): bind window title in runtime windows`).
 
@@ -470,7 +470,7 @@ Extended the attached `FocusManager.IsSpatialNavigationOccluder` property from B
 
 ### `x:Bind` compiler boundary audit (2026-12-31)
 
-Audited the current Kotlin XAML model, .NET WCL parser/IR/runtime and build graphs. The repository has no existing compile-time XAML generator or MSBuild integration; `xaml-core` preserves XML attributes as strings, while `Wcl.Parser` builds the runtime-oriented IR consumed by `Wcl.Avalonia`. Documented a separate .NET/Roslyn compiler pipeline and a deliberately narrow first slice in `ai/logics/07-xbind-compiler-design.md`. This is an architecture milestone, not an `x:Bind` implementation. The audit also identified literal-only transform component values inside transform property elements as a separate remaining runtime Binding gap; immutable transform records mean live support needs a replacement/observable model rather than mutation.
+Audited the current Kotlin XAML model, .NET WCL parser/IR/runtime and build graphs. The repository has no existing compile-time XAML generator or MSBuild integration; `xaml-core` preserves XML attributes as strings, while `Wcl.Parser` builds the runtime-oriented IR consumed by `Wcl.Render`. Documented a separate .NET/Roslyn compiler pipeline and a deliberately narrow first slice in `ai/logics/07-xbind-compiler-design.md`. This is an architecture milestone, not an `x:Bind` implementation. The audit also identified literal-only transform component values inside transform property elements as a separate remaining runtime Binding gap; immutable transform records mean live support needs a replacement/observable model rather than mutation.
 
 ### Transform component OneWay / OneTime Binding (2026-12-31)
 
@@ -823,3 +823,8 @@ Verification on 2027-01-01: Release solution build completed with 0 warnings / 0
 Changed `WclItemsSourceView` item observers from one shared method-group delegate to per-item subscription tokens. The view tracks the active token for each source object; detachment clears the active map and deactivates each token before invoking application-defined event-remove accessors. Each token validates its own active state and sender before forwarding notifications, so a custom event accessor that refuses removal can leave only an inert stale delegate. Re-adding the same object creates a distinct active token, avoiding duplicate refreshes from an earlier rejected removal. Tokens keep only a weak reference to the view, preventing a stale handler retained by a source item from keeping the view alive. Added regressions for collection removal/re-addition, observable source replacement, static snapshot replacement, and an item whose event-remove accessor always throws. The new tests reproduced the stale-callback defect against the old shared delegate implementation.
 
 Verification on 2027-01-01: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 775/775 and `Wcl.SkiaTests` passed 21/21; `git diff --check` passed. WCL implementation, regression tests and docs committed and pushed as `89c47b6daba542365cf8491a33e33e005703ad22` (`fix(runtime): isolate stale item observers`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.
+
+
+### Linux-only direction and Wcl.Render rename (2027-01-01)
+
+WCL's product target is Linux desktop only. The WinUI relationship is a deliberately bounded XAML dialect and framework-semantics reference; WCL does not attempt to load WinUI, reproduce Windows composition, or support Windows/macOS as runtime targets. The rendering project was renamed from `Wcl.Avalonia` to `Wcl.Render` (assembly and namespace included), and its entry points are now `WclRenderBuilder` / `WclRenderPresenter`. Avalonia remains an explicit third-party dependency. `Wcl.Controls` and `Wcl.Theme` still depend directly on Avalonia, so the toolkit is not yet isolated to a single project. CI now runs the full solution build and test suites on Ubuntu 24.04; real graphical-session checks remain a separate Linux acceptance task. See `wcl/docs/architecture/linux-desktop-validation.md`.
