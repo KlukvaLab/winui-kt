@@ -1,6 +1,7 @@
 package io.github.klukvalab.winui.xaml
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
 
 class XamlSerializerTest {
@@ -63,4 +64,17 @@ class XamlSerializerTest {
             XamlSerializer.serialize(document),
         )
     }
+
+    @Test
+    fun elementIdentityIsInMemoryOnlyAndDoesNotAffectSerializedXaml() {
+        val firstParse = XamlParser.parse("<Grid><Button Content=\"Run\" /></Grid>")
+        val firstId = firstParse.root.children.filterIsInstance<XamlElement>().single().id
+        val serialized = XamlSerializer.serialize(firstParse)
+        val secondParse = XamlParser.parse(serialized)
+        val secondId = secondParse.root.children.filterIsInstance<XamlElement>().single().id
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(serialized, XamlSerializer.serialize(secondParse))
+    }
+
 }

@@ -1,11 +1,10 @@
 package io.github.klukvalab.winui.xaml
 
 /**
- * A positional path through element children. Indices count only XamlElement
- * children; text, comments and processing instructions do not affect them.
- *
- * Paths are intended for short-lived editor selections. A later stable-node
- * identity layer can replace them without changing the document model.
+ * A positional view of an element's current location. Indices count only
+ * XamlElement children; text, comments and processing instructions do not
+ * affect them. Use [XamlElementId] for persistent editor selection because
+ * paths change when siblings are inserted or removed.
  */
 data class XamlElementPath(val indices: List<Int> = emptyList()) {
     init {
@@ -22,6 +21,14 @@ data class XamlElementPath(val indices: List<Int> = emptyList()) {
 object XamlTreeEditor {
     fun elementAt(document: XamlDocument, path: XamlElementPath): XamlElement =
         findElement(document.root, path.indices, depth = 0)
+
+    /** Returns the current element for an identity, or null when that node was removed. */
+    fun elementById(document: XamlDocument, id: XamlElementId): XamlElement? =
+        findElementById(document.root, id)
+
+    /** Resolves a stable identity to its current positional path. */
+    fun pathOf(document: XamlDocument, id: XamlElementId): XamlElementPath? =
+        findPath(document.root, id, XamlElementPath())
 
     fun setAttribute(
         document: XamlDocument,
@@ -59,17 +66,25 @@ object XamlTreeEditor {
         parentPath: XamlElementPath,
         elementIndex: Int,
         element: XamlElement,
-    ): XamlDocument = updateElement(document.root, parentPath.indices, depth = 0) { parent ->
-        val elementPositions = parent.children.withIndex().filter { it.value is XamlElement }
-        require(elementIndex in 0..elementPositions.size) {
-            "Element insertion index $elementIndex is outside 0..${elementPositions.size}"
+    ): XamlDocument {
+        val documentIds = collectElementIds(document.root)
+        val insertedIds = collectElementIds(element)
+        require(documentIds.none(insertedIds::contains)) {
+            "The inserted subtree reuses an XAML element identity already present in the document"
         }
-        val rawIndex = elementPositions.getOrNull(elementIndex)?.index ?: parent.children.size
-        val updatedChildren = parent.children.toMutableList().apply {
-            add(rawIndex, element)
-        }
-        parent.copy(children = updatedChildren)
-    }.let { document.copy(root = it) }
+
+        return updateElement(document.root, parentPath.indices, depth = 0) { parent ->
+            val elementPositions = parent.children.withIndex().filter { it.value is XamlElement }
+            require(elementIndex in 0..elementPositions.size) {
+                "Element insertion index $elementIndex is outside 0..${elementPositions.size}"
+            }
+            val rawIndex = elementPositions.getOrNull(elementIndex)?.index ?: parent.children.size
+            val updatedChildren = parent.children.toMutableList().apply {
+                add(rawIndex, element)
+            }
+            parent.copy(children = updatedChildren)
+        }.let { document.copy(root = it) }
+    }
 
     fun removeElement(
         document: XamlDocument,
@@ -87,6 +102,42 @@ object XamlTreeEditor {
         }
         parent.copy(children = updatedChildren)
     }.let { document.copy(root = it) }
+
+    private fun findElementById(current: XamlElement, id: XamlElementId): XamlElement? {
+        if (current.id == id) return current
+        current.children.filterIsInstance<XamlElement>().forEach { child ->
+            findElementById(child, id)?.let { return it }
+        }
+        return null
+    }
+
+    private fun findPath(
+        current: XamlElement,
+        id: XamlElementId,
+        path: XamlElementPath,
+    ): XamlElementPath? {
+        if (current.id == id) return path
+        var elementIndex = 0
+        current.children.forEach { child ->
+            if (child is XamlElement) {
+                findPath(child, id, path.child(elementIndex))?.let { return it }
+                elementIndex++
+            }
+        }
+        return null
+    }
+
+    private fun collectElementIds(root: XamlElement): Set<XamlElementId> {
+        val ids = mutableSetOf<XamlElementId>()
+        fun collect(element: XamlElement) {
+            require(ids.add(element.id)) {
+                "The XAML tree contains duplicate element identities"
+            }
+            element.children.filterIsInstance<XamlElement>().forEach(::collect)
+        }
+        collect(root)
+        return ids
+    }
 
     private fun findElement(
         current: XamlElement,

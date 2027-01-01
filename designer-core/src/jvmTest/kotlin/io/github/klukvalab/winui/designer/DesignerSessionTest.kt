@@ -1,6 +1,7 @@
 package io.github.klukvalab.winui.designer
 
 import io.github.klukvalab.winui.xaml.XamlElementPath
+import io.github.klukvalab.winui.xaml.XamlTreeEditor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -110,4 +111,22 @@ class DesignerSessionTest {
         assertEquals(listOf("Window", "Grid"), session.treeEntries().map { it.localName })
         assertEquals("Grid", session.selectedType)
     }
+
+    @Test
+    fun visualTreeEntriesExposeStableIdsAndSessionSelectionUsesThem() {
+        val session = DesignerSession()
+        val heading = session.treeEntries().first { entry ->
+            XamlTreeEditor.elementById(session.document, entry.nodeId)
+                ?.attribute("Name", "http://schemas.microsoft.com/winfx/2006/xaml")?.value == "Heading"
+        }
+
+        session.select(heading.nodeId)
+        val selectedId = session.selectedNodeId
+        session.applyProperties("Greeting", "Welcome")
+
+        assertEquals(selectedId, session.selectedElement.id)
+        assertEquals(selectedId, session.treeEntries().single { it.isSelected }.nodeId)
+        assertEquals(XamlElementPath(listOf(0, 0, 0)), session.selectedPath)
+    }
+
 }

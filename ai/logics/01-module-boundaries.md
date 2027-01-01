@@ -33,7 +33,7 @@ Owns DesignerSession and the platform-independent editing workflow:
 - reading and applying the currently supported properties;
 - loading and serializing XAML.
 
-It depends on xaml-core and must remain usable without WinUI. UI controls should call this API instead of duplicating document-editing logic.
+It depends on xaml-core and must remain usable without WinUI. It owns selected `XamlElementId` state; positional `XamlElementPath` values are derived for current Visual Tree operations. UI controls should call this API instead of duplicating document-editing logic.
 
 ### designer-app
 

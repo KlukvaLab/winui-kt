@@ -828,3 +828,10 @@ Verification on 2027-01-01: Release solution build completed with 0 warnings / 0
 ### Linux-only direction and Wcl.Render rename (2027-01-01)
 
 WCL's product target is Linux desktop only. The WinUI relationship is a deliberately bounded XAML dialect and framework-semantics reference; WCL does not attempt to load WinUI, reproduce Windows composition, or support Windows/macOS as runtime targets. The rendering project was renamed from `Wcl.Avalonia` to `Wcl.Render` (assembly and namespace included), and its entry points are now `WclRenderBuilder` / `WclRenderPresenter`. Avalonia remains an explicit third-party dependency. `Wcl.Controls` and `Wcl.Theme` still depend directly on Avalonia, so the toolkit is not yet isolated to a single project. CI now runs the full solution build and test suites on Ubuntu 24.04; real graphical-session checks remain a separate Linux acceptance task. See `wcl/docs/architecture/linux-desktop-validation.md`.
+
+
+### Duplicate XAML property-element declarations (2027-01-01)
+
+`WclXamlParser` now rejects a second property-element declaration for the same owner/property pair, while allowing different properties on the same owner. The generic guard does not replace the specialized validation paths for `VisualStateManager.VisualStateGroups` and `DataTemplate.Resources`. The diagnostic identifies the second declaration's source location. Added regressions for duplicate `Grid.RowDefinitions`, `Button.ContentTemplate`, and `Window.Resources`, plus a positive case for distinct Grid row/column definitions.
+
+Verification on 2027-01-01: Release solution build completed with 0 warnings / 0 errors; `Wcl.Tests` passed 779/779 and `Wcl.SkiaTests` passed 21/21; `git diff --check` passed. WCL implementation, parser tests, README and PLAN committed and pushed as `465458902250588ec2013e409e01df149b9654a9` (`fix(parser): reject duplicate property elements`) to `logic/listview-gridview-runtime`. Local verification only; GitHub-hosted Actions was not checked.

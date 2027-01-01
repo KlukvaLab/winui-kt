@@ -104,7 +104,7 @@ class DesignerShell(
                 content = "${"  ".repeat(entry.depth)}${entry.localName}" +
                     if (entry.isSelected) "  •" else ""
                 click.add(RoutedEventHandler { _, _ ->
-                    session.select(entry.path)
+                    session.select(entry.nodeId)
                     rebuild()
                 })
             })

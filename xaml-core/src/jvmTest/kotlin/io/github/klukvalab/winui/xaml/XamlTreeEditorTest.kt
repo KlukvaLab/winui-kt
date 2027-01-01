@@ -1,6 +1,7 @@
 package io.github.klukvalab.winui.xaml
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -76,4 +77,84 @@ class XamlTreeEditorTest {
             )
         }
     }
+
+    @Test
+    fun stableElementIdentityResolvesAfterSiblingInsertionAndAttributeEdits() {
+        val document = XamlParser.parse(
+            """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Grid><Button Content="Run" /><TextBlock Text="Selected" /></Grid></Window>""",
+        )
+        val selectedPath = XamlElementPath(listOf(0, 1))
+        val selectedId = XamlTreeEditor.elementAt(document, selectedPath).id
+
+        val withAttribute = XamlTreeEditor.setAttribute(
+            document,
+            selectedPath,
+            XamlAttribute(XamlName("Tag"), "preserve-id"),
+        )
+        val withNewSibling = XamlTreeEditor.insertElement(
+            withAttribute,
+            XamlElementPath(listOf(0)),
+            0,
+            XamlElement(XamlName("TextBlock")),
+        )
+
+        assertEquals(XamlElementPath(listOf(0, 2)), XamlTreeEditor.pathOf(withNewSibling, selectedId))
+        assertEquals(selectedId, XamlTreeEditor.elementById(withNewSibling, selectedId)?.id)
+        assertEquals("Selected", XamlTreeEditor.elementById(withNewSibling, selectedId)?.attribute("Text")?.value)
+        assertEquals("preserve-id", XamlTreeEditor.elementAt(withNewSibling, XamlElementPath(listOf(0, 2))).attribute("Tag")?.value)
+
+        val withoutEarlierSibling = XamlTreeEditor.removeElement(
+            withNewSibling,
+            XamlElementPath(listOf(0)),
+            0,
+        )
+        assertEquals(XamlElementPath(listOf(0, 1)), XamlTreeEditor.pathOf(withoutEarlierSibling, selectedId))
+        assertEquals(selectedId, XamlTreeEditor.elementById(withoutEarlierSibling, selectedId)?.id)
+    }
+
+    @Test
+    fun rejectsInsertionThatWouldDuplicateElementIdentities() {
+        val document = XamlParser.parse(
+            """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Grid><Button /></Grid></Window>""",
+        )
+        val existing = XamlTreeEditor.elementAt(document, XamlElementPath(listOf(0, 0)))
+
+        val exception = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            XamlTreeEditor.insertElement(document, XamlElementPath(listOf(0)), 0, existing)
+        }
+
+        assertTrue(exception.message.orEmpty().contains("identity already present"))
+    }
+
+    @Test
+    fun rejectsInsertionSubtreesWithRepeatedElementIdentities() {
+        val document = XamlParser.parse("<Grid />")
+        val original = XamlElement(XamlName("Button"))
+        val subtreeWithRepeatedId = XamlElement(
+            XamlName("StackPanel"),
+            children = listOf(original, original.copy(name = XamlName("TextBlock"))),
+        )
+
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            XamlTreeEditor.insertElement(document, XamlElementPath(), 0, subtreeWithRepeatedId)
+        }
+
+        assertTrue(exception.message.orEmpty().contains("duplicate element identities"))
+    }
+
+    @Test
+    fun parsedElementsReceiveDistinctStableIdentities() {
+        val document = XamlParser.parse(
+            """<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Grid><Button /><TextBlock /></Grid></Window>""",
+        )
+        val ids = listOf(
+            document.root.id,
+            document.root.children.filterIsInstance<XamlElement>()[0].id,
+            document.root.children.filterIsInstance<XamlElement>()[0].children.filterIsInstance<XamlElement>()[0].id,
+            document.root.children.filterIsInstance<XamlElement>()[0].children.filterIsInstance<XamlElement>()[1].id,
+        )
+
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
 }

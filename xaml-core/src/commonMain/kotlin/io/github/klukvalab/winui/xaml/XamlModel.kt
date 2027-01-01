@@ -1,5 +1,20 @@
 package io.github.klukvalab.winui.xaml
 
+import kotlin.random.Random
+
+/**
+ * In-memory identity for one element node. It is intentionally not serialized:
+ * reparsing a document creates a new editing session with fresh node identities.
+ */
+data class XamlElementId(val high: Long, val low: Long) {
+    companion object {
+        fun create(): XamlElementId = XamlElementId(
+            high = Random.Default.nextLong(),
+            low = Random.Default.nextLong(),
+        )
+    }
+}
+
 /** A qualified XML name; the original prefix is retained for serialization. */
 data class XamlName(
     val localName: String,
@@ -19,6 +34,8 @@ data class XamlElement(
     val name: XamlName,
     val attributes: List<XamlAttribute> = emptyList(),
     val children: List<XamlNode> = emptyList(),
+    /** Stable across immutable edits; a newly constructed element receives a fresh identity. */
+    val id: XamlElementId = XamlElementId.create(),
 ) : XamlNode {
     fun attribute(localName: String, namespaceUri: String = ""): XamlAttribute? =
         attributes.firstOrNull {

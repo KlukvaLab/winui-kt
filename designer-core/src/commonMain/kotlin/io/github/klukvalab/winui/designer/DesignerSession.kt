@@ -3,6 +3,7 @@ package io.github.klukvalab.winui.designer
 import io.github.klukvalab.winui.xaml.XamlAttribute
 import io.github.klukvalab.winui.xaml.XamlDocument
 import io.github.klukvalab.winui.xaml.XamlElement
+import io.github.klukvalab.winui.xaml.XamlElementId
 import io.github.klukvalab.winui.xaml.XamlElementPath
 import io.github.klukvalab.winui.xaml.XamlName
 import io.github.klukvalab.winui.xaml.XamlParser
@@ -21,6 +22,7 @@ val DESIGNER_COMPONENTS = listOf(
 )
 
 data class DesignerTreeEntry(
+    val nodeId: XamlElementId,
     val path: XamlElementPath,
     val localName: String,
     val depth: Int,
@@ -31,15 +33,23 @@ data class DesignerTreeEntry(
 class DesignerSession {
     private var currentDocument: XamlDocument = XamlParser.parse(STARTER_XAML)
     private var nextGeneratedName = 1
+    private var selectedNodeIdValue: XamlElementId =
+        XamlTreeEditor.elementAt(currentDocument, XamlElementPath(listOf(0, 0))).id
 
-    var selectedPath: XamlElementPath = XamlElementPath(listOf(0, 0))
-        private set
+    /** Current path for tree rendering and positional editing APIs. */
+    val selectedPath: XamlElementPath
+        get() = XamlTreeEditor.pathOf(currentDocument, selectedNodeIdValue)
+            ?: error("The selected XAML element no longer exists in the current document")
+
+    val selectedNodeId: XamlElementId
+        get() = selectedNodeIdValue
 
     val document: XamlDocument
         get() = currentDocument
 
     val selectedElement: XamlElement
-        get() = XamlTreeEditor.elementAt(currentDocument, selectedPath)
+        get() = XamlTreeEditor.elementById(currentDocument, selectedNodeIdValue)
+            ?: error("The selected XAML element no longer exists in the current document")
 
     val selectedType: String
         get() = selectedElement.name.localName
@@ -52,8 +62,14 @@ class DesignerSession {
         }
 
     fun select(path: XamlElementPath) {
-        XamlTreeEditor.elementAt(currentDocument, path)
-        selectedPath = path
+        selectedNodeIdValue = XamlTreeEditor.elementAt(currentDocument, path).id
+    }
+
+    fun select(nodeId: XamlElementId) {
+        require(XamlTreeEditor.elementById(currentDocument, nodeId) != null) {
+            "No XAML element exists with identity $nodeId"
+        }
+        selectedNodeIdValue = nodeId
     }
 
     fun loadXaml(source: String) {
@@ -61,11 +77,8 @@ class DesignerSession {
         // document and current selection intact.
         val parsed = XamlParser.parse(source)
         currentDocument = parsed
-        selectedPath = if (parsed.root.children.any { it is XamlElement }) {
-            XamlElementPath(listOf(0))
-        } else {
-            XamlElementPath()
-        }
+        selectedNodeIdValue = parsed.root.children.filterIsInstance<XamlElement>().firstOrNull()?.id
+            ?: parsed.root.id
     }
 
     fun selectedName(): String =
@@ -98,17 +111,18 @@ class DesignerSession {
         }
 
         val insertionIndex = parent.children.count { it is XamlElement }
+        val inserted = createElement(localName)
         currentDocument = XamlTreeEditor.insertElement(
-            currentDocument, parentPath, insertionIndex, createElement(localName),
+            currentDocument, parentPath, insertionIndex, inserted,
         )
-        selectedPath = parentPath.child(insertionIndex)
+        selectedNodeIdValue = inserted.id
     }
 
     fun createNewWindow() {
         currentDocument = XamlParser.parse(
             """<Window xmlns="$PRESENTATION_NAMESPACE" xmlns:x="$XAML_NAMESPACE" Title="Untitled - winui-kt"><Grid /></Window>""",
         )
-        selectedPath = XamlElementPath(listOf(0))
+        selectedNodeIdValue = currentDocument.root.children.filterIsInstance<XamlElement>().first().id
     }
 
     fun applyProperties(name: String, value: String) {
@@ -134,18 +148,20 @@ class DesignerSession {
     }
 
     fun deleteSelected(): Boolean {
-        if (selectedPath.indices.isEmpty()) return false
-        val parentPath = XamlElementPath(selectedPath.indices.dropLast(1))
+        val currentPath = selectedPath
+        if (currentPath.indices.isEmpty()) return false
+        val parentPath = XamlElementPath(currentPath.indices.dropLast(1))
+        val parentId = XamlTreeEditor.elementAt(currentDocument, parentPath).id
         currentDocument = XamlTreeEditor.removeElement(
-            currentDocument, parentPath, selectedPath.indices.last(),
+            currentDocument, parentPath, currentPath.indices.last(),
         )
-        selectedPath = parentPath
+        selectedNodeIdValue = parentId
         return true
     }
 
     fun treeEntries(): List<DesignerTreeEntry> = buildList {
         fun append(element: XamlElement, path: XamlElementPath, depth: Int) {
-            add(DesignerTreeEntry(path, element.name.localName, depth, path == selectedPath))
+            add(DesignerTreeEntry(element.id, path, element.name.localName, depth, element.id == selectedNodeIdValue))
             element.children.filterIsInstance<XamlElement>().forEachIndexed { index, child ->
                 append(child, path.child(index), depth + 1)
             }

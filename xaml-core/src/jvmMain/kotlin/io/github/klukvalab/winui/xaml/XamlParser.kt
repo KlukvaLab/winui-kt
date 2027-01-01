@@ -15,10 +15,15 @@ import javax.xml.parsers.DocumentBuilderFactory
  * entity resolution are disabled to prevent local-file and network access.
  */
 actual object XamlParser {
+    private const val MAX_DOCUMENT_LENGTH = 16 * 1024 * 1024
+    private const val MAX_ELEMENT_DEPTH = 512
     private val declarationAttribute = Regex("""([A-Za-z]+)\s*=\s*(['"])(.*?)\2""")
 
     actual fun parse(source: String): XamlDocument {
         if (source.isBlank()) throw XamlParseException("XAML input is empty")
+        if (source.length > MAX_DOCUMENT_LENGTH) {
+            throw XamlParseException("XAML input exceeds the supported size limit")
+        }
 
         try {
             val factory = DocumentBuilderFactory.newInstance().apply {
@@ -32,6 +37,10 @@ actual object XamlParser {
                 setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
                 setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
                 setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+                setAttribute(
+                    "http://www.oracle.com/xml/jaxp/properties/maxElementDepth",
+                    MAX_ELEMENT_DEPTH.toString(),
+                )
             }
 
             val builder = factory.newDocumentBuilder().apply {

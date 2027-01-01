@@ -1,7 +1,7 @@
 # 02 — XAML document model
 
-- **Status:** implemented, with known platform-parity and preview-subset work remaining
-- **Last reviewed:** 2026-12-29
+- **Status:** implemented; JVM/Native parser size/depth limits are aligned and Designer selection uses in-memory element identity
+- **Last reviewed:** 2027-01-01
 
 ## Context
 
@@ -9,7 +9,7 @@ A visual designer must edit existing XAML without dropping information it does n
 
 ## Representation and round-trip expectations
 
-`XamlDocument` contains a root `XamlElement` and optional XML declaration metadata. Names retain their local name, namespace URI, and original prefix. Elements retain ordered attributes and child nodes.
+`XamlDocument` contains a root `XamlElement` and optional XML declaration metadata. Names retain their local name, namespace URI, and original prefix. Elements retain ordered attributes and child nodes. Every `XamlElement` also receives a runtime-only `XamlElementId`; it is not an XML attribute and is never serialized. A newly parsed document receives fresh IDs.
 
 The node model represents:
 
@@ -27,7 +27,7 @@ Do not silently remove unknown namespaces, attributes, or nodes just because the
 
 `XamlTreeEditor` performs immutable document transformations. The original document value remains unchanged after each operation.
 
-`XamlElementPath` stores positional indices through element children only; text and comments do not count toward the path. This makes the path compact and convenient for the current Visual Tree, but it is not a permanent node identity. Structural edits can make previously stored paths point at a different element. Revisit stable node IDs if selection must survive arbitrary edits, undo/redo, or concurrent operations.
+`XamlElementPath` remains a positional coordinate through element children only; text and comments do not count toward it. It is suitable for the current location of a node, but it changes when preceding siblings are inserted or removed. `XamlElementId` is the stable in-memory identity used for selection: `XamlTreeEditor.elementById` resolves the current node and `pathOf` resolves its current path. Immutable `copy`-based edits preserve the ID. `insertElement` rejects a subtree whose IDs collide with existing document nodes or with another node in that subtree. `DesignerSession` stores the selected ID (exposed as `selectedNodeId`) and derives `selectedPath` on demand; Visual Tree entries expose both the ID and current path. Removing the selected node moves selection to its parent. IDs intentionally do not survive serialization/reparse; stable serialized identity and undo/redo history are separate future concerns.
 
 ## Parser split
 
@@ -38,18 +38,18 @@ Do not silently remove unknown namespaces, attributes, or nodes just because the
 
 Both implementations must reject DTDs and must not resolve external resources. The Native implementation supports built-in XML entities and numeric character references; custom DTD-defined entities are intentionally unsupported.
 
-The Native implementation currently has explicit input-size and nesting-depth limits (16 MiB and 512 nested elements). The JVM parser does not currently enforce the same limits. Treat this as a known parity gap to review before accepting large or untrusted documents at scale.
+Both implementations enforce a 16 MiB source-character limit and a maximum element nesting depth of 512. The JVM DOM parser applies the JAXP maximum-depth setting before allocating the DOM; the Native parser checks depth while reading. The 512-element boundary is tested, and the next level is rejected. This aligns resource limits, not every XML implementation detail: maintain shared parser contract tests for namespace resolution, entities, malformed input, comments/CDATA, and declaration metadata.
 
 ## WCL preview projection
 
-The WCL sidecar currently has its own `Wcl.Parser` and `Wcl.IR` model. That model is intentionally smaller than the Kotlin `XamlDocument`: it retains the element tree, supported attributes/events, source text, and source coordinates needed by the first preview backend. It is not a replacement for `xaml-core`, and it is not yet a lossless editor representation for arbitrary XAML.
+The Linux WCL sidecar currently has its own `Wcl.Parser` and `Wcl.IR` model. That model is intentionally smaller than the Kotlin `XamlDocument`: it retains the element tree, supported attributes/events, source text, and source coordinates needed by the first preview backend. It is not a replacement for `xaml-core`, and it is not yet a lossless editor representation for arbitrary XAML.
 
 The intended flow is:
 
     authoritative XamlDocument (Kotlin Designer)
         -> future versioned preview contract
         -> WclDocument / WCL runtime projection
-        -> Avalonia visual tree
+        -> Wcl.Render (third-party Avalonia) on Linux
 
 Until that contract exists, the standalone PreviewHost parses its own XAML input. Keep the editable document model separate from runtime object creation.
 
